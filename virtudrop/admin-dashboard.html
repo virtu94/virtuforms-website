@@ -1914,8 +1914,8 @@
           <div class="card-title">Driver Payments</div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Driver</th><th>Cycle</th><th>Completed</th><th>Earned</th><th>Paid</th><th>Outstanding</th><th>Recent Payments</th><th>Action</th></tr></thead>
-              <tbody id="driverFinanceBody"><tr><td colspan="8">Loading driver finance records...</td></tr></tbody>
+              <thead><tr><th>Driver</th><th>Cycle</th><th>Completed</th><th>Earned</th><th>Paid</th><th>Outstanding</th><th>Owes us</th><th>Recent Payments</th><th>Action</th></tr></thead>
+              <tbody id="driverFinanceBody"><tr><td colspan="9">Loading driver finance records...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -5414,7 +5414,7 @@
         const recentPayments = (record.recent_payments || [])
           .filter(payment => !payment.voided_at)
           .slice(0, 3)
-          .map(payment => `${moneyFull(payment.amount)} ${String(payment.payment_method || "").replaceAll("_", " ")} · ${payment.payment_date}`)
+          .map(payment => `${moneyFull(payment.amount)} ${String(payment.payment_method || "").replaceAll("_", " ")} · ${payment.payment_date}${Number(payment.debt_deduction || 0) > 0 ? ` (+${moneyFull(payment.debt_deduction)} taken off what they owe)` : ""}`)
           .join("<br>") || "No payments recorded";
         return `
           <tr>
@@ -5424,6 +5424,7 @@
             <td><div class="td-name">${moneyFull(record.earned_cycle)}</div><div class="td-sub">${moneyFull(record.earned_all_time)} all time</div></td>
             <td><div class="td-name">${moneyFull(record.paid_cycle)}</div><div class="td-sub">${moneyFull(record.paid_all_time)} all time</div></td>
             <td class="accounting-total" style="color:${Number(record.outstanding_balance || 0) > 0 ? "var(--orange)" : "var(--green)"};">${moneyFull(record.outstanding_balance)}</td>
+            <td class="accounting-total" style="color:${Number(record.debt_balance || 0) > 0 ? "var(--red)" : "var(--green)"};">${moneyFull(record.debt_balance || 0)}<div class="td-sub" style="font-weight:400;">owed to VirtuDrop</div><div class="finance-actions" style="margin-top:0.35rem;"><button class="btn btn-ghost btn-sm" type="button" onclick="driverDebtEntry(&quot;${record.driver_id}&quot;)">Add / adjust</button><button class="btn btn-ghost btn-sm" type="button" onclick="driverDebtHistory(&quot;${record.driver_id}&quot;)">History</button></div></td>
             <td class="td-sub">${recentPayments}</td>
             <td>
               <div class="finance-actions">
@@ -5433,7 +5434,7 @@
             </td>
           </tr>
         `;
-      }).join("") || `<tr><td colspan="8">No active drivers found.</td></tr>`;
+      }).join("") || `<tr><td colspan="9">No active drivers found.</td></tr>`;
     }
 
     function renderAccounting() {
@@ -5864,8 +5865,20 @@
     window.recordDriverPayment = async function(driverId) {
       const record = driverFinanceRecords.find(item => item.driver_id === driverId);
       if (!record) return showToast('Driver finance record not found.');
-      const defaultAmount = Math.max(0, Number(record.outstanding_balance || 0)).toFixed(2);
-      const amountInput = window.prompt(`Payment amount for ${record.driver_name || driverName(driverId)}`, defaultAmount);
+      const owedToUs = Math.max(0, Number(record.debt_balance || 0));
+      const payDue = Math.max(0, Number(record.outstanding_balance || 0));
+      let debtDeduction = 0;
+      if (owedToUs > 0) {
+        const dedInput = window.prompt(`${record.driver_name || driverName(driverId)} owes VirtuDrop ${moneyFull(owedToUs)}. How much do you want to take off their pay of ${moneyFull(payDue)} towards that? (0 for none)`, '0');
+        if (dedInput === null) return;
+        debtDeduction = Number(dedInput || 0);
+        if (!Number.isFinite(debtDeduction) || debtDeduction < 0 || debtDeduction > owedToUs) {
+          window.vdNotify('Payment Not Saved', `The amount taken off must be between 0 and ${moneyFull(owedToUs)}.`, 'warning');
+          return;
+        }
+      }
+      const defaultAmount = Math.max(0, payDue - debtDeduction).toFixed(2);
+      const amountInput = window.prompt(`Cash/transfer amount to pay ${record.driver_name || driverName(driverId)} now${debtDeduction > 0 ? ` (after ${moneyFull(debtDeduction)} taken off)` : ''}`, defaultAmount);
       if (amountInput === null) return;
       const paymentAmount = Number(amountInput);
       if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
@@ -5884,8 +5897,9 @@
       const paymentDate = dateInput.trim() || new Date().toISOString().slice(0, 10);
       const reference = window.prompt('Reference or receipt number (optional)', '') || '';
       const notes = window.prompt('Notes (optional)', '') || '';
-      showModal('Record Driver Payment', `Record ${moneyFull(paymentAmount)} paid by ${paymentMethod.replaceAll('_', ' ')} to ${record.driver_name || driverName(driverId)}?`, async () => {
-        const { error } = await supabase.rpc('admin_record_driver_payment', {
+      showModal('Record Driver Payment', `Record ${moneyFull(paymentAmount)} paid by ${paymentMethod.replaceAll('_', ' ')} to ${record.driver_name || driverName(driverId)}?${debtDeduction > 0 ? ` ${moneyFull(debtDeduction)} will also be taken off what they owe VirtuDrop, leaving ${moneyFull(owedToUs - debtDeduction)} still owing.` : ''}`, async () => {
+        const { error } = await supabase.rpc('admin_record_driver_payment_v2', {
+          p_debt_deduction: debtDeduction,
           p_driver_id: driverId,
           p_amount: paymentAmount,
           p_payment_method: paymentMethod,
@@ -5900,6 +5914,65 @@
         showToast('Driver payment recorded.');
         await loadData();
       });
+    };
+
+    window.driverDebtEntry = function(driverId) {
+      const record = driverFinanceRecords.find(item => item.driver_id === driverId);
+      if (!record) return showToast('Driver finance record not found.');
+      const name = record.driver_name || driverName(driverId);
+      const owed = Number(record.debt_balance || 0);
+      const typeInput = window.prompt(`${name} currently owes ${moneyFull(owed)}.\nType one: charge (they owe more), repayment (they paid us back), waiver (we waive it)`, 'charge');
+      if (typeInput === null) return;
+      const entryType = typeInput.trim().toLowerCase();
+      if (!['charge', 'repayment', 'waiver'].includes(entryType)) {
+        window.vdNotify('Not Saved', 'Type charge, repayment or waiver.', 'warning');
+        return;
+      }
+      const amountInput = window.prompt('Amount');
+      if (amountInput === null) return;
+      const amount = Number(amountInput);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        window.vdNotify('Not Saved', 'Enter an amount greater than zero.', 'warning');
+        return;
+      }
+      const reason = window.prompt('Reason (e.g. cash shortfall, damaged parcel, fee waived)');
+      if (reason === null) return;
+      if (reason.trim().length < 3) {
+        window.vdNotify('Not Saved', 'Enter a reason.', 'warning');
+        return;
+      }
+      const dateInput = window.prompt('Date (YYYY-MM-DD)', new Date().toISOString().slice(0, 10));
+      if (dateInput === null) return;
+      showModal('Driver owes us', `Record a ${entryType} of ${moneyFull(amount)} for ${name}? Reason: ${reason.trim()}`, async () => {
+        const { error } = await supabase.rpc('admin_add_driver_debt_entry', {
+          p_driver_id: driverId,
+          p_entry_type: entryType,
+          p_amount: amount,
+          p_reason: reason.trim(),
+          p_entry_date: dateInput.trim() || new Date().toISOString().slice(0, 10)
+        });
+        if (error) {
+          window.vdNotify('Not Saved', error.message || 'Could not save this entry.', 'error');
+          return;
+        }
+        showToast('Saved.');
+        await loadData();
+      });
+    };
+
+    window.driverDebtHistory = function(driverId) {
+      const record = driverFinanceRecords.find(item => item.driver_id === driverId);
+      if (!record) return showToast('Driver finance record not found.');
+      const labels = { charge: 'Charge', repayment: 'Repayment', waiver: 'Waived', adjustment: 'Adjustment', payment_deduction: 'Taken off pay' };
+      const entries = record.debt_entries || [];
+      document.getElementById('modalTitle').textContent = `${record.driver_name || driverName(driverId)} - what they owe us`;
+      document.getElementById('modalBody').innerHTML = `<p><strong>Owes VirtuDrop: ${moneyFull(record.debt_balance || 0)}</strong></p>` + (entries.length
+        ? `<table style="width:100%;"><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Reason</th></tr></thead><tbody>${entries.map(e => `<tr><td>${escapeHtml(e.entry_date || '')}</td><td>${escapeHtml(labels[e.entry_type] || e.entry_type)}</td><td style="color:${Number(e.amount) > 0 ? 'var(--red)' : 'var(--green)'};">${Number(e.amount) > 0 ? '+' : '-'}${moneyFull(Math.abs(Number(e.amount)))}</td><td>${escapeHtml(e.reason || '')}</td></tr>`).join('')}</tbody></table>`
+        : '<p>Nothing recorded yet.</p>');
+      document.getElementById('modalConfirm').textContent = 'Close';
+      document.getElementById('modalCancel').style.display = 'none';
+      document.getElementById('modal').classList.add('show');
+      modalCb = null;
     };
 
     window.voidLatestDriverPayment = function(driverId) {
@@ -12159,7 +12232,13 @@
       const rawTotal = String(row.total || '').trim();
       const isExchange = rawTotal.toLowerCase() === 'exchange';
       const isRefund = rawTotal.toLowerCase() === 'refund';
-      const total = (isExchange || isRefund) ? null : Number(rawTotal);
+      // Any price is accepted: $ signs and commas are ignored, and anything unreadable
+      // becomes $0 (amount to be confirmed) instead of blocking the sheet.
+      let total = null;
+      if (!isExchange && !isRefund) {
+        const cleaned = rawTotal.replace(/[^0-9.]/g, '');
+        total = Number.isFinite(Number(cleaned)) && cleaned !== '' && cleaned !== '.' ? Number(cleaned) : 0;
+      }
       return {
         name,
         contact: String(row.contact || '').trim(),
@@ -12200,9 +12279,6 @@
         issues.push(`unknown business "${row.business}"`);
       }
       if (!row.externalOrderNumber) issues.push('missing Middleman order #');
-      if (!row.isExchange && !row.isRefund && (!Number.isFinite(row.total) || (row.total !== 0 && row.total < currentManagedFlatFee()))) {
-        issues.push(`total must be $0, at least $${currentManagedFlatFee()}, "Exchange", or "Refund"`);
-      }
       return issues;
     }
 
