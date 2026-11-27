@@ -12750,7 +12750,10 @@
     }
     // Delivered Exchange / Refund / Drop off orders go on the return sheet as well as the invoice.
     function managedOrderIsDeliveredExchange(order) {
-      return order.order_status === 'delivered' && managedOrderSpecialKind(order) !== null;
+      const kind = managedOrderSpecialKind(order);
+      if (order.order_status !== 'delivered' || kind === null) return false;
+      // A plain drop-off (nothing collected / nothing to give back) is just a normal delivery.
+      return kind !== 'drop_off' || dropOffNeedsItemBack(order);
     }
     // Column B of the return sheet: the word for a special order, the usual amount otherwise.
     function managedReturnTotalValue(order) {
