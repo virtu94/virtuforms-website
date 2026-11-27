@@ -9582,7 +9582,18 @@
       renderReturnManagement();
     };
 
+    // Delivered exchange / refund / drop-off: the item the driver collected must be
+    // checked back in at the hub. Stays in Needs Review until admin confirms it.
+    function orderAwaitingSpecialItem(order) {
+      return order.order_status === 'delivered'
+        && !order.special_item_received_at
+        && managedOrderSpecialKind(order) !== null;
+    }
+
     function orderMatchesReturnTab(order, tab, subFilter) {
+      if (tab === 'needs_review' && orderAwaitingSpecialItem(order)) {
+        return ['active', 'awaiting_return', 'all'].includes(['awaiting_return', 'returned', 'held', 'all'].includes(subFilter) ? subFilter : 'active');
+      }
       if (tab === 'cancelled_closed') return isCancelledOrder(order);
       // Cancelled/rejected orders live in their own tab -- except while a
       // driver still holds the parcel (e.g. the customer cancelled at the
@@ -9639,7 +9650,28 @@
       }
       return 'Client collection/return';
     }
+    window.confirmSpecialItemReceived = function(orderId) {
+      const order = orders.find(item => item.id === orderId);
+      if (!order) return showToast('Order not found.');
+      showModal('Confirm Item Received', `Confirm the item collected on ${order.order_number} (${managedOrderSpecialKind(order).replace('_', ' ')}) is physically back at the VirtuDrop hub?`, async () => {
+        try {
+          const { data, error } = await supabase.rpc('admin_confirm_special_item_received', { p_order_id: orderId });
+          if (error) throw error;
+          if (!data || !data.id) throw new Error('The server did not confirm this update. Nothing was changed.');
+          showToast(`${order.order_number} item received at the hub.`);
+          await softRefresh();
+        } catch (error) {
+          window.vdNotify('Item Not Confirmed', [error.message, error.details, error.hint].filter(Boolean).join(' | ') || 'Could not confirm this item.', 'error');
+        }
+      });
+    };
+
     function returnActionButtons(order) {
+      if (orderAwaitingSpecialItem(order)) {
+        const kind = managedOrderSpecialKind(order);
+        const kindLabel = kind === 'exchange' ? 'Exchange' : kind === 'refund' ? 'Refund' : 'Drop off';
+        return `<div class="finance-actions"><span class="badge badge-unpaid">${kindLabel}: item to check in</span><button class="btn btn-primary btn-sm" onclick="confirmSpecialItemReceived('${order.id}')">Confirm Item Received</button></div>`;
+      }
       if (orderNeedsHubReturn(order)) return `<div class="finance-actions"><span class="badge badge-unpaid">Driver must return parcel</span><button class="btn btn-primary btn-sm" onclick="confirmHubReturn('${order.id}')">Confirm Hub Receipt</button></div>`;
       if (isCancelledOrder(order)) return '<span class="badge badge-confirmed">Closed</span>';
       if (order.return_to_client_status === 'ready') {
@@ -12591,15 +12623,34 @@
       return scanForPhone(text);
     }
 
+    // The money column on Middleman's sheets is called TOTAL on some and
+    // "COLLECT (minus = GIVE)" on others. The index column "TOTAL #" is never it.
+    function vendorTotalCellText(headerMap, rowArray) {
+      const keys = Object.keys(headerMap);
+      const key = keys.find(k => k === 'TOTAL')
+        || keys.find(k => k.startsWith('COLLECT'))
+        || keys.find(k => k === 'TOTAL AMOUNT' || k === 'AMOUNT' || k === 'PRICE');
+      if (!key) return '';
+      const v = rowArray[headerMap[key]];
+      return v === undefined || v === null ? '' : String(v);
+    }
+
     function buildVendorRow(headerMap, rowArray) {
       const item = String(vendorCell(headerMap, rowArray, 'ITEM')).trim();
-      const rawTotalText = String(vendorCell(headerMap, rowArray, 'TOTAL'));
+      const rawTotalText = vendorTotalCellText(headerMap, rowArray);
+      const commentText = String(vendorCell(headerMap, rowArray, 'COMMENT', 'COMMENTS', 'NOTES') || '').trim();
       // Exchange / Refund rows carry words (sometimes in smart quotes, or with
       // an amount like "Refund $499.00" / "DROP OFF/REFUND $171.00") -- detect
       // the word BEFORE stripping to digits, otherwise they turn into "" or a
       // bogus price.
-      const rawTotal = /refund/i.test(rawTotalText) ? 'Refund'
-        : /exchange/i.test(rawTotalText) ? 'Exchange'
+      // A minus amount means the driver GIVES the customer money (a refund).
+      // An Exchange / Refund item with nothing to collect is flagged as such;
+      // one with an amount to collect keeps that amount as the customer's total.
+      const numericTotal = Number(rawTotalText.replace(/[^0-9.\-]/g, ''));
+      const isNegative = /^\s*[-(]/.test(rawTotalText) && Number.isFinite(numericTotal) && numericTotal !== 0;
+      const collectsNothing = !Number.isFinite(numericTotal) || numericTotal === 0;
+      const rawTotal = /refund/i.test(rawTotalText) || isNegative || (collectsNothing && /^\s*refund\b/i.test(item)) ? 'Refund'
+        : /exchange/i.test(rawTotalText) || (collectsNothing && /^\s*exchange\b/i.test(item)) ? 'Exchange'
         : rawTotalText.replace(/[^0-9.]/g, '').trim();
       return buildManagedRow({
         name: vendorCell(headerMap, rowArray, 'NAME'),
@@ -12610,8 +12661,10 @@
         business: classifyVendorBusiness(item),
         external_order_number: vendorCell(headerMap, rowArray, 'ORDER #', 'ORDER NUMBER', 'ORDER'),
         total: rawTotal,
-        notes: '',
-        backup_phone: extractBackupPhoneFromComment(vendorCell(headerMap, rowArray, 'COMMENT', 'COMMENTS', 'NOTES'))
+        // Middleman's comment (exchange / refund / drop off instructions, what to
+        // collect, call-ahead requests...) goes onto the order for admin and driver.
+        notes: commentText.slice(0, 500),
+        backup_phone: extractBackupPhoneFromComment(commentText)
       });
     }
 
@@ -12637,8 +12690,64 @@
     }
     // A delivered exchange goes on BOTH sheets (invoice, marked Exchange, and the
     // return sheet, marked Exchanged). A delivered refund is invoice only.
+    // Exchange / Refund / Drop off orders. Read from the order's special type,
+    // or -- for sheets that come in with the word at the front of the ITEM
+    // ("EXCHANGE: ...", "REFUND: ...", "DROP OFF: ...") -- from the item text, so
+    // they are picked up whichever way they were uploaded.
+    function managedOrderSpecialKind(order) {
+      if (order.bulk_special_type === 'exchange' || order.bulk_special_type === 'refund') return order.bulk_special_type;
+      const item = String(order.external_item_number || '').trim();
+      if (/^exchange\b/i.test(item)) return 'exchange';
+      if (/^refund\b/i.test(item)) return 'refund';
+      if (/^drop[\s-]?off\b/i.test(item)) return 'drop_off';
+      return null;
+    }
+    const MANAGED_SPECIAL_LABELS = {
+      exchange: { cell: 'Exchange', note: 'Exchanged' },
+      refund: { cell: 'Refund', note: 'Refund' },
+      drop_off: { cell: 'Drop off', note: 'Drop off' }
+    };
+    // Money the driver actually collected (or was due to collect) on a special order.
+    function managedSpecialCollected(order) {
+      const collected = Number(order.delivery_collected_amount || 0);
+      if (collected > 0) return collected;
+      return Number(order.customer_amount_due || order.driver_amount_to_collect || 0);
+    }
+    // Refund amount handed to the customer, read from the order's note ("GIVE REFUND $74.25").
+    function managedSpecialRefundGiven(order) {
+      const text = [order.customer_notes, order.admin_notes].filter(Boolean).join(' ');
+      const m = text.match(/GIVE\s+(?:CUSTOMER|REFUND)\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
+      return m ? Number(m[1].replace(/,/g, '')) : 0;
+    }
+    function managedSpecialNote(order) {
+      const kind = managedOrderSpecialKind(order);
+      const label = MANAGED_SPECIAL_LABELS[kind].note;
+      const collected = managedSpecialCollected(order);
+      const itemName = String(order.external_item_number || '').replace(/^\s*(exchange|refund|drop[\s-]?off)\s*[:\-]?\s*/i, '').trim();
+      const parts = [label];
+      if (itemName) {
+        parts.push(kind === 'exchange' ? `old ${itemName} collected, new one given`
+          : kind === 'refund' ? `${itemName} collected`
+          : `${itemName} dropped off`);
+      }
+      if (kind === 'refund') {
+        const given = managedSpecialRefundGiven(order);
+        if (given > 0) parts.push(`$${given.toFixed(2)} given to customer`);
+      }
+      parts.push(collected > 0 ? `Collected $${collected.toFixed(2)}` : 'Nothing collected');
+      const comment = managedOrderComment(order);
+      if (comment && !/^Driver confirmed parcel handover/i.test(comment)) parts.push(comment);
+      return parts.join(' - ');
+    }
+    // Delivered Exchange / Refund / Drop off orders go on the return sheet as well as the invoice.
     function managedOrderIsDeliveredExchange(order) {
-      return order.order_status === 'delivered' && order.bulk_special_type === 'exchange';
+      return order.order_status === 'delivered' && managedOrderSpecialKind(order) !== null;
+    }
+    // Column B of the return sheet: the word for a special order, the usual amount otherwise.
+    function managedReturnTotalValue(order) {
+      return managedOrderIsDeliveredExchange(order)
+        ? MANAGED_SPECIAL_LABELS[managedOrderSpecialKind(order)].cell
+        : managedOrderTotalValue(order);
     }
     function managedOrderInExport(order, exportType) {
       return managedOrderExportBucket(order) === exportType || (exportType === 'return' && managedOrderIsDeliveredExchange(order));
@@ -12650,7 +12759,7 @@
     // stale driver/rejection note from some earlier attempt.
     const MANAGED_RETURN_RESOLVED_STATUSES = ['failed', 'cancelled', 'rescheduled'];
     function managedOrderReturnNote(order) {
-      if (managedOrderIsDeliveredExchange(order)) return ['Exchanged', managedOrderComment(order)].filter(Boolean).join(' - ');
+      if (managedOrderIsDeliveredExchange(order)) return managedSpecialNote(order);
       return MANAGED_RETURN_RESOLVED_STATUSES.includes(order.order_status) ? managedOrderComment(order) : '';
     }
 
@@ -12713,6 +12822,10 @@
     function managedOrderTotalValue(order) {
       if (order.bulk_special_type === 'exchange') return 'Exchange';
       if (order.bulk_special_type === 'refund') return 'Refund';
+      {
+        const kind = managedOrderSpecialKind(order);
+        if (kind && Number(order.package_value || 0) === 0) return MANAGED_SPECIAL_LABELS[kind].cell;
+      }
       const packageValue = Number(order.package_value || 0);
       const fee = Number(order.estimated_fee || 0);
       return Math.round((packageValue + fee) * 100) / 100;
@@ -12767,6 +12880,8 @@
     //     deduction (a negative amount) instead of vanishing.
     function managedOrderOwed(order) {
       if (order.bulk_special_type) return -amount(order.estimated_fee || 0);
+      // Exchange / refund / drop off with nothing collected: the delivery fee is due from the business.
+      if (managedOrderSpecialKind(order) && Number(order.package_value || 0) === 0) return -amount(order.estimated_fee || 0);
       return amount(order.package_value);
     }
 
@@ -13056,7 +13171,7 @@
       sorted.forEach((order, i) => {
         const row = 3 + i;
         const rowValues = includeComment
-          ? [[managedOrderExternalNumber(order), managedOrderTotalValue(order), order.customer_name, managedOrderReturnNote(order)]]
+          ? [[managedOrderExternalNumber(order), managedReturnTotalValue(order), order.customer_name, managedOrderReturnNote(order)]]
           : [[managedOrderExternalNumber(order), managedOrderTotalValue(order), order.customer_name]];
         XLSX.utils.sheet_add_aoa(ws, rowValues, { origin: 'A' + row });
         const bCell = ws['B' + row];
