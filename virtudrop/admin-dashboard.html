@@ -9587,7 +9587,16 @@
     function orderAwaitingSpecialItem(order) {
       return order.order_status === 'delivered'
         && !order.special_item_received_at
-        && managedOrderSpecialKind(order) !== null;
+        && managedOrderSpecialKind(order) !== null
+        && (managedOrderSpecialKind(order) !== 'drop_off' || dropOffNeedsItemBack(order));
+    }
+
+    // A drop-off only needs an item checked back in when the notes say something
+    // was to be collected / given back ("collect nothing" does not count).
+    function dropOffNeedsItemBack(order) {
+      const text = `${order.customer_notes || ''} ${order.admin_notes || ''}`
+        .replace(/collect\s+nothing|nothing\s+(?:to\s+)?(?:be\s+)?collect(?:ed)?|no\s+collection/gi, ' ');
+      return /\b(collect|pick\s?up|take\s+back|give\s+back|given\s+back|return|exchange)/i.test(text);
     }
 
     function orderMatchesReturnTab(order, tab, subFilter) {
