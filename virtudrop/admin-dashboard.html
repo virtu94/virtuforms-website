@@ -1349,6 +1349,7 @@
               <tbody id="rcDecisionBody"><tr><td colspan="7">Loading...</td></tr></tbody>
             </table></div>
           </div>
+          <div class="card" id="rcStageSpecial"></div>
           <div class="card" id="rcStageClient"></div>
         </div>
 
@@ -9887,6 +9888,29 @@
     };
 
     // Stage 2: at the hub, waiting for a decision.
+    // Delivered exchanges / refunds / drop-offs where an item came back with the driver:
+    // stays here until admin confirms the item is physically at the hub.
+    function renderReturnStageSpecial(rows) {
+      const host = document.getElementById('rcStageSpecial');
+      if (!host) return;
+      const list = rows.filter(order => orderAwaitingSpecialItem(order));
+      host.innerHTML = `
+        <div class="card-title">3. Exchange / refund / drop-off items to check in <span class="rc-count">${list.length}</span></div>
+        <div class="td-sub rc-help">These were delivered, but the driver should have brought an item back. Tick it off here once it is physically at the hub.</div>
+        ${list.length ? `<div class="table-wrap"><table>
+          <thead><tr><th>Order</th><th>Customer / Client</th><th>Item</th><th>Type</th><th>Driver</th><th>Actions</th></tr></thead>
+          <tbody>${list.map(order => {
+            const kind = managedOrderSpecialKind(order);
+            const kindLabel = kind === 'exchange' ? 'Exchange' : kind === 'refund' ? 'Refund' : 'Drop off';
+            return `<tr>
+              ${rcOrderCell(order)}${rcPeopleCell(order)}${rcItemCell(order)}
+              <td><span class="badge badge-unpaid">${kindLabel}</span><div class="td-sub">${escapeHtml(String(order.customer_notes || '').slice(0, 120))}</div></td>
+              <td>${escapeHtml(order.assigned_driver_id ? driverName(order.assigned_driver_id) : '—')}</td>
+              <td><button class="btn btn-primary btn-sm" type="button" onclick="confirmSpecialItemReceived('${order.id}')">Confirm Item Received</button></td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table></div>` : '<div class="rc-empty">No exchange, refund or drop-off items are waiting to be checked in.</div>'}`;
+    }
     function renderReturnStageDecide(rows) {
       const body = document.getElementById('rcDecisionBody');
       if (!body) return;
@@ -9977,6 +10001,8 @@
       const showClient = on && tab === 'returns_to_client';
       const hubCard = document.getElementById('rcStageHub');
       const decideCard = document.getElementById('rcStageDecide');
+      const specialCard = document.getElementById('rcStageSpecial');
+      if (specialCard) specialCard.style.display = showHub ? '' : 'none';
       const clientCard = document.getElementById('rcStageClient');
       if (hubCard) hubCard.style.display = showHub ? '' : 'none';
       if (decideCard) decideCard.style.display = showHub ? '' : 'none';
@@ -10045,6 +10071,7 @@
         if (returnMgmtTab === 'needs_review') {
           renderReturnStageHub(rows);
           renderReturnStageDecide(rows);
+          renderReturnStageSpecial(rows);
         } else {
           renderReturnStageClient(rows);
         }
@@ -12751,11 +12778,12 @@
           : kind === 'refund' ? `${itemName} collected`
           : `${itemName} dropped off`);
       }
-      if (kind === 'refund') {
+      {
         const given = managedSpecialRefundGiven(order);
         if (given > 0) parts.push(`$${given.toFixed(2)} given to customer`);
       }
-      parts.push(collected > 0 ? `Collected $${collected.toFixed(2)}` : 'Nothing collected');
+      // This line is about MONEY only -- the item itself is described above.
+      parts.push(collected > 0 ? `$${collected.toFixed(2)} collected from customer` : 'no money collected from customer');
       const comment = managedOrderComment(order);
       if (comment && !/^Driver confirmed parcel handover/i.test(comment)) parts.push(comment);
       return parts.join(' - ');
