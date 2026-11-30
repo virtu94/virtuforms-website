@@ -12658,13 +12658,25 @@
       const numericTotal = Number(rawTotalText.replace(/[^0-9.\-]/g, ''));
       const isNegative = /^\s*[-(]/.test(rawTotalText) && Number.isFinite(numericTotal) && numericTotal !== 0;
       const collectsNothing = !Number.isFinite(numericTotal) || numericTotal === 0;
-      const rawTotal = /refund/i.test(rawTotalText) || isNegative || (collectsNothing && /^\s*refund\b/i.test(item)) ? 'Refund'
+      // "EXCHANGE/$51.00": an exchange where the customer pays that amount (it goes
+      // through as a normal total, so it shows in what is paid back to Middleman).
+      // Where the comment says the customer has to RECEIVE money, or it's a REFUND
+      // amount, nothing is collected: it stays an Exchange/Refund and the amount to
+      // give back goes in the order note.
+      const slashMatch = rawTotalText.match(/^\s*(exchange|refund)\s*\/\s*\$?\s*([0-9][0-9,]*\.?[0-9]*)/i);
+      const slashKind = slashMatch ? slashMatch[1].toLowerCase() : '';
+      const slashAmount = slashMatch ? Number(slashMatch[2].replace(/,/g, '')) : 0;
+      const slashGive = slashKind === 'refund' || /customer\s+has\s+to\s+receive|give\s+customer/i.test(commentText);
+      const slashCollect = slashKind === 'exchange' && slashAmount > 0 && !slashGive;
+      const itemOut = slashKind && !/^\s*(exchange|refund)\b/i.test(item) ? `${slashKind.toUpperCase()}: ${item}` : item;
+      const giveNote = slashKind && slashGive && slashAmount > 0 ? `GIVE CUSTOMER $${slashAmount.toFixed(2)}` : '';
+      const rawTotal = slashCollect ? String(slashAmount) : slashKind ? (slashKind === 'refund' ? 'Refund' : 'Exchange') : /refund/i.test(rawTotalText) || isNegative || (collectsNothing && /^\s*refund\b/i.test(item)) ? 'Refund'
         : /exchange/i.test(rawTotalText) || (collectsNothing && /^\s*exchange\b/i.test(item)) ? 'Exchange'
         : rawTotalText.replace(/[^0-9.]/g, '').trim();
       return buildManagedRow({
         name: vendorCell(headerMap, rowArray, 'NAME'),
         contact: vendorCell(headerMap, rowArray, 'CONTACT'),
-        item,
+        item: itemOut,
         area: vendorCell(headerMap, rowArray, 'AREA'),
         address: vendorCell(headerMap, rowArray, 'LOCATION'),
         business: classifyVendorBusiness(item),
@@ -12672,7 +12684,7 @@
         total: rawTotal,
         // Middleman's comment (exchange / refund / drop off instructions, what to
         // collect, call-ahead requests...) goes onto the order for admin and driver.
-        notes: commentText.slice(0, 500),
+        notes: [giveNote, commentText].filter(Boolean).join(' - ').slice(0, 500),
         backup_phone: extractBackupPhoneFromComment(commentText)
       });
     }
