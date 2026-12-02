@@ -1453,6 +1453,39 @@
 
       <div class="panel" id="panel-drivers-mgmt">
         <style>
+          .dp-head { display:flex; flex-wrap:wrap; gap:0.6rem 1rem; align-items:center; justify-content:space-between; }
+          .dp-controls { display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; }
+          .dp-layout { display:grid; grid-template-columns:minmax(220px, 290px) 1fr; gap:1.5rem; align-items:start; }
+          @media (max-width: 760px) { .dp-layout { grid-template-columns:1fr; } }
+          .dp-pie { width:100%; max-width:230px; display:block; margin:0 auto 0.75rem; transform:rotate(0deg); }
+          .dp-pie-big { font-size:6.2px; font-weight:700; fill:#1a1a1a; }
+          .dp-pie-sm { font-size:2.6px; fill:#666; }
+          .dp-seg-ring:hover { stroke-width:8; }
+          .dp-legend { width:100%; border-collapse:collapse; font-size:0.85rem; }
+          .dp-legend td { padding:0.22rem 0.2rem; border:0; }
+          .dp-key { display:inline-block; width:0.7rem; height:0.7rem; border-radius:2px; margin-right:0.45rem; vertical-align:-1px; }
+          .dp-num, .dp-pct { text-align:right; font-variant-numeric:tabular-nums; }
+          .dp-pct { color:#666; width:3.4rem; }
+          .dp-total td { border-top:1px solid #e7e7e7; font-weight:700; padding-top:0.35rem; }
+          .dp-bar-title { font-size:0.82rem; color:#666; margin-bottom:0.4rem; }
+          .dp-chart { position:relative; padding-left:2rem; }
+          .dp-plot { position:relative; height:220px; }
+          .dp-grid-line { position:absolute; left:0; right:0; border-top:1px solid #e7e7e7; height:0; }
+          .dp-grid-line span { position:absolute; left:-2rem; top:-0.6em; width:1.7rem; text-align:right; font-size:0.7rem; color:#666; }
+          .dp-bars { position:absolute; inset:0; display:flex; align-items:flex-end; gap:3px; border-bottom:1px solid #c2c2c2; }
+          .dp-col { flex:1 1 0; min-width:3px; height:100%; display:flex; flex-direction:column; justify-content:flex-end; cursor:default; outline:none; }
+          .dp-col:hover .dp-stack, .dp-col:focus .dp-stack { filter:brightness(1.12); }
+          .dp-stack { display:flex; flex-direction:column-reverse; border-radius:4px 4px 0 0; overflow:hidden; min-height:0; }
+          .dp-seg { border-top:2px solid #fff; min-height:3px; }
+          .dp-seg:first-child { border-top:0; }
+          .dp-xlabels { display:flex; gap:3px; margin-top:0.3rem; }
+          .dp-xl { flex:1 1 0; min-width:3px; font-size:0.66rem; color:#666; white-space:nowrap; overflow:visible; text-align:center; }
+          .dp-table { margin-top:0.8rem; font-size:0.85rem; }
+          .dp-table summary { cursor:pointer; color:#666; }
+          .dp-tip { position:fixed; z-index:9999; display:none; background:#fff; border:1px solid #d9d9d9; border-radius:8px; box-shadow:0 4px 14px rgba(0,0,0,0.12); padding:0.45rem 0.65rem; font-size:0.8rem; pointer-events:none; }
+          .dp-tip-head { font-weight:700; margin-bottom:0.25rem; }
+          .dp-tip-row { display:flex; align-items:center; gap:0.35rem; color:#444; }
+          .dp-tip-line { display:inline-block; width:0.9rem; height:3px; border-radius:2px; }
           .dv-tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:0.6rem; margin-bottom:1rem; }
           .dv-tiles .stat-card { margin:0; padding:0.7rem 0.85rem; }
           .dv-tiles .stat-card[onclick] { cursor:pointer; }
@@ -3899,6 +3932,268 @@
       renderDriverDetailBody();
     };
 
+    // ── Driver performance panel: status pie + progress bars over a chosen period ──
+    const DRIVER_PERF_STATUSES = [
+      ['delivered', 'Delivered', '#0aac23'],
+      ['out_for_delivery', 'Out for delivery', '#257de0'],
+      ['failed', 'Failed', '#dc3c3d'],
+      ['returned', 'Returned', '#fbb315'],
+      ['assigned', 'Not out yet', '#9c9c9c']
+    ];
+    let driverPerf = { driverId: null, preset: '30', from: '', to: '', group: 'auto', rows: [], loading: false, error: '', loadedKey: '' };
+
+    function dpAddDays(key, n) {
+      const d = new Date(key + 'T12:00:00Z');
+      d.setUTCDate(d.getUTCDate() + n);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function dpRange() {
+      const today = ttDateKey(new Date());
+      const p = driverPerf.preset;
+      if (p === 'custom') {
+        const from = driverPerf.from || dpAddDays(today, -29);
+        const to = driverPerf.to || today;
+        return from <= to ? { from, to } : { from: to, to: from };
+      }
+      if (p === 'month') return { from: today.slice(0, 8) + '01', to: today };
+      if (p === 'lastmonth') {
+        const first = today.slice(0, 8) + '01';
+        const lastDay = dpAddDays(first, -1);
+        return { from: lastDay.slice(0, 8) + '01', to: lastDay };
+      }
+      const days = Number(p) || 30;
+      return { from: dpAddDays(today, -(days - 1)), to: today };
+    }
+
+    function driverPerfStatus(o) {
+      if (['cancelled', 'rejected'].includes(o.order_status)) return null;
+      if (o.order_status === 'delivered') return 'delivered';
+      if (['returned_to_hub', 'returned_to_client'].includes(o.parcel_status)) return 'returned';
+      if (['refused', 'no_response', 'reschedule_requested'].includes(o.delivery_outcome)
+        || ['failed', 'rescheduled'].includes(o.order_status)
+        || o.delivery_return_required) return 'failed';
+      if (o.order_status === 'out_for_delivery') return 'out_for_delivery';
+      return 'assigned';
+    }
+
+    function driverPerfDate(o) {
+      return ttDateKey(o.delivery_proof_confirmed_at)
+        || ttDateKey(o.last_delivery_attempt_at)
+        || String(o.assigned_delivery_date || '').slice(0, 10)
+        || ttDateKey(o.created_at);
+    }
+
+    async function loadDriverPerf(force) {
+      const driverId = driverPerf.driverId;
+      if (!driverId) return;
+      const { from, to } = dpRange();
+      const key = [driverId, from, to].join('|');
+      if (!force && driverPerf.loadedKey === key) { renderDriverPerf(); return; }
+      driverPerf.loading = true;
+      driverPerf.error = '';
+      renderDriverPerf();
+      try {
+        const since = dpAddDays(from, -45);
+        let all = [];
+        for (let page = 0; page < 12; page++) {
+          const { data, error } = await supabase.from('orders')
+            .select('id, order_status, parcel_status, delivery_outcome, delivery_return_required, delivery_proof_confirmed_at, last_delivery_attempt_at, assigned_delivery_date, created_at')
+            .eq('assigned_driver_id', driverId)
+            .gte('created_at', since + 'T00:00:00-04:00')
+            .order('created_at', { ascending: false })
+            .range(page * 1000, page * 1000 + 999);
+          if (error) throw error;
+          all = all.concat(data || []);
+          if (!data || data.length < 1000) break;
+        }
+        if (driverPerf.driverId !== driverId) return;
+        driverPerf.rows = all.map(o => ({ status: driverPerfStatus(o), date: driverPerfDate(o) }))
+          .filter(o => o.date >= from && o.date <= to);
+        driverPerf.cancelled = all.filter(o => ['cancelled', 'rejected'].includes(o.order_status) && driverPerfDate(o) >= from && driverPerfDate(o) <= to).length;
+        driverPerf.loadedKey = key;
+      } catch (error) {
+        driverPerf.error = error.message || 'Could not load the chart data.';
+      }
+      driverPerf.loading = false;
+      renderDriverPerf();
+    }
+
+    window.driverPerfInit = function(driverId) {
+      if (driverPerf.driverId !== driverId) {
+        driverPerf = { ...driverPerf, driverId, rows: [], loadedKey: '', error: '', cancelled: 0 };
+      }
+      loadDriverPerf(false);
+    };
+
+    window.driverPerfSet = function(key, value) {
+      driverPerf[key] = value;
+      if (key === 'preset' && value !== 'custom') { driverPerf.from = ''; driverPerf.to = ''; }
+      if (key === 'preset' && value === 'custom' && !driverPerf.from) {
+        const r = dpRange();
+        driverPerf.from = r.from; driverPerf.to = r.to;
+      }
+      if (key === 'group') renderDriverPerf(); else loadDriverPerf(false);
+    };
+
+    window.driverPerfRefresh = function() { loadDriverPerf(true); };
+
+    function dpBuckets(from, to, groupSetting) {
+      const dayCount = Math.round((new Date(to + 'T12:00:00Z') - new Date(from + 'T12:00:00Z')) / 86400000) + 1;
+      let group = groupSetting;
+      if (group === 'auto') group = dayCount <= 31 ? 'day' : dayCount <= 150 ? 'week' : 'month';
+      const keyFor = (date) => {
+        if (group === 'day') return date;
+        if (group === 'month') return date.slice(0, 7);
+        const d = new Date(date + 'T12:00:00Z');
+        const dow = (d.getUTCDay() + 6) % 7; // Monday = 0
+        d.setUTCDate(d.getUTCDate() - dow);
+        return d.toISOString().slice(0, 10);
+      };
+      const keys = [];
+      let cursor = from;
+      while (cursor <= to) {
+        const k = keyFor(cursor);
+        if (!keys.length || keys[keys.length - 1] !== k) keys.push(k);
+        cursor = dpAddDays(cursor, 1);
+      }
+      const label = (k) => {
+        if (group === 'month') return new Date(k + '-15T12:00:00Z').toLocaleDateString('en-TT', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+        const text = new Date(k + 'T12:00:00Z').toLocaleDateString('en-TT', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+        return group === 'week' ? 'Wk ' + text : text;
+      };
+      return { group, keys, keyFor, label };
+    }
+
+    function dpNiceMax(max) {
+      if (max <= 4) return Math.max(max, 1);
+      return Math.ceil(max / 4) * 4;
+    }
+
+    function renderDriverPerf() {
+      const host = document.getElementById('driverPerfCard');
+      window.driverPerfTipHide();
+      if (!host) return;
+      const { from, to } = dpRange();
+      const rows = driverPerf.rows.filter(r => r.status);
+      const total = rows.length;
+      const counts = Object.fromEntries(DRIVER_PERF_STATUSES.map(s => [s[0], 0]));
+      rows.forEach(r => { counts[r.status] += 1; });
+      const pct = (n) => total ? (n / total * 100) : 0;
+      const pctText = (n) => total ? (Math.round(pct(n) * 10) / 10).toString().replace(/\.0$/, '') + '%' : '0%';
+
+      // Pie
+      let offset = 25; // start at 12 o'clock
+      const segs = DRIVER_PERF_STATUSES.filter(s => counts[s[0]] > 0).map(([key, label, color]) => {
+        const length = pct(counts[key]);
+        const gap = length > 3 ? 0.5 : 0;
+        const seg = `<circle class="dp-seg-ring" data-k="${key}" cx="21" cy="21" r="15.9155" fill="none" stroke="${color}" stroke-width="7" stroke-dasharray="${Math.max(length - gap, 0.01)} ${100 - Math.max(length - gap, 0.01)}" stroke-dashoffset="${offset}"><title>${label}: ${counts[key]} (${pctText(counts[key])})</title></circle>`;
+        offset -= length;
+        return seg;
+      }).join('');
+      const pie = total
+        ? `<svg viewBox="0 0 42 42" class="dp-pie" role="img" aria-label="Delivery status split"><circle cx="21" cy="21" r="15.9155" fill="none" stroke="#eef0f2" stroke-width="7"/>${segs}<text x="21" y="20.2" text-anchor="middle" class="dp-pie-big">${pctText(counts.delivered)}</text><text x="21" y="25.4" text-anchor="middle" class="dp-pie-sm">delivered</text></svg>`
+        : '<div class="td-sub" style="padding:2rem 0; text-align:center;">No deliveries in this period.</div>';
+      const legend = `<table class="dp-legend"><tbody>${DRIVER_PERF_STATUSES.map(([key, label, color]) =>
+        `<tr><td><span class="dp-key" style="background:${color}"></span>${label}</td><td class="dp-num">${counts[key]}</td><td class="dp-pct">${pctText(counts[key])}</td></tr>`).join('')}
+        <tr class="dp-total"><td>Total</td><td class="dp-num">${total}</td><td class="dp-pct">100%</td></tr></tbody></table>
+        ${driverPerf.cancelled ? `<div class="td-sub" style="margin-top:0.35rem;">${driverPerf.cancelled} cancelled order${driverPerf.cancelled === 1 ? '' : 's'} not counted.</div>` : ''}`;
+
+      // Bars
+      const b = dpBuckets(from, to, driverPerf.group);
+      const data = b.keys.map(k => ({ k, label: b.label(k), c: Object.fromEntries(DRIVER_PERF_STATUSES.map(s => [s[0], 0])), t: 0 }));
+      const index = new Map(data.map((d, i) => [d.k, i]));
+      rows.forEach(r => { const i = index.get(b.keyFor(r.date)); if (i !== undefined) { data[i].c[r.status] += 1; data[i].t += 1; } });
+      driverPerf.bucketData = data;
+      const maxVal = dpNiceMax(Math.max(1, ...data.map(d => d.t)));
+      const ticks = maxVal <= 4 ? Array.from({ length: maxVal + 1 }, (_, i) => i) : [0, 1, 2, 3, 4].map(i => maxVal * i / 4);
+      const every = Math.ceil(data.length / 10);
+      const bars = data.map((d, i) => {
+        const segsHtml = DRIVER_PERF_STATUSES.filter(s => d.c[s[0]] > 0).map(([key, , color]) =>
+          `<div class="dp-seg" style="flex:${d.c[key]} 1 0; background:${color};"></div>`).join('');
+        return `<div class="dp-col" data-i="${i}" tabindex="0"><div class="dp-stack" style="height:${d.t / maxVal * 100}%;">${segsHtml}</div></div>`;
+      }).join('');
+      const xl = data.map((d, i) => `<div class="dp-xl">${i % every === 0 ? escapeHtml(d.label) : ''}</div>`).join('');
+      const grid = ticks.map(v => `<div class="dp-grid-line" style="bottom:${v / maxVal * 100}%;"><span>${v}</span></div>`).join('');
+      const groupName = { day: 'day', week: 'week', month: 'month' }[b.group];
+      const tableRows = data.map(d => `<tr><td>${escapeHtml(d.label)}</td>${DRIVER_PERF_STATUSES.map(s => `<td class="dp-num">${d.c[s[0]]}</td>`).join('')}<td class="dp-num"><strong>${d.t}</strong></td></tr>`).join('');
+
+      const presetOptions = [['7', 'Last 7 days'], ['14', 'Last 14 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['month', 'This month'], ['lastmonth', 'Last month'], ['custom', 'Custom dates']]
+        .map(([v, l]) => `<option value="${v}" ${driverPerf.preset === v ? 'selected' : ''}>${l}</option>`).join('');
+      const groupOptions = [['auto', 'Group: auto'], ['day', 'By day'], ['week', 'By week'], ['month', 'By month']]
+        .map(([v, l]) => `<option value="${v}" ${driverPerf.group === v ? 'selected' : ''}>${l}</option>`).join('');
+
+      host.innerHTML = `
+        <div class="card dp-card" style="${driverPerf.loading ? 'opacity:0.6;' : ''}">
+          <div class="dp-head">
+            <div class="card-title" style="margin:0;">Performance</div>
+            <div class="dp-controls">
+              <select class="filter-select" onchange="driverPerfSet('preset', this.value)">${presetOptions}</select>
+              ${driverPerf.preset === 'custom' ? `<input class="filter-input" type="date" value="${from}" onchange="driverPerfSet('from', this.value)"><input class="filter-input" type="date" value="${to}" onchange="driverPerfSet('to', this.value)">` : ''}
+              <select class="filter-select" onchange="driverPerfSet('group', this.value)">${groupOptions}</select>
+              <button class="btn btn-ghost btn-sm" type="button" onclick="driverPerfRefresh()">Refresh</button>
+            </div>
+          </div>
+          <div class="td-sub" style="margin:0.25rem 0 0.9rem;">${new Date(from + 'T12:00:00Z').toLocaleDateString('en-TT', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })} &ndash; ${new Date(to + 'T12:00:00Z').toLocaleDateString('en-TT', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}${driverPerf.loading ? ' &middot; loading&hellip;' : ''}</div>
+          ${driverPerf.error ? `<div class="td-sub" style="color:var(--red);">${escapeHtml(driverPerf.error)}</div>` : ''}
+          <div class="dp-layout">
+            <div class="dp-left">${pie}${legend}</div>
+            <div class="dp-right">
+              <div class="dp-bar-title">Deliveries per ${groupName}</div>
+              <div class="dp-chart" id="dpChart">
+                <div class="dp-plot">${grid}<div class="dp-bars" onpointermove="driverPerfTip(event)" onpointerleave="driverPerfTipHide()" onfocusin="driverPerfTip(event)" onfocusout="driverPerfTipHide()">${bars}</div></div>
+                <div class="dp-xlabels">${xl}</div>
+              </div>
+              <details class="dp-table"><summary>View as table</summary><div class="table-wrap"><table><thead><tr><th>${groupName[0].toUpperCase() + groupName.slice(1)}</th>${DRIVER_PERF_STATUSES.map(s => `<th>${s[1]}</th>`).join('')}<th>Total</th></tr></thead><tbody>${tableRows}</tbody></table></div></details>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    window.driverPerfTip = function(event) {
+      const col = event.target.closest && event.target.closest('.dp-col');
+      let tip = document.getElementById('dpTip');
+      if (!col) { if (tip) tip.style.display = 'none'; return; }
+      const d = (driverPerf.bucketData || [])[Number(col.dataset.i)];
+      if (!d) return;
+      if (!tip) {
+        tip = document.createElement('div');
+        tip.id = 'dpTip';
+        tip.className = 'dp-tip';
+        document.body.appendChild(tip);
+      }
+      tip.textContent = '';
+      const head = document.createElement('div');
+      head.className = 'dp-tip-head';
+      head.textContent = d.label + ' · ' + d.t + ' order' + (d.t === 1 ? '' : 's');
+      tip.appendChild(head);
+      DRIVER_PERF_STATUSES.forEach(([key, label, color]) => {
+        if (!d.c[key]) return;
+        const row = document.createElement('div');
+        row.className = 'dp-tip-row';
+        const swatch = document.createElement('span');
+        swatch.className = 'dp-tip-line';
+        swatch.style.background = color;
+        const value = document.createElement('strong');
+        value.textContent = d.c[key];
+        const name = document.createElement('span');
+        name.textContent = ' ' + label;
+        row.appendChild(swatch); row.appendChild(value); row.appendChild(name);
+        tip.appendChild(row);
+      });
+      tip.style.display = 'block';
+      const rect = col.getBoundingClientRect();
+      const x = (event.clientX && event.type !== 'focusin') ? event.clientX : rect.left + rect.width / 2;
+      const left = Math.min(Math.max(8, x + 12), window.innerWidth - tip.offsetWidth - 8);
+      tip.style.left = left + 'px';
+      tip.style.top = Math.max(8, rect.top - tip.offsetHeight - 6) + 'px';
+    };
+
+    window.driverPerfTipHide = function() {
+      const tip = document.getElementById('dpTip');
+      if (tip) tip.style.display = 'none';
+    };
+
     // ── One driver ──
     function buildDriverDetailShell(driver) {
       const host = document.getElementById('driverDetailView');
@@ -3918,6 +4213,7 @@
         </div>
         <div id="driverScheduleBanner"></div>
         <div class="dv-tiles" id="driverDetailTiles"></div>
+        <div id="driverPerfCard"></div>
         <div class="filter-bar">
           <details class="dv-batch-pick" id="dvBatchPick" style="position:relative;">
             <summary class="filter-select" id="dvBatchSummary" style="cursor:pointer; list-style:none; min-width:15rem;">Batches</summary>
@@ -3972,6 +4268,7 @@
       set('dvSearch', driverView.search);
       const closed = document.getElementById('dvShowClosed');
       if (closed) closed.checked = driverView.showClosed;
+      window.driverPerfInit(driver.id);
     }
 
     // Notes a driver (or the office) has put on a delivery. The button is highlighted when
