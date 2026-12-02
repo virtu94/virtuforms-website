@@ -4336,9 +4336,19 @@
           window.vdNotify('Could Not Move Orders', error.message || 'The move failed.', 'error');
           return;
         }
-        showToast(`${ids.length} order${ids.length === 1 ? '' : 's'} moved.`);
         driverRowPicks = new Set();
         await loadDriverBatchOverrides();
+        // Jump the view to the batch the orders were moved into, so they are
+        // seen arriving instead of just vanishing from the current view.
+        if (target) {
+          driverView.batch = target;
+          driverView.picked = new Set();
+          renderDriverDetailBody();
+          const movedInfo = driverBatchInfo(driverViewAllRows);
+          showToast(`${ids.length} order${ids.length === 1 ? '' : 's'} moved to ${movedInfo.labels.get(target) || 'that batch'}. Now showing that batch.`);
+        } else {
+          showToast(`${ids.length} order${ids.length === 1 ? '' : 's'} moved back to individual orders.`);
+        }
       };
     };
 
@@ -12639,25 +12649,34 @@
     // Pulls the first phone-looking digit run out of a free-text comment,
     // e.g. "call 868-123-4567 if no answer" -> "8681234567". Everything else
     // in the comment is discarded.
-    function extractBackupPhoneFromComment(commentText) {
-      const text = String(commentText || '');
-      function scanForPhone(str) {
-        const digits = (str.match(/\d/g) || []).join('');
-        if (!digits) return null;
+    function extractBackupPhoneFromComment(commentText, primaryContact) {
+      let text = String(commentText || '');
+      // Middleman stamps "GIVEN TO COURIER: 01.12.26 \u00b7" (a date) at the front of
+      // the comment on some sheets. That date has digits and a colon, so it must be
+      // removed first or it gets mistaken for a phone number.
+      text = text.replace(/^\s*GIVEN\s+TO\s+COURIER\s*:?\s*[0-9./\-]*\s*[\u00b7\u2022|\-]?\s*/i, '');
+      const primaryDigits = String(primaryContact || '').replace(/\D/g, '');
+      function phoneFrom(str) {
+        const digits = (String(str || '').match(/\d/g) || []).join('');
+        if (digits.length < 7) return null;
         const capped = digits.length > 11 ? digits.slice(0, 11) : digits;
-        return capped.length >= 7 ? capped : null;
+        // Same number as the main contact is not a backup.
+        if (primaryDigits && capped.slice(-7) === primaryDigits.slice(-7)) return null;
+        return capped;
       }
-      // Middleman's Comment column tends to follow a
-      // "reply:phone:channel:note" shape (colon-separated) -- check the
-      // phone-shaped 2nd field first, e.g. "yes I'm ready:868-372-6759:
-      // whatsapp:no" -> the phone is between the first and second colon.
-      // Otherwise fall back to scanning the whole comment for any digits.
+      // Shape is "reply:phone:channel:note". The phone is the 2nd field; if that
+      // is not a number, check the other fields one at a time (never joined up).
       const parts = text.split(':');
       if (parts.length >= 2) {
-        const found = scanForPhone(parts[1]);
+        const found = phoneFrom(parts[1]);
         if (found) return found;
+        for (let i = 2; i < parts.length; i++) {
+          const f = phoneFrom(parts[i]);
+          if (f) return f;
+        }
+        return null;
       }
-      return scanForPhone(text);
+      return phoneFrom(text);
     }
 
     // The money column on Middleman's sheets is called TOTAL on some and
@@ -12713,7 +12732,7 @@
         // Middleman's comment (exchange / refund / drop off instructions, what to
         // collect, call-ahead requests...) goes onto the order for admin and driver.
         notes: [giveNote, commentText].filter(Boolean).join(' - ').slice(0, 500),
-        backup_phone: extractBackupPhoneFromComment(commentText)
+        backup_phone: extractBackupPhoneFromComment(commentText, vendorCell(headerMap, rowArray, 'CONTACT'))
       });
     }
 
