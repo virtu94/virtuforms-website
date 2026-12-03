@@ -13149,6 +13149,16 @@
       // worked (not delivered, cancelled, or already back at the hub/client).
       const inPlay = o => !['delivered', 'cancelled'].includes(o.order_status)
         && !['returned_to_client', 'returned_to_hub', 'held_for_client_instructions', 'delivered'].includes(o.parcel_status);
+      // Receipt time such as "01.12.26 4:05 PM" (Trinidad time, UTC-4).
+      let receiptMs = 0;
+      {
+        const tm = String(parsed.meta.time || '').match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+        if (tm) {
+          let hh = parseInt(tm[4], 10) % 12; if (/PM/i.test(tm[6] || '')) hh += 12;
+          const yy = tm[3].length === 2 ? 2000 + parseInt(tm[3], 10) : parseInt(tm[3], 10);
+          receiptMs = Date.UTC(yy, parseInt(tm[2], 10) - 1, parseInt(tm[1], 10), hh + 4, parseInt(tm[5], 10));
+        }
+      }
       const rows = [];
       const seenInFile = new Set();
       parsed.sections.filter(s => s.imports).forEach(section => {
@@ -13166,7 +13176,9 @@
           const key = String(row.externalOrderNumber).trim().toLowerCase();
           const matches = existingByExternal.get(key) || [];
           // Hand-over sheet = first time out: any existing order with this number counts as already in the system.
-          const active = (section.key === 'handed_over' ? matches[0] : matches.find(inPlay)) || null;
+          // Already brought in from THIS receipt (or a later one): an order with the same number was created after the receipt was printed.
+          const fromThisReceipt = receiptMs ? matches.find(o => o.created_at && new Date(o.created_at).getTime() >= receiptMs) : null;
+          const active = (fromThisReceipt || (section.key === 'handed_over' ? matches[0] : matches.find(inPlay))) || null;
           const issues = validateManagedRow(row);
           const repeated = key && seenInFile.has(key);
           if (key) seenInFile.add(key);
