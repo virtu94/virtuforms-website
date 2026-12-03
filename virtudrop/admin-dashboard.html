@@ -13078,6 +13078,8 @@
     function classifyReceiptSection(title) {
       const t = String(title || '').trim();
       if (/^RESCHEDULED\b/i.test(t) && /GIVEN\s+BACK/i.test(t)) return { key: 'rescheduled', label: 'Rescheduled', imports: true };
+      // Bulk sheet / hand-over receipt: the summary line "GIVEN: 165 · HELD BACK ..." sits above its one table of orders.
+      if (/GIVEN\s*:\s*\d+/i.test(t) && /HELD\s+BACK/i.test(t)) return { key: 'handed_over', label: 'Handed over', imports: true };
       if (/^STILL\s+OUT\b/i.test(t)) {
         if (/outstanding/i.test(t)) return { key: 'older_still_out', label: 'Older still out', imports: false };
         return { key: 'still_out', label: 'Still out', imports: true };
@@ -13099,21 +13101,25 @@
           let isMeta = false;
           filled.forEach(text => {
             let m;
-            if ((m = text.match(/^DATE\s*:\s*(.+)$/i))) { meta.date = m[1].trim(); isMeta = true; }
+            if ((m = text.match(/^(?:BULK\s+SHEET\s+)?DATE\s*:\s*(.+)$/i))) { meta.date = m[1].trim(); isMeta = true; }
             else if ((m = text.match(/^TIME\s*:\s*(.+)$/i))) { meta.time = m[1].trim(); isMeta = true; }
             else if ((m = text.match(/^Scanned\s+by\s*:\s*(.+)$/i))) { meta.scannedBy = m[1].trim(); isMeta = true; }
           });
           if (isMeta) return;
         }
         if (findVendorHeaderRowIndex([cells]) === 0) {
-          if (current) current.headerMap = buildVendorHeaderMap(cells);
+          if (current) { current.headerMap = buildVendorHeaderMap(cells); current.tickIdx = cells.findIndex(c => /^[✓✔☑]$/.test(c)); }
           return;
         }
         // A table title sits alone in the first column.
         if (filled.length === 1 && cells[0] !== '' && /[A-Za-z]{4}/.test(cells[0])) {
           if (/^RETURN\s+RECEIPT\b/i.test(cells[0])) return;
-          current = Object.assign({ title: cells[0], headerMap: null, rawRows: [] }, classifyReceiptSection(cells[0]));
+          // A note line between the summary and the header row must not replace the table it belongs to.
+          if (current && current.imports && !current.headerMap) return;
+          current = Object.assign({ title: cells[0], headerMap: null, tickIdx: -1, rawRows: [] }, classifyReceiptSection(cells[0]));
           sections.push(current);
+          const sb = cells[0].match(/Scanned\s+by\s*:\s*([^·|]+)/i);
+          if (sb && !meta.scannedBy) meta.scannedBy = sb[1].trim();
           return;
         }
         if (!current || !current.headerMap) return;
@@ -13121,6 +13127,12 @@
         const contactDigits = String(vendorCell(current.headerMap, cells, 'CONTACT')).replace(/\D/g, '');
         // Footer lines ("Courier: VIRTU") and blank numbered template rows are not orders.
         if (/\d/.test(orderNum) || contactDigits.length >= 7) current.rawRows.push(cells);
+      });
+      // Hand-over sheet: only the ticked (given) orders are imported; unticked ones were not handed over.
+      sections.forEach(sec => {
+        if (sec.key === 'handed_over' && sec.tickIdx >= 0 && sec.rawRows.some(r => r[sec.tickIdx])) {
+          sec.rawRows = sec.rawRows.filter(r => r[sec.tickIdx]);
+        }
       });
       return { meta, sections };
     }
@@ -13173,6 +13185,7 @@
         ticked: ticked.length,
         rescheduled: ticked.filter(r => r.sectionKey === 'rescheduled').length,
         stillOut: ticked.filter(r => r.sectionKey === 'still_out').length,
+        handedOver: ticked.filter(r => r.sectionKey === 'handed_over').length,
         inSystem: state.rows.filter(r => r.active).length,
         invalid: state.rows.filter(r => r.issues.length).length
       };
@@ -13193,13 +13206,13 @@
         bannerHtml += `<div class="accounting-note" style="border-left:4px solid #dc3c3d; margin-top:0.5rem;"><strong>This receipt was already imported</strong> on ${escapeHtml(formatImportedAt(state.alreadyImported.imported_at))} (${state.alreadyImported.imported_count} orders). Importing it again would create duplicates, so check the rows below before pressing Import.</div>`;
       }
       if (!importSections.length) {
-        bannerHtml += `<div class="accounting-note" style="border-left:4px solid #dc3c3d; margin-top:0.5rem;">Neither the Rescheduled table nor the Still Out (due in) table was found in this file, so there is nothing to import.</div>`;
+        bannerHtml += `<div class="accounting-note" style="border-left:4px solid #dc3c3d; margin-top:0.5rem;">None of the tables to import (Rescheduled, Still Out due in, or the Hand-over GIVEN table) were found in this file, so there is nothing to import.</div>`;
       }
       banner.innerHTML = bannerHtml;
       sectionsBody.innerHTML = state.sections.length
         ? state.sections.map(s => `<tr><td>${escapeHtml(s.title)}</td><td>${s.rawRows.length}</td><td>${s.imports ? '<span class="badge badge-confirmed">Imported</span>' : '<span class="badge badge-pending">Skipped</span>'}</td></tr>`).join('')
         : '<tr><td colspan="3">No tables were found in this file.</td></tr>';
-      count.textContent = `${counts.total} orders found in the imported tables: ${counts.rescheduled} rescheduled and ${counts.stillOut} still out ticked · ${counts.inSystem} already in the system (left unticked) · ${counts.invalid} with a problem · ${counts.ticked} ticked in total.`;
+      count.textContent = `${counts.total} orders found in the imported tables: ${counts.rescheduled} rescheduled, ${counts.stillOut} still out and ${counts.handedOver} handed over ticked · ${counts.inSystem} already in the system (left unticked) · ${counts.invalid} with a problem · ${counts.ticked} ticked in total.`;
       const businesses = managedAccountBusinessClients(selectedManagedAccountId);
       body.innerHTML = state.rows.length ? state.rows.map((item, idx) => {
         const r = item.row;
