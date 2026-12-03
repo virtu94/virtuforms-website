@@ -13165,7 +13165,8 @@
           if (tag) row.deliveryNotes = [`[${tag}]`, row.deliveryNotes].filter(Boolean).join(' - ').slice(0, 500);
           const key = String(row.externalOrderNumber).trim().toLowerCase();
           const matches = existingByExternal.get(key) || [];
-          const active = matches.find(inPlay) || null;
+          // Hand-over sheet = first time out: any existing order with this number counts as already in the system.
+          const active = (section.key === 'handed_over' ? matches[0] : matches.find(inPlay)) || null;
           const issues = validateManagedRow(row);
           const repeated = key && seenInFile.has(key);
           if (key) seenInFile.add(key);
