@@ -13214,7 +13214,7 @@
       if (!body || !state) return;
       const counts = receiptSummaryCounts(state);
       const importSections = state.sections.filter(s => s.imports);
-      let bannerHtml = `<div class="accounting-note">Receipt: <strong>${escapeHtml(state.meta.date || 'no date found')}</strong>${state.meta.time ? ' · ' + escapeHtml(state.meta.time) : ''}${state.meta.scannedBy ? ' · scanned by ' + escapeHtml(state.meta.scannedBy) : ''} · file ${escapeHtml(state.fileName)}${state.driveInfo ? ' (newest in the Drive folder, uploaded ' + escapeHtml(formatImportedAt(state.driveInfo.modified)) + ')' : ''}</div>`;
+      let bannerHtml = `<div class="accounting-note">Receipt: <strong>${escapeHtml(state.meta.date || 'no date found')}</strong>${state.meta.time ? ' · ' + escapeHtml(state.meta.time) : ''}${state.meta.scannedBy ? ' · scanned by ' + escapeHtml(state.meta.scannedBy) : ''} · file ${escapeHtml(state.fileName)}${state.driveInfo ? ' (newest in the Drive folder, uploaded ' + escapeHtml(formatImportedAt(state.driveInfo.modified)) + ')' : ''} · <span style="opacity:.6">duplicate check v3</span></div>`;
       if (state.alreadyImported) {
         bannerHtml += `<div class="accounting-note" style="border-left:4px solid #dc3c3d; margin-top:0.5rem;"><strong>This receipt was already imported</strong> on ${escapeHtml(formatImportedAt(state.alreadyImported.imported_at))} (${state.alreadyImported.imported_count} orders). Importing it again would create duplicates, so check the rows below before pressing Import.</div>`;
       }
