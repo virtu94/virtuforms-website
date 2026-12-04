@@ -1138,6 +1138,17 @@
           <h2>Scanner</h2>
           <p>Scan or type an order number to check parcels in, or to send them out to a driver. Works on a phone.</p>
         </div>
+        <div class="card" style="padding:0.7rem 1rem; margin-bottom:1rem; display:flex; gap:1rem; flex-wrap:wrap; align-items:center;">
+          <label style="display:flex; gap:0.4rem; align-items:center;"><input type="checkbox" id="scanSoundOn" onchange="setScanAudio('sound', this.checked)"> Sounds</label>
+          <label style="display:flex; gap:0.4rem; align-items:center;"><input type="checkbox" id="scanVoiceOn" onchange="setScanAudio('voice', this.checked)"> Spoken words</label>
+          <span class="td-sub">Hear:</span>
+          <button class="btn btn-sm" onclick="scanSound('first')">First scan</button>
+          <button class="btn btn-sm" onclick="scanSound('again')">Already scanned</button>
+          <button class="btn btn-sm" onclick="scanSound('rescheduled')">Rescheduled</button>
+          <button class="btn btn-sm" onclick="scanSound('warning')">Check this</button>
+          <button class="btn btn-sm" onclick="scanSound('claim')">Claim</button>
+          <button class="btn btn-sm" onclick="scanSound('error')">Not found</button>
+        </div>
         <div class="card" style="padding:1rem; margin-bottom:1rem;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.75rem; flex-wrap:wrap;">
             <button class="btn" id="scanNaBtn" style="border-color:#d38b00; color:#8a5a00;" onclick="toggleDriverNaForm()">Driver not available</button>
@@ -13201,15 +13212,49 @@
       const el = document.getElementById('scanSessionLog');
       if (el) el.innerHTML = scanState.log.map(l => `<div style="padding:0.3rem 0; border-bottom:1px solid #0001;"><span style="color:${l.kind === 'ok' ? '#1f8a4c' : l.kind === 'warn' ? '#d38b00' : '#dc3c3d'}; font-weight:700;">${l.kind === 'ok' ? '✓' : '!'}</span> ${l.text} <span style="opacity:.55;">${scanFmtTime(l.at)}</span></div>`).join('');
     }
-    function scanBeep(ok) {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const o = ctx.createOscillator(); const g = ctx.createGain();
-        o.frequency.value = ok ? 880 : 300; g.gain.value = 0.08; o.connect(g); g.connect(ctx.destination);
-        o.start(); setTimeout(() => { o.stop(); ctx.close(); }, ok ? 120 : 350);
-        if (!ok && navigator.vibrate) navigator.vibrate(200);
-      } catch (e) { /* sound is optional */ }
+    // Sounds (and optional spoken words) so you can tell what happened without looking.
+    const scanAudio = { ctx: null, sound: true, voice: false };
+    try {
+      const sv = localStorage.getItem('vdScanSound'); if (sv !== null) scanAudio.sound = sv === '1';
+      const vv = localStorage.getItem('vdScanVoice'); if (vv !== null) scanAudio.voice = vv === '1';
+    } catch (e) { /* settings just reset */ }
+    const SCAN_SOUNDS = {
+      first:       { say: 'First scan',      buzz: 0,   notes: [[660, 0, 0.11, 'sine'], [990, 0.12, 0.16, 'sine']] },
+      again:       { say: 'Already scanned', buzz: 150, notes: [[440, 0, 0.14, 'square'], [440, 0.22, 0.14, 'square']] },
+      rescheduled: { say: 'Rescheduled',     buzz: 0,   notes: [[784, 0, 0.1, 'triangle'], [587, 0.12, 0.1, 'triangle'], [784, 0.24, 0.16, 'triangle']] },
+      warning:     { say: 'Check this one',  buzz: 200, notes: [[620, 0, 0.16, 'sawtooth'], [420, 0.18, 0.22, 'sawtooth']] },
+      claim:       { say: 'Claim sent in',   buzz: 300, notes: [[900, 0, 0.12, 'square'], [600, 0.14, 0.12, 'square'], [900, 0.28, 0.12, 'square'], [600, 0.42, 0.12, 'square']] },
+      error:       { say: 'Not found',       buzz: 300, notes: [[170, 0, 0.45, 'square']] },
+      done:        { say: 'Done',            buzz: 0,   notes: [[523, 0, 0.12, 'sine'], [659, 0.13, 0.12, 'sine'], [784, 0.26, 0.2, 'sine']] }
+    };
+    function scanSound(kind) {
+      const def = SCAN_SOUNDS[kind]; if (!def) return;
+      if (scanAudio.sound) {
+        try {
+          if (!scanAudio.ctx) scanAudio.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const ctx = scanAudio.ctx; if (ctx.state === 'suspended') ctx.resume();
+          const t0 = ctx.currentTime;
+          def.notes.forEach(([freq, start, dur, type]) => {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = type; o.frequency.value = freq;
+            g.gain.setValueAtTime(0.0001, t0 + start);
+            g.gain.exponentialRampToValueAtTime(0.18, t0 + start + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dur);
+            o.connect(g); g.connect(ctx.destination); o.start(t0 + start); o.stop(t0 + start + dur + 0.02);
+          });
+        } catch (e) { /* sound is optional */ }
+        try { if (def.buzz && navigator.vibrate) navigator.vibrate(def.buzz); } catch (e) { /* optional */ }
+      }
+      if (scanAudio.voice && 'speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(def.say); u.rate = 1.1; window.speechSynthesis.speak(u); } catch (e) { /* optional */ }
+      }
     }
+    function scanBeep(ok) { scanSound(ok ? 'first' : 'error'); }
+    window.scanSound = scanSound;
+    window.setScanAudio = function(which, on) {
+      scanAudio[which] = !!on;
+      try { localStorage.setItem(which === 'sound' ? 'vdScanSound' : 'vdScanVoice', on ? '1' : '0'); } catch (e) { /* optional */ }
+    };
 
     async function scanApply(match, force, code) {
       if (scanState.mode === 'check_out' && !scanState.driverId) {
@@ -13234,7 +13279,7 @@
       if (data.status === 'done') {
         box.innerHTML = scanResultCard('ok', data.message, scanOrderLine(match));
         addScanLog('ok', `${escapeHtml(match.external_order_number || match.order_number)} · ${escapeHtml(data.message)}`);
-        scanBeep(true);
+        scanSound(match.order_status === 'rescheduled' ? 'rescheduled' : 'first');
         const now = new Date().toISOString();
         const cur = scanState.summary.get(match.id) || { order_id: match.id };
         if (scanState.mode === 'check_in') cur.checked_in_at = now; else { cur.checked_out_at = now; cur.driver_id = scanState.driverId; }
@@ -13250,7 +13295,7 @@
           : '';
         box.innerHTML = scanResultCard('warn', data.code === 'rescan' || data.code === 'already_out_same' ? 'Already scanned' : 'Check this one', `${escapeHtml(data.message)}<div style="margin-top:0.35rem;">${scanOrderLine(match)}</div>`, extra);
         addScanLog('warn', `${escapeHtml(match.external_order_number || match.order_number)} · ${escapeHtml(data.message)}`);
-        scanBeep(false);
+        scanSound(data.code === 'rescan' || data.code === 'already_out_same' ? 'again' : 'warning');
       }
     }
 
@@ -13462,7 +13507,7 @@
     async function showReturnOutcome(match, data, code) {
       const label = escapeHtml(match.external_order_number || match.order_number || '');
       if (data.status === 'done') {
-        scanBeep(true);
+        scanSound(data.claim_alert ? 'claim' : (ciState.status === 'rescheduled' ? 'rescheduled' : 'first'));
         addScanLog('ok', `${label} · ${escapeHtml(data.message)}`);
         ciState.pending = null;
         const alert = data.claim_alert ? scanResultCard('warn', 'Failed-delivery claim', escapeHtml(data.claim_alert)) : '';
@@ -13473,7 +13518,7 @@
         const extra = data.can_force ? `<div style="margin-top:0.6rem; display:flex; gap:0.5rem;"><button class="btn btn-primary" onclick="confirmReturnForce()">Yes, do it</button><button class="btn" onclick="ciShowResult('')">No, leave it</button></div>` : '';
         ciShowResult(scanResultCard('warn', 'Check this one', `${escapeHtml(data.message)}<div style="margin-top:0.35rem;">${scanOrderLine(match)}</div>`, extra));
         addScanLog('warn', `${label} · ${escapeHtml(data.message)}`);
-        scanBeep(false);
+        scanSound(data.code === 'already_returned' ? 'again' : 'warning');
       }
     }
     window.confirmReturnForce = async function() {
@@ -13556,6 +13601,7 @@
       if (out > 0 && !confirm(`${out} parcel(s) are still out with ${d.driver_name}. Finish this visit anyway? They stay on the driver's list for next time.`)) return;
       const { data, error } = await supabase.rpc('admin_checkin_close', { p_session_id: d.session.id, p_cash_received: received, p_charge_shortfall: charge, p_partial: out > 0, p_notes: null });
       if (error) { ciShowResult(scanResultCard('bad', 'Could not finish', escapeHtml(error.message || ''))); return; }
+      scanSound('done');
       addScanLog('ok', `${escapeHtml(data.driver)} checked in · cash ${ciMoney(data.received)}${data.shortfall_charged ? ' (short ' + ciMoney(-data.difference) + ' added to owed)' : ''}`);
       ciState.data = null; ciState.ticks.clear();
       const msg = `Cash expected ${ciMoney(data.expected)}, counted ${ciMoney(data.received)}. ${data.orders_reconciled} cash order(s) reconciled.${data.shortfall_charged ? ' Shortfall of ' + ciMoney(-data.difference) + ' added to what the driver owes.' : ''}${data.still_out ? ' ' + data.still_out + ' parcel(s) still out.' : ''}`;
@@ -13695,6 +13741,7 @@
       btn.disabled = false;
       scanState.manualTicks.clear();
       addScanLog(warnings.length ? 'warn' : 'ok', `Handwritten list: ${done} done${warnings.length ? ', ' + warnings.length + ' not changed' : ''}`);
+      scanSound(done ? (warnings.length ? 'warning' : 'done') : 'warning');
       document.getElementById('scanResult').innerHTML = scanResultCard(warnings.length ? 'warn' : 'ok', `${done} done`, warnings.length ? escapeHtml(warnings.join(' | ')) : 'All ticked orders saved.');
       renderScanDriverCount(); renderScanManualList(); renderScanCrossCheck(); refreshDriverLoads();
     };
@@ -13723,6 +13770,8 @@
     window.initScannerPanel = function() {
       refreshScanSummary(false);
       refreshDriverLoads();
+      const so = document.getElementById('scanSoundOn'); if (so) so.checked = scanAudio.sound;
+      const vo = document.getElementById('scanVoiceOn'); if (vo) vo.checked = scanAudio.voice;
       document.getElementById('scanInput')?.focus();
     };
 
@@ -13797,6 +13846,21 @@
           sec.rawRows = sec.rawRows.filter(r => r[sec.tickIdx]);
         }
       });
+      // The sheet can hold several "Still Out ... due in" tables: the batch already imported earlier
+      // and the new batch collected after it. Only the NEWEST one (latest delivery date; if equal, the
+      // one lower down the sheet) is imported. The older ones are left alone, so nothing needs deleting from the sheet.
+      const stillOut = sections.filter(sec => sec.key === 'still_out' && sec.imports);
+      if (stillOut.length > 1) {
+        const dateOf = sec => {
+          const m = String(sec.title).match(/DELIVERY\s+DATE\s+(\d{1,2})\/(\d{1,2})\/(\d{2,4})/i);
+          if (!m) return 0;
+          const yy = m[3].length === 2 ? 2000 + parseInt(m[3], 10) : parseInt(m[3], 10);
+          return Date.UTC(yy, parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+        };
+        let newest = stillOut[0];
+        stillOut.forEach(sec => { if (dateOf(sec) >= dateOf(newest)) newest = sec; });
+        stillOut.forEach(sec => { if (sec !== newest) { sec.imports = false; sec.label = 'Earlier still out (not the newest)'; } });
+      }
       return { meta, sections };
     }
 
