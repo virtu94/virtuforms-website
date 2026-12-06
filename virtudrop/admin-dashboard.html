@@ -1174,9 +1174,14 @@
             <label class="form-label" style="display:block; margin-bottom:0.25rem; font-weight:600;">Driver taking these parcels</label>
             <select class="filter-select" id="scanDriverSelect" style="width:100%;" onchange="scanDriverChanged()"></select>
             <div id="scanDriverCount" class="td-sub" style="margin-top:0.35rem;"></div>
+            <div id="scanDriverAreas" class="td-sub" style="margin-top:0.25rem;"></div>
+            <details id="scanWaitingBox" style="margin-top:0.5rem; display:none;">
+              <summary style="cursor:pointer; font-weight:600;" id="scanWaitingSummary">Waiting for this driver</summary>
+              <div id="scanWaitingBody" style="margin-top:0.4rem; max-height:18rem; overflow:auto;"></div>
+            </details>
           </div>
           <div style="display:flex; gap:0.5rem;">
-            <input type="text" id="scanInput" class="filter-select" style="flex:1; font-size:1.1rem; padding:0.8rem;" placeholder="Scan or type order number, then Enter" autocomplete="off" inputmode="text" onkeydown="if(event.key==='Enter'){event.preventDefault();submitScanCode();}">
+            <input type="text" id="scanInput" class="filter-select" style="flex:1; font-size:1.1rem; padding:0.8rem;" placeholder="Scan, or type order number or customer name, then Enter" autocomplete="off" inputmode="text" onkeydown="if(event.key==='Enter'){event.preventDefault();submitScanCode();}">
             <button class="btn btn-primary" onclick="submitScanCode()">Go</button>
             <button class="btn" id="scanCameraBtn" onclick="toggleScanCamera()">Camera</button>
           </div>
@@ -2884,6 +2889,41 @@
       ctx.closePath();
     }
 
+    let labelQrLoader = null;
+    function labelLoadQr() {
+      if (window.qrcode) return Promise.resolve(window.qrcode);
+      if (!labelQrLoader) {
+        labelQrLoader = new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = new URL('/virtudrop/qrcode-generator.js', window.location.href).href;
+          s.onload = () => window.qrcode ? resolve(window.qrcode) : reject(new Error('QR code tool did not load.'));
+          s.onerror = () => { labelQrLoader = null; reject(new Error('QR code tool did not load.')); };
+          document.head.appendChild(s);
+        });
+      }
+      return labelQrLoader;
+    }
+
+    // Draws a QR code (white square with quiet border) with its top-left at (x, y), total size px.
+    async function labelCanvasQr(ctx, text, x, y, size) {
+      const qrcode = await labelLoadQr();
+      const qr = qrcode(0, 'M');
+      qr.addData(String(text));
+      qr.make();
+      const n = qr.getModuleCount();
+      const quiet = 3;
+      const cell = Math.floor(size / (n + quiet * 2));
+      const used = cell * (n + quiet * 2);
+      const ox = x + Math.floor((size - used) / 2);
+      const oy = y + Math.floor((size - used) / 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ox, oy, used, used);
+      ctx.fillStyle = '#000000';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        if (qr.isDark(r, c)) ctx.fillRect(ox + (c + quiet) * cell, oy + (r + quiet) * cell, cell, cell);
+      }
+    }
+
     function labelCanvasWrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4, align = 'center') {
       const words = String(text || '').trim().split(/\s+/).filter(Boolean);
       if (!words.length) return y;
@@ -3203,6 +3243,15 @@
         ctx.fillText('Your feedback means a lot to us!', 600, 1660);
 
         drawRule(1695);
+        try {
+          await labelCanvasQr(ctx, orderNumber, 850, 1438, 210);
+          ctx.fillStyle = teal;
+          ctx.font = '800 22px Inter, Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('SCAN AT HUB', 955, 1672);
+        } catch (qrError) {
+          console.warn('QR code skipped on label:', qrError);
+        }
         ctx.fillStyle = teal;
         ctx.font = '800 47px Inter, Arial, sans-serif';
         ctx.textAlign = 'left';
@@ -4334,6 +4383,8 @@
           </div>
         </div>
         <div id="driverScheduleBanner"></div>
+        <div class="card" id="driverLimitCard" style="margin-bottom:0.75rem;"><div class="td-sub">Loading parcel limit&hellip;</div></div>
+        <div class="card" id="driverAreasCard" style="margin-bottom:0.75rem;"><div class="td-sub">Loading areas covered&hellip;</div></div>
         <div class="dv-tiles" id="driverDetailTiles"></div>
         <div id="driverPerfCard"></div>
         <div class="filter-bar">
@@ -4391,7 +4442,79 @@
       const closed = document.getElementById('dvShowClosed');
       if (closed) closed.checked = driverView.showClosed;
       window.driverPerfInit(driver.id);
+      renderDriverLimitCard(driver.id);
+      renderDriverAreasCard(driver.id);
     }
+
+    // ── Areas covered (Drivers > selected driver) ──
+    // Each region is Primary (their own area), Backup (they cover it when the primary is off or full) or not covered.
+    // The scanner uses this to suggest drivers and to warn when a parcel goes to the wrong driver.
+    async function renderDriverAreasCard(driverId) {
+      const host = document.getElementById('driverAreasCard');
+      if (!host) return;
+      const { data, error } = await supabase.rpc('admin_driver_coverage', { p_driver_id: driverId });
+      if (driversViewDriverId !== driverId || !document.getElementById('driverAreasCard')) return;
+      if (error) { host.innerHTML = '<div class="td-sub">Could not load the areas. Refresh and try again.</div>'; return; }
+      const rows = Array.isArray(data) ? data : [];
+      const opt = (value, label, current) => `<option value="${value}" ${(current || '') === value ? 'selected' : ''}>${label}</option>`;
+      host.innerHTML = `
+        <div class="card-title">Areas covered</div>
+        <div class="td-sub" style="margin-bottom:0.6rem;"><strong>Primary</strong> is this driver's own area. <strong>Backup</strong> means they cover it when the primary driver is off or full. The scanner uses this to suggest drivers and to warn you if a parcel is going to the wrong one. A region can have more than one primary or backup.</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:0.6rem;">
+          ${rows.map(r => `<label style="display:flex; flex-direction:column; gap:0.25rem; font-weight:600;">${escapeHtml(r.name)}
+            <select class="filter-select" onchange="saveDriverArea('${driverId}','${r.region_id}', this.value)">
+              ${opt('', 'Not covered', r.role)}${opt('primary', 'Primary', r.role)}${opt('backup', 'Backup', r.role)}
+            </select></label>`).join('') || '<div class="td-sub">No regions found.</div>'}
+        </div>`;
+    }
+    window.saveDriverArea = async function(driverId, regionId, role) {
+      const { error } = await supabase.rpc('admin_set_driver_coverage', { p_driver_id: driverId, p_region_id: regionId, p_role: role || null });
+      if (error) { showToast(error.message || 'Could not save.'); await renderDriverAreasCard(driverId); return; }
+      showToast(role ? `Saved as ${role}.` : 'Area removed.');
+      try { if (typeof renderScanWaiting === 'function') renderScanWaiting(); } catch (e) { /* scanner optional */ }
+    };
+
+    // ── Parcel limit for one driver (Drivers > selected driver) ──
+    // The scanner warns at Check Out when a driver already has this many parcels out.
+    // Blank means no limit. Changing it only affects future scans.
+    async function renderDriverLimitCard(driverId) {
+      const host = document.getElementById('driverLimitCard');
+      if (!host) return;
+      const { data, error } = await supabase.rpc('admin_driver_loads', {});
+      if (driversViewDriverId !== driverId || !document.getElementById('driverLimitCard')) return;
+      if (error) { host.innerHTML = '<div class="td-sub">Could not load the parcel limit. Refresh and try again.</div>'; return; }
+      const l = (data || []).find(x => x.driver_id === driverId);
+      if (!l) { host.innerHTML = '<div class="td-sub">Parcel limit is not available for this driver.</div>'; return; }
+      if (l.exempt) {
+        host.innerHTML = '<div class="card-title">Parcel limit</div><div class="td-sub">This is an owner account, so the limit does not apply.</div>';
+        return;
+      }
+      host.innerHTML = `
+        <div class="card-title">Parcel limit</div>
+        <div class="td-sub" style="margin-bottom:0.6rem;">The most parcels this driver should have out at once. The scanner warns you at Check Out when they reach it. Leave blank for no limit.</div>
+        <div style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:center;">
+          <input class="filter-input" id="driverLimitInput" type="number" min="1" max="1000" step="1" style="width:8rem;" placeholder="No limit" value="${l.max_parcels ? Number(l.max_parcels) : ''}">
+          <button class="btn btn-primary btn-sm" type="button" onclick="saveDriverLimit('${driverId}')">Save limit</button>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="saveDriverLimit('${driverId}', true)">Remove limit</button>
+          <span class="td-sub">${Number(l.out_count || 0)} parcel${Number(l.out_count) === 1 ? '' : 's'} out with this driver now &middot; ${l.max_parcels ? 'limit ' + Number(l.max_parcels) : 'no limit set'}</span>
+        </div>`;
+    }
+    window.saveDriverLimit = async function(driverId, clear) {
+      const input = document.getElementById('driverLimitInput');
+      let value = null;
+      if (!clear) {
+        const raw = String(input?.value || '').trim();
+        if (raw !== '') {
+          value = Number(raw);
+          if (!Number.isInteger(value) || value < 1 || value > 1000) { showToast('Enter a whole number from 1 to 1000, or leave it blank for no limit.'); return; }
+        }
+      }
+      const { error } = await supabase.rpc('admin_set_driver_limit', { p_driver_id: driverId, p_max: value });
+      if (error) { showToast(error.message || 'Could not save the limit.'); return; }
+      showToast(value ? `Limit set to ${value} parcels.` : 'Limit removed.');
+      await renderDriverLimitCard(driverId);
+      if (typeof refreshDriverLoads === 'function') { try { await refreshDriverLoads(); } catch (e) { /* scanner screen optional */ } }
+    };
 
     // Notes a driver (or the office) has put on a delivery. The button is highlighted when
     // the driver has actually written something, so nothing gets overlooked.
@@ -13174,6 +13297,7 @@
       document.getElementById('scanReturnCard').style.display = mode === 'driver_in' ? '' : 'none';
       document.getElementById('scanManualCard').style.display = mode === 'driver_in' ? 'none' : '';
       if (mode === 'driver_in') renderDriverCheckin();
+      try { renderScanWaiting(); } catch (e) { /* optional */ }
       scanState.manualTicks.clear();
       scanState.pending = null;
       document.getElementById('scanResult').innerHTML = '';
@@ -13181,8 +13305,42 @@
       document.getElementById('scanInput')?.focus();
     };
 
+    // Parcels already checked in whose region this driver covers: their own (primary) areas first, then backup areas.
+    async function renderScanWaiting() {
+      const box = document.getElementById('scanWaitingBox'), body = document.getElementById('scanWaitingBody'), sum = document.getElementById('scanWaitingSummary'), areas = document.getElementById('scanDriverAreas');
+      if (!box || !body) return;
+      const id = scanState.driverId;
+      if (!id || scanState.mode !== 'check_out') { box.style.display = 'none'; if (areas) areas.textContent = ''; return; }
+      const [cov, wait] = await Promise.all([
+        supabase.rpc('admin_driver_coverage', { p_driver_id: id }),
+        supabase.rpc('admin_driver_waiting', { p_driver_id: id })
+      ]);
+      if (scanState.driverId !== id) return;
+      const mine = (cov.data || []).filter(r => r.role);
+      const prim = mine.filter(r => r.role === 'primary').map(r => r.name), back = mine.filter(r => r.role === 'backup').map(r => r.name);
+      if (areas) areas.innerHTML = mine.length ? `Primary: <strong>${escapeHtml(prim.join(', ') || 'none')}</strong> · Backup: <strong>${escapeHtml(back.join(', ') || 'none')}</strong>` : 'No areas set for this driver yet. Set them in Drivers &gt; this driver &gt; Areas covered.';
+      const rows = Array.isArray(wait.data) ? wait.data : [];
+      box.style.display = '';
+      const np = rows.filter(r => r.role === 'primary').length;
+      sum.textContent = `Waiting for this driver: ${np} in their own areas, ${rows.length - np} in backup areas`;
+      body.innerHTML = rows.length ? `<table style="width:100%; font-size:0.9rem;"><tbody>${rows.map(r => `<tr>
+        <td style="padding:0.25rem 0.4rem;"><strong>${escapeHtml(r.number || '')}</strong></td>
+        <td>${escapeHtml(r.customer || '')}</td><td>${escapeHtml(r.region || '')} <span class="td-sub">(${escapeHtml(r.role)})</span></td>
+        <td>${escapeHtml(r.business || '')}${r.assigned_to ? ` <span class="td-sub">· assigned to ${escapeHtml(r.assigned_to)}</span>` : ''}</td>
+        <td><button class="btn btn-sm" onclick="sendWaitingParcel('${r.id}')">Send</button></td></tr>`).join('')}</tbody></table>` : '<div class="td-sub">Nothing checked in for this driver\'s areas right now.</div>';
+    }
+    window.renderScanWaiting = renderScanWaiting;
+    window.sendWaitingParcel = async function(orderId) {
+      const match = { id: orderId, order_number: '', external_order_number: '', customer_name: '', area_name: '', business_name: '' };
+      const row = (document.querySelector(`#scanWaitingBody button[onclick*="${orderId}"]`)?.closest('tr'));
+      if (row) { const t = row.querySelectorAll('td'); match.external_order_number = t[0]?.textContent.trim() || ''; match.customer_name = t[1]?.textContent.trim() || ''; match.business_name = t[3]?.childNodes[0]?.textContent.trim() || ''; }
+      const data = await scanApply(match, false, match.external_order_number);
+      if (data) showScanOutcome(match, data, match.external_order_number);
+    };
+
     window.scanDriverChanged = function() {
       scanState.driverId = document.getElementById('scanDriverSelect').value;
+      renderScanWaiting();
       if (scanState.mode === 'driver_in') { ciState.data = null; ciState.ticks.clear(); renderDriverCheckin(); }
       renderScanDriverCount();
       document.getElementById('scanInput')?.focus();
@@ -13225,6 +13383,8 @@
       warning:     { say: 'Check this one',  buzz: 200, notes: [[620, 0, 0.16, 'sawtooth'], [420, 0.18, 0.22, 'sawtooth']] },
       claim:       { say: 'Claim sent in',   buzz: 300, notes: [[900, 0, 0.12, 'square'], [600, 0.14, 0.12, 'square'], [900, 0.28, 0.12, 'square'], [600, 0.42, 0.12, 'square']] },
       error:       { say: 'Not found',       buzz: 300, notes: [[170, 0, 0.45, 'square']] },
+      cover:       { say: 'Covering',        buzz: 120, notes: [[523, 0, 0.1, 'triangle'], [392, 0.12, 0.1, 'triangle'], [523, 0.24, 0.1, 'triangle'], [392, 0.36, 0.16, 'triangle']] },
+      wrongarea:   { say: 'Wrong area',      buzz: 350, notes: [[300, 0, 0.14, 'sawtooth'], [220, 0.16, 0.14, 'sawtooth'], [300, 0.32, 0.14, 'sawtooth'], [220, 0.48, 0.22, 'sawtooth']] },
       done:        { say: 'Done',            buzz: 0,   notes: [[523, 0, 0.12, 'sine'], [659, 0.13, 0.12, 'sine'], [784, 0.26, 0.2, 'sine']] }
     };
     function scanSound(kind) {
@@ -13274,12 +13434,25 @@
       return data;
     }
 
+    // "East · Suggested: Nicholas (primary), Kyle (backup)" shown under a scanned parcel.
+    function scanRegionLine(region, suggested) {
+      const list = Array.isArray(suggested) ? suggested : [];
+      const names = list.map(d => `${escapeHtml(d.name)} (${d.role}${d.unavailable ? ', off today' : d.full ? ', full' : ''})`).join(', ');
+      if (!region) return '<div class="td-sub" style="margin-top:0.35rem;">Region: <strong>none found</strong> (no map location for this parcel).</div>';
+      return `<div style="margin-top:0.35rem;">Region: <strong>${escapeHtml(region)}</strong>${names ? ` · Suggested: ${names}` : ' · <em>no driver set for this region yet</em>'}</div>`;
+    }
+    const SCAN_AREA_CODES = ['wrong_area', 'backup_primary_available', 'no_region', 'zone_not_confirmed'];
+
     function showScanOutcome(match, data, code) {
       const box = document.getElementById('scanResult');
       if (data.status === 'done') {
-        box.innerHTML = scanResultCard('ok', data.message, scanOrderLine(match));
-        addScanLog('ok', `${escapeHtml(match.external_order_number || match.order_number)} · ${escapeHtml(data.message)}`);
-        scanSound(match.order_status === 'rescheduled' ? 'rescheduled' : 'first');
+        const covering = data.code === 'checked_out_covering';
+        const regionLine = scanState.mode === 'check_in' ? scanRegionLine(data.region, data.suggested)
+          : (data.region ? `<div style="margin-top:0.35rem;">Region: <strong>${escapeHtml(data.region)}</strong>${data.role ? ` · ${escapeHtml(data.role)} area` : ''}</div>` : '');
+        box.innerHTML = scanResultCard(covering ? 'warn' : 'ok', covering ? 'Covering — ' + escapeHtml(data.message) : escapeHtml(data.message), scanOrderLine(match) + regionLine);
+        addScanLog(covering ? 'warn' : 'ok', `${escapeHtml(match.external_order_number || match.order_number)} · ${escapeHtml(data.message)}`);
+        scanSound(covering ? 'cover' : match.order_status === 'rescheduled' ? 'rescheduled' : 'first');
+        try { renderScanWaiting(); } catch (e) { /* optional */ }
         const now = new Date().toISOString();
         const cur = scanState.summary.get(match.id) || { order_id: match.id };
         if (scanState.mode === 'check_in') cur.checked_in_at = now; else { cur.checked_out_at = now; cur.driver_id = scanState.driverId; }
@@ -13293,9 +13466,13 @@
         const extra = data.can_force
           ? `<div style="margin-top:0.6rem; display:flex; gap:0.5rem;"><button class="btn btn-primary" onclick="confirmScanForce()">Yes, do it</button><button class="btn" onclick="cancelScanForce()">No, leave it</button></div>`
           : '';
-        box.innerHTML = scanResultCard('warn', data.code === 'rescan' || data.code === 'already_out_same' ? 'Already scanned' : 'Check this one', `${escapeHtml(data.message)}<div style="margin-top:0.35rem;">${scanOrderLine(match)}</div>`, extra);
+        const areaTitles = { wrong_area: 'Wrong driver for this area', backup_primary_available: 'This belongs to another driver', no_region: 'No region found', zone_not_confirmed: 'Zone not confirmed' };
+        const isArea = SCAN_AREA_CODES.includes(data.code);
+        const title = data.code === 'rescan' || data.code === 'already_out_same' ? 'Already scanned' : (areaTitles[data.code] || 'Check this one');
+        const sugg = (data.code === 'wrong_area' || data.code === 'backup_primary_available') ? scanRegionLine(data.region, data.suggested) : '';
+        box.innerHTML = scanResultCard(isArea && data.code !== 'zone_not_confirmed' && data.code !== 'no_region' ? 'bad' : 'warn', title, `${escapeHtml(data.message)}<div style="margin-top:0.35rem;">${scanOrderLine(match)}</div>${sugg}`, extra);
         addScanLog('warn', `${escapeHtml(match.external_order_number || match.order_number)} · ${escapeHtml(data.message)}`);
-        scanSound(data.code === 'rescan' || data.code === 'already_out_same' ? 'again' : 'warning');
+        scanSound(data.code === 'rescan' || data.code === 'already_out_same' ? 'again' : (data.code === 'wrong_area' || data.code === 'backup_primary_available') ? 'wrongarea' : 'warning');
       }
     }
 
@@ -13317,6 +13494,11 @@
       if (data) showScanOutcome(m, data, scanState.lastCode);
     };
 
+    function scanLooksLikeName(code) {
+      const c = String(code || '').trim();
+      return c.length >= 3 && !/^[A-Za-z]{0,3}[-:]?[0-9][0-9A-Za-z-]*$/.test(c);
+    }
+
     window.submitScanCode = async function() {
       const input = document.getElementById('scanInput');
       const code = (input.value || '').trim();
@@ -13329,7 +13511,7 @@
       if (error) { box.innerHTML = scanResultCard('bad', 'Lookup failed', escapeHtml(error.message || '')); scanBeep(false); return; }
       const matches = Array.isArray(data) ? data : [];
       if (!matches.length) {
-        box.innerHTML = scanResultCard('bad', 'Not found', `No order matches <strong>${escapeHtml(code)}</strong>. Check the number, or use the handwritten-label list below.`);
+        box.innerHTML = scanResultCard('bad', 'Not found', `No order matches <strong>${escapeHtml(code)}</strong>. Check the number or spelling (names only find orders not yet delivered or cancelled), or use the handwritten-label list below.`);
         addScanLog('bad', `${escapeHtml(code)} · not found`);
         scanBeep(false);
         input.focus();
@@ -13338,12 +13520,13 @@
       scanState.lastCode = code;
       scanState.matches = matches;
       const live = matches.filter(m => !['delivered', 'cancelled'].includes(m.order_status));
-      if (matches.length === 1 || live.length === 1) {
+      const byName = scanLooksLikeName(code);
+      if (!byName && (matches.length === 1 || live.length === 1)) {
         const m = live.length === 1 ? live[0] : matches[0];
         const res = await scanApply(m, false, code);
         if (res) showScanOutcome(m, res, code);
       } else {
-        box.innerHTML = scanResultCard('warn', 'More than one order has this number', 'Tap the right one:',
+        box.innerHTML = scanResultCard('warn', byName ? `${matches.length} order${matches.length === 1 ? '' : 's'} found for this name` : 'More than one order has this number', 'Tap the right one:',
           `<div style="margin-top:0.5rem;">${matches.map((m, i) => `<button class="btn" style="display:block; width:100%; text-align:left; margin-bottom:0.4rem;" onclick="pickScanMatch(${i})">${scanOrderLine(m)} · <em>${escapeHtml(m.order_status)}</em></button>`).join('')}</div>`);
       }
       input.focus();
@@ -13535,12 +13718,12 @@
       scanState.lastCode = code; scanState.matches = matches;
       const mine = matches.filter(m => m.parcel_status === 'handed_to_driver' && m.assigned_driver_id === scanState.driverId);
       const pool = mine.length ? mine : matches.filter(m => !['delivered', 'cancelled'].includes(m.order_status));
-      if (matches.length === 1 || pool.length === 1) {
+      if (!scanLooksLikeName(code) && (matches.length === 1 || pool.length === 1)) {
         const m = pool.length === 1 ? pool[0] : matches[0];
         const res = await ciReturn(m, false, code);
         if (res) await showReturnOutcome(m, res, code);
       } else {
-        ciShowResult(scanResultCard('warn', 'More than one order has this number', 'Tap the right one:',
+        ciShowResult(scanResultCard('warn', scanLooksLikeName(code) ? 'Orders found for this name' : 'More than one order has this number', 'Tap the right one:',
           `<div style="margin-top:0.5rem;">${matches.map((m, i) => `<button class="btn" style="display:block; width:100%; text-align:left; margin-bottom:0.4rem;" onclick="pickScanMatch(${i})">${scanOrderLine(m)} · <em>${escapeHtml(m.order_status)}</em></button>`).join('')}</div>`));
       }
     }

@@ -640,8 +640,9 @@
     </div>
   </footer>
 
+  <script src="vendor/supabase.umd.js"></script>
   <script type="module">
-    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+    const { createClient } = window.supabase;
 
     const SUPABASE_URL = 'https://vgmzzavxhuarlacnvnoz.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_riDvZH96FeYGnF0bLYQErg_tlRv71CX';
@@ -751,10 +752,6 @@
             <div class="detail-row">
               <span class="detail-key">Order Date</span>
               <span class="detail-value">${order.created_at ? new Date(order.created_at).toLocaleDateString('en-TT') : '—'}</span>
-            </div>
-            <div class="detail-row">
-              <span class="detail-key">Scheduled Delivery</span>
-              <span class="detail-value accent">${order.scheduled_delivery_date ? new Date(order.scheduled_delivery_date + 'T12:00:00').toLocaleDateString('en-TT') : 'To be scheduled'}</span>
             </div>
             ${order.redelivery_requested_date ? `<div class="detail-row"><span class="detail-key">Preferred Redelivery</span><span class="detail-value accent">${new Date(order.redelivery_requested_date + 'T12:00:00').toLocaleDateString('en-TT')}</span></div>` : ''}
             <div class="detail-row">

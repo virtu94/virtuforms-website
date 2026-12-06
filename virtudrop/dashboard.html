@@ -33,9 +33,24 @@
       top: 0; left: 0;
       height: 100vh;
       height: 100dvh;
-      z-index: 200;
+      z-index: 400;
       transition: transform 0.3s ease;
+      transform: translateX(-100%);
     }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-menu-header {
+      padding: 1rem 1.5rem 0.2rem;
+    }
+    .sidebar-close {
+      position: absolute; top: 1.1rem; right: 1.1rem;
+      width: 30px; height: 30px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,0.08);
+      border: none; border-radius: 50%;
+      color: #ffffff; font-size: 1.05rem; line-height: 1; cursor: pointer;
+      z-index: 1;
+    }
+    .sidebar-close:hover { background: rgba(255,255,255,0.16); }
 
     .sidebar-brand {
       display: flex;
@@ -113,7 +128,7 @@
 
     /* ── Main Content ── */
     .main {
-      margin-left: 260px;
+      margin-left: 0;
       flex: 1;
       min-height: 100vh;
       display: flex;
@@ -134,28 +149,52 @@
     }
     .topbar-left { display: flex; align-items: center; gap: 1rem; }
     .mobile-menu-btn {
-      display: none;
+      display: flex;
+      align-items: center; justify-content: center;
       background: none; border: none; cursor: pointer;
       font-size: 1.4rem; color: #1a1a1a;
       padding: 0.3rem;
     }
+    .nav-history-btns { display: flex; align-items: center; gap: 0.3rem; flex-shrink: 0; }
+    .nav-history-btn {
+      width: 30px; height: 30px;
+      display: flex; align-items: center; justify-content: center;
+      background: none; border: 1px solid #e2e2e2; border-radius: 8px;
+      color: #4a4a4a; cursor: pointer; flex-shrink: 0;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .nav-history-btn:hover:not(:disabled) { background: #F1F7F3; border-color: #cfd9d3; }
+    .nav-history-btn:disabled { opacity: 0.35; cursor: default; }
     .page-title { font-size: 1.3rem; font-weight: 700; color: #1a1a1a; }
-    .topbar-right { display: flex; align-items: center; gap: 1rem; }
+    .topbar-right { display: flex; align-items: center; gap: 0.9rem; }
     .topbar-date { font-size: 0.85rem; color: #6a6a6a; }
 
     .notif-btn {
       position: relative; background: none; border: none; cursor: pointer;
-      font-size: 1.3rem; padding: 0.4rem;
+      font-size: 1.3rem; padding: 0.4rem; color: #1a1a1a;
+      display: flex; align-items: center; justify-content: center;
     }
-    .notif-dot {
-      position: absolute; top: 4px; right: 4px;
-      width: 8px; height: 8px;
-      background: #e07a3a; border-radius: 50%;
+    .notif-count {
+      position: absolute; top: 0; right: 0;
+      min-width: 17px; height: 17px; padding: 0 3px;
+      background: #e05555; color: #fff;
+      border-radius: 10px;
+      font-size: 0.64rem; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
       border: 2px solid #ffffff;
+      display: none;
+    }
+    .notif-count.show { display: flex; }
+    .topbar-avatar {
+      width: 36px; height: 36px; font-size: 0.85rem;
+      background: linear-gradient(135deg, #1F8F52, #6FD39A);
+      border-radius: 50%; border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; color: #ffffff; flex-shrink: 0;
     }
 
     /* ── Content Area ── */
-    .content { padding: 2rem; flex: 1; }
+    .content { padding: 2rem 2rem 5.5rem; flex: 1; }
 
     /* Panels — only active one shown */
     .panel { display: none; }
@@ -181,7 +220,7 @@
     /* ── Overview Stats ── */
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 1.2rem;
       margin-bottom: 2rem;
     }
@@ -192,38 +231,42 @@
       box-shadow: 0 2px 12px rgba(0,0,0,0.05);
       border-left: 4px solid #1F8F52;
       transition: transform 0.2s ease;
+      cursor: pointer;
     }
     .stat-card:hover { transform: translateY(-3px); }
     .stat-card.orange { border-left-color: #e07a3a; }
     .stat-card.green  { border-left-color: #28a745; }
-    .stat-card.purple { border-left-color: #6f42c1; }
 
-    .stat-label { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: #6a6a6a; margin-bottom: 0.6rem; }
+    .stat-card-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.7rem; }
+    .stat-icon { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .stat-icon svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .stat-icon.green  { background: #E8F3EC; color: #1F8F52; }
+    .stat-icon.orange { background: #fdf0e6; color: #e07a3a; }
+    .stat-label { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: #6a6a6a; margin-bottom: 0; }
     .stat-value { font-size: 2.4rem; font-weight: 800; color: #1a1a1a; line-height: 1; margin-bottom: 0.3rem; }
     .stat-note  { font-size: 0.8rem; color: #6a6a6a; }
 
-    /* ── Plan progress ── */
-    .plan-progress-bar {
-      height: 8px;
-      background: #e0e0e0;
-      border-radius: 4px;
-      overflow: hidden;
-      margin: 0.6rem 0 0.4rem;
-    }
-    .plan-progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #1F8F52, #6FD39A);
-      border-radius: 4px;
-      transition: width 0.6s ease;
-    }
+    /* ── Overview heading row + period filter ── */
+    .overview-head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+    .overview-period { max-width: 170px; font-size: 0.85rem; padding: 0.6rem 0.85rem; }
 
-    /* ── Overview two-col ── */
-    .overview-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1.5rem;
-      margin-bottom: 2rem;
-    }
+    /* ── Card title row with "View All" ── */
+    .card-title-row { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-bottom: 0.3rem; }
+    .view-all-link { font-size: 0.82rem; font-weight: 700; color: #1F8F52; text-decoration: none; cursor: pointer; white-space: nowrap; background: none; border: none; font-family: 'Inter', sans-serif; }
+    .view-all-link:hover { text-decoration: underline; }
+
+    /* ── Quick Actions ── */
+    .quick-actions-card { background: #ffffff; border-radius: 14px; padding: 1.4rem; box-shadow: 0 2px 12px rgba(0,0,0,0.05); margin-bottom: 1.2rem; }
+    .quick-actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; margin-top: 0.9rem; }
+    .qa-btn { display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.9rem 0.7rem; border-radius: 10px; border: 2px solid #e4eeec; background: #fff; color: #122C2A; font-family: 'Inter', sans-serif; font-size: 0.86rem; font-weight: 700; cursor: pointer; transition: all 0.2s ease; }
+    .qa-btn:hover { border-color: #1F8F52; background: #F1F7F3; }
+
+    /* ── Needs-attention banner ── */
+    .attention-banner { display: block; width: 100%; text-align: left; background: #fff8f0; border: 1px solid #f0d9bc; border-left: 4px solid #e07a3a; border-radius: 12px; padding: 1.1rem 1.3rem; margin-bottom: 1.2rem; cursor: pointer; transition: transform 0.15s ease; font-family: 'Inter', sans-serif; }
+    .attention-banner:hover { transform: translateY(-2px); }
+    .attention-banner-title { font-size: 1rem; font-weight: 800; color: #7a4a1a; margin-bottom: 0.35rem; }
+    .attention-banner-breakdown { font-size: 0.85rem; color: #8a5a28; margin-bottom: 0.3rem; }
+    .attention-banner-sub { font-size: 0.8rem; color: #9a7047; }
 
     .card-title {
       font-size: 1rem; font-weight: 700; color: #1a1a1a;
@@ -268,18 +311,63 @@
     .status-badge.out          { background: #d4edda; color: #155724; }
     .status-badge.delivered    { background: #d1ecf1; color: #0c5460; }
     .status-badge.cancelled    { background: #f8d7da; color: #721c24; }
+    .status-badge.failed       { background: #f8d7da; color: #721c24; }
 
-    /* ── Notification items ── */
-    .notif-item {
-      display: flex; gap: 1rem; align-items: flex-start;
-      padding: 0.9rem 0;
+    /* ── Notification tabs (shares the tab styling group) ── */
+    .notif-tabs { display: flex; gap: 0.5rem; margin: 0 0 1rem; flex-wrap: wrap; }
+    .notif-tab { display: flex; align-items: center; gap: 0.45rem; padding: 0.6rem 1rem; border-radius: 10px; border: 2px solid #e4eeec; background: #fff; color: #4a4a4a; font-family: 'Inter', sans-serif; font-size: 0.86rem; font-weight: 700; cursor: pointer; transition: all 0.2s ease; }
+    .notif-tab:hover { border-color: #1F8F52; }
+    .notif-tab.active { background: #122C2A; border-color: #122C2A; color: #fff; }
+    .notif-tab-count { background: rgba(0,0,0,0.07); color: inherit; font-size: 0.74rem; font-weight: 800; padding: 0.1rem 0.5rem; border-radius: 10px; }
+    .notif-tab.active .notif-tab-count { background: rgba(255,255,255,0.22); }
+
+    /* ── Notification list ── */
+    .notif-group-label { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #6a6a6a; padding: 0.3rem 0 0.6rem; }
+    .notif-group + .notif-group-label { margin-top: 0.6rem; }
+    .notif-card {
+      display: flex; gap: 0.85rem; align-items: flex-start;
+      padding: 0.9rem 0.3rem;
       border-bottom: 1px solid #f5f5f5;
+      cursor: pointer;
+      border-radius: 8px;
     }
-    .notif-item:last-child { border-bottom: none; }
-    .notif-dot-icon { width: 8px; height: 8px; border-radius: 50%; background: #1F8F52; flex-shrink: 0; margin-top: 6px; }
-    .notif-dot-icon.read { background: #d0d0d0; }
-    .notif-text { font-size: 0.88rem; color: #1a1a1a; line-height: 1.5; }
-    .notif-time { font-size: 0.75rem; color: #aaa; margin-top: 0.2rem; }
+    .notif-card:hover { background: #fafcfb; }
+    .notif-card:last-child { border-bottom: none; }
+    .notif-card.unread { background: #F1F7F3; border-left: 3px solid #1F8F52; padding-left: calc(0.3rem - 3px); }
+    .notif-card.unread:hover { background: #e9f3eb; }
+    .notif-icon {
+      width: 2.1rem; height: 2.1rem; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; flex-shrink: 0; margin-top: 0.1rem;
+    }
+    .notif-icon.delivery { background: #d4edda; }
+    .notif-icon.location { background: #cce5ff; }
+    .notif-icon.payment { background: #ffe8cc; }
+    .notif-icon.failed { background: #f8d7da; }
+    .notif-icon.rescheduled { background: #e5d9f7; }
+    .notif-icon.returned { background: #e8e8e8; }
+    .notif-icon.cancelled { background: #f8d7da; }
+    .notif-card-body { flex: 1; min-width: 0; }
+    .notif-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+    .notif-card-title { font-size: 0.9rem; color: #1a1a1a; }
+    .notif-card.unread .notif-card-title { font-weight: 700; }
+    .notif-card:not(.unread) .notif-card-title { font-weight: 600; color: #4a4a4a; }
+    .notif-card-time { font-size: 0.75rem; color: #aaa; white-space: nowrap; flex-shrink: 0; }
+    .notif-card-message { font-size: 0.86rem; color: #5a5a5a; line-height: 1.45; margin-top: 0.15rem; }
+    .notif-card-chevron { color: #c0c0c0; flex-shrink: 0; margin-top: 0.3rem; font-size: 0.9rem; }
+    .notif-card-dismiss {
+      flex-shrink: 0; margin-top: 0.1rem;
+      width: 1.6rem; height: 1.6rem; border-radius: 50%; border: none;
+      background: transparent; color: #aaa; font-size: 1.1rem; line-height: 1;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .notif-card-dismiss:hover { background: #f0f0f0; color: #6a6a6a; }
+    .notif-list-actions { display: flex; justify-content: flex-end; margin-bottom: 0.6rem; }
+    .notif-clear-all-btn {
+      background: none; border: none; color: #1F8F52; font-weight: 700;
+      font-size: 0.86rem; cursor: pointer; padding: 0.3rem 0.4rem;
+    }
+    .notif-clear-all-btn:hover { text-decoration: underline; }
 
     /* ── Table ── */
     .table-wrap { overflow-x: auto; }
@@ -316,7 +404,18 @@
     }
     .input:focus { outline: none; border-color: #1F8F52; box-shadow: 0 0 0 3px rgba(31,143,82,0.1); }
     .input.has-error { border-color: #e05555; box-shadow: 0 0 0 3px rgba(224,85,85,0.08); }
-    .input:disabled { background: #f8f9fa; color: #aaa; cursor: not-allowed; }
+    .input:disabled, .input[readonly] { background: #f8f9fa; color: #aaa; cursor: not-allowed; }
+    .password-field-wrap { position: relative; }
+    .password-field-wrap .input { padding-right: 2.7rem; }
+    .password-eye-toggle {
+      position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%);
+      background: none; border: none; padding: 0.35rem; cursor: pointer;
+      color: #8a8a8a; display: flex; align-items: center; justify-content: center;
+      border-radius: 6px;
+    }
+    .password-eye-toggle:hover { color: #1F8F52; background: rgba(31,143,82,0.08); }
+    body.dark-mode .password-eye-toggle { color: #8aa29c; }
+    body.dark-mode .password-eye-toggle:hover { color: #6FD39A; background: rgba(111,211,154,0.12); }
 
     select.input {
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%232a9d8f' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
@@ -381,24 +480,6 @@
     .btn-ghost { background: none; border-color: transparent; color: #6a6a6a; }
     .btn-ghost:hover { background: #f0f0f0; border-color: #f0f0f0; color: #1a1a1a; }
 
-    /* ── Plan Card ── */
-    .plan-display {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;
-    }
-    .plan-highlight {
-      background: linear-gradient(135deg, #122C2A, #1a4a44);
-      border-radius: 14px; padding: 2rem; color: #ffffff;
-    }
-    .plan-highlight-tier { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #6FD39A; margin-bottom: 0.3rem; }
-    .plan-highlight-name { font-size: 2rem; font-weight: 800; color: #ffffff; margin-bottom: 0.5rem; }
-    .plan-highlight-price { font-size: 1rem; color: rgba(255,255,255,0.6); }
-    .plan-highlight-price strong { color: #6FD39A; font-size: 1.5rem; }
-
-    .plan-usage { background: #f8f9fa; border-radius: 14px; padding: 2rem; }
-    .plan-usage-label { font-size: 0.85rem; color: #6a6a6a; margin-bottom: 0.4rem; }
-    .plan-usage-count { font-size: 1.8rem; font-weight: 800; color: #1a1a1a; }
-    .plan-usage-count span { font-size: 1rem; font-weight: 500; color: #6a6a6a; }
-
     /* ── Settings form ── */
     .settings-section { margin-bottom: 2rem; }
     .settings-section-title { font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #1F8F52; margin-bottom: 1.2rem; padding-bottom: 0.5rem; border-bottom: 2px solid #f0f0f0; }
@@ -423,6 +504,13 @@
       text-align: center;
       transform: scale(0.9);
       transition: transform 0.3s ease;
+      /* Every modal -- forms included -- must stay reachable on a phone
+         screen: cap it below the viewport height and let IT scroll
+         internally, rather than its buttons running off the bottom of a
+         position:fixed overlay where the page itself can't be scrolled
+         to reach them. */
+      max-height: 90vh;
+      overflow-y: auto;
     }
     .modal-overlay.active .modal { transform: scale(1); }
     .modal-icon { font-size: 3rem; margin-bottom: 1rem; }
@@ -447,6 +535,42 @@
     }
     .order-detail-title { font-size: 1.25rem; font-weight: 800; color: #122C2A; }
     .order-detail-sub { margin-top: 0.25rem; color: #6a6a6a; font-size: 0.88rem; }
+    .order-items-section { margin: 0.25rem 0 1rem; }
+    .order-items-heading {
+      font-size: 0.72rem;
+      color: #6a6a6a;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 0.5rem;
+    }
+    .order-item-card {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      background: #f8fbfa;
+      border: 1px solid #edf4f3;
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+    }
+    .order-item-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #1F8F52, #006b69);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .order-item-icon svg { width: 24px; height: 24px; stroke: #fff; stroke-width: 1.9; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .order-item-info { flex: 1; min-width: 0; }
+    .order-item-name { font-weight: 700; color: #1a1a1a; font-size: 0.95rem; overflow-wrap: anywhere; }
+    .order-item-qty { font-size: 0.8rem; color: #6a6a6a; margin-top: 0.15rem; }
+    .order-item-price { font-weight: 800; color: #122C2A; font-size: 1rem; flex-shrink: 0; white-space: nowrap; }
+    body.dark-mode .order-item-card { background: #0f2420; border-color: #1a3330; }
+    body.dark-mode .order-item-name { color: #e0e0e0; }
+    body.dark-mode .order-item-price { color: #6FD39A; }
     .order-detail-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -482,6 +606,89 @@
       line-height: 1.3;
       overflow-wrap: anywhere;
     }
+    /* Order details / Edit Order header: the customer name is the large
+       title; in the Edit Order form, the order number sits as a small
+       line above it and the customer phone as an editable line below it.
+       .order-detail-title-input is the Edit Order version of the name --
+       same look as .order-detail-title, but an actual input so the name
+       stays editable. Both editable fields keep a faint underline at rest
+       (not just on focus) so it reads as an editable field, not plain text. */
+    .order-detail-ordernum {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #6a6a6a;
+      margin-bottom: 0.2rem;
+      overflow-wrap: anywhere;
+    }
+    body.dark-mode .order-detail-ordernum { color: #9aa6a4; }
+    .order-detail-title-input {
+      font-family: 'Inter', sans-serif;
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #122C2A;
+      border: none;
+      border-bottom: 2px solid #dcecea;
+      background: transparent;
+      padding: 0 0 2px;
+      width: 100%;
+      min-width: 0;
+    }
+    .order-detail-title-input:focus { outline: none; border-bottom-color: #1F8F52; }
+    body.dark-mode .order-detail-title-input { color: #e0e0e0; border-bottom-color: #2a4a44; }
+    body.dark-mode .order-detail-title { color: #6FD39A; }
+    body.dark-mode .order-detail-value { color: #e0e0e0; }
+    body.dark-mode .business-track-label.done, body.dark-mode .business-track-label.current { color: #6FD39A; }
+    body.dark-mode .qa-btn { background: #0f2420; border-color: #1a3330; color: #e0e0e0; }
+    body.dark-mode .qa-btn:hover { background: #142d28; border-color: #1F8F52; }
+    body.dark-mode .scroll-jump-btn { background: #0f2420; border-color: #1a3330; color: #e0e0e0; }
+    body.dark-mode .scroll-jump-btn:hover { background: #142d28; }
+    body.dark-mode .pickup-fee-callout { background: #2a1a08; border-color: #e07a3a; color: #e0b084; }
+    body.dark-mode .pickup-fee-callout strong { color: #f0d0a0; }
+    body.dark-mode .quick-actions-card { background: #0f2420; box-shadow: 0 2px 12px rgba(0,0,0,0.2); }
+    body.dark-mode .order-detail-item { background: #142d28; border-color: #1a3330; }
+    body.dark-mode .order-clickable:hover td { background: #142d28; }
+    body.dark-mode .notif-card-dismiss { color: #8aa29c; }
+    body.dark-mode .notif-card-dismiss:hover { background: #142d28; color: #c0c0c0; }
+    body.dark-mode .order-detail-label { color: #8aa29c; }
+    body.dark-mode .business-track-bubble { background: #142d28; border-color: #1a3330; }
+    body.dark-mode .business-track-message { color: #a8c0bc; }
+    body.dark-mode .business-track-dot { background: #0f2420; border-color: #2a4a44; color: #8aa29c; }
+    body.dark-mode .delivery-icon { background: #142d28; }
+    body.dark-mode .input[readonly] { background: #0f2420; color: #8aa29c; }
+    body.dark-mode .attention-banner { background: #2a1a08; border-color: #4a3015; border-left-color: #e07a3a; }
+    body.dark-mode .attention-banner-title { color: #f0d0a0; }
+    body.dark-mode .attention-banner-breakdown { color: #d4a878; }
+    body.dark-mode .attention-banner-sub { color: #b89060; }
+    .order-detail-phone-input {
+      display: block;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #4a4a4a;
+      border: none;
+      border-bottom: 2px solid #dcecea;
+      background: transparent;
+      padding: 2px 0;
+      width: 100%;
+      min-width: 0;
+      margin-top: 0.35rem;
+    }
+    .order-detail-phone-input:focus { outline: none; border-bottom-color: #1F8F52; }
+    body.dark-mode .order-detail-phone-input { color: #c0c0c0; border-bottom-color: #2a4a44; }
+    /* Order Summary box on the order details view: delivery cost / order
+       total / customer pays (and business pays, when relevant) as rows
+       with the amounts lined up along the right edge. */
+    .order-amount-rows { display: flex; flex-direction: column; gap: 0.35rem; }
+    .order-amount-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.92rem;
+    }
+    .order-amount-row span:first-child { color: #6a6a6a; }
+    .order-amount-value { font-weight: 800; color: #122C2A; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    body.dark-mode .order-amount-value { color: #6FD39A; }
     .business-order-location {
       color: #6a6a6a;
       font-size: 0.82rem;
@@ -508,6 +715,29 @@
     .business-track-dot.current { border-color:#1F8F52; color:#1F8F52; box-shadow:0 0 0 4px rgba(31,143,82,0.12); }
     .business-track-label { font-size:0.72rem; color:#73817f; overflow-wrap:anywhere; }
     .business-track-label.done, .business-track-label.current { color:#122C2A; font-weight:700; }
+    /* Tracking timeline is tucked behind a tap-to-expand <details> -- the
+       status badge up in the order-detail-head already shows where the
+       order's at, so the step-by-step bar is opt-in rather than always
+       taking up space (this was a big chunk of the "so much scrolling"
+       complaint on the order details view on mobile). */
+    .business-track-details { margin-top: 0.9rem; }
+    .business-track-details summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #1F8F52;
+    }
+    .business-track-details summary::-webkit-details-marker { display: none; }
+    .business-track-chevron { font-size: 0.7rem; transition: transform 0.2s ease; }
+    .business-track-details[open] .business-track-chevron { transform: rotate(180deg); }
+    .business-track-details .business-track-steps { margin-top: 1rem; }
+    body.dark-mode .business-track-details summary { color: #6FD39A; }
     .order-clickable { cursor: pointer; }
     .order-clickable:hover td { background: #F1F7F3; }
     .order-detail-link {
@@ -521,9 +751,23 @@
       padding: 0;
     }
     @media (max-width: 640px) {
-      .order-detail-grid { grid-template-columns: 1fr; }
+      /* Compact order-details view (modal + the Edit Order form, which
+         reuses the same .order-detail-grid/.order-detail-item classes) --
+         2-up instead of 1-up, tighter padding/fonts, so a phone screen
+         shows far more of it before the person has to scroll. */
+      .order-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+      .order-detail-item { padding: 0.55rem 0.65rem; }
+      .order-detail-label { font-size: 0.64rem; margin-bottom: 0.15rem; }
+      .order-detail-value { font-size: 0.86rem; line-height: 1.3; }
       .order-detail-head { flex-direction: column; }
-      .business-track-bubble { padding:0.9rem 0.65rem; }
+      .order-items-section { margin: 0.15rem 0 0.75rem; }
+      .order-item-card { padding: 0.6rem 0.75rem; gap: 0.6rem; }
+      .order-item-icon { width: 38px; height: 38px; }
+      /* Scoped to .order-detail-actions so this never touches the global
+         .btn { width:100% } mobile rule used everywhere else in the app. */
+      .order-detail-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin-top: 0.75rem; }
+      .order-detail-actions .btn { padding: 0.65rem 0.4rem; font-size: 0.82rem; }
+      .business-track-bubble { padding:0.75rem 0.65rem; margin-top: 0.9rem; }
       .business-track-label { font-size:0.64rem; }
     }
 
@@ -535,6 +779,7 @@
       transition: opacity 0.2s, transform 0.2s;
     }
     .scroll-jump-group.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+    .scroll-jump-group { bottom: 4.6rem; }
     .scroll-jump-btn {
       width: 42px; height: 42px; border-radius: 50%; border: 1px solid #e0e0e0;
       background: #fff; color: #122C2A; font-size: 1.1rem; font-weight: 700;
@@ -546,51 +791,93 @@
       .scroll-jump-group { bottom: 4.6rem; }
     }
 
-    /* ── Mobile bottom nav ── */
+    /* ── Bottom nav (always on — desktop and mobile) ── */
     .bottom-nav {
-      display: none;
+      display: flex;
       position: fixed; bottom: 0; left: 0; right: 0;
       background: #122C2A;
-      padding: 0.6rem 0 0.8rem;
+      padding: 0.55rem 0 calc(0.6rem + env(safe-area-inset-bottom));
       z-index: 300;
       justify-content: space-around;
+      align-items: flex-end;
+      box-shadow: 0 -2px 12px rgba(0,0,0,0.12);
     }
     .bottom-nav-item {
       display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
-      color: rgba(255,255,255,0.5); font-size: 0.65rem; font-weight: 600;
+      color: rgba(255,255,255,0.55); font-size: 0.65rem; font-weight: 600;
       cursor: pointer; background: none; border: none;
       padding: 0.3rem 0.6rem;
       transition: color 0.2s;
     }
+    .bottom-nav-item .nav-icon svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.9; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .bottom-nav-icon-wrap { position: relative; display: inline-flex; }
+    .bottom-nav-icon-wrap .nav-badge {
+      position: absolute; top: -5px; right: -11px;
+      font-size: 0.58rem; padding: 0.08rem 0.33rem; line-height: 1.3;
+    }
     .bottom-nav-item.active { color: #6FD39A; }
-    .bottom-nav-item span:first-child { font-size: 1.3rem; }
+    .bottom-nav-item.primary {
+      color: #ffffff;
+      margin-top: -22px;
+    }
+    .bottom-nav-item.primary .bottom-nav-fab {
+      width: 50px; height: 50px; border-radius: 50%;
+      background: linear-gradient(135deg, #1F8F52, #176B42);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 14px rgba(13,43,40,0.35);
+      margin-bottom: 0.1rem;
+    }
+    .bottom-nav-item.primary .bottom-nav-fab svg { width: 24px; height: 24px; stroke: #ffffff; stroke-width: 2.2; }
+    .bottom-nav-item.primary.active { color: #ffffff; }
 
     /* Sidebar overlay for mobile */
     .sidebar-overlay {
       display: none;
       position: fixed; inset: 0;
       background: rgba(0,0,0,0.5);
-      z-index: 150;
+      z-index: 390;
     }
     .sidebar-overlay.active { display: block; }
-
-    /* ── Desktop / Mobile visibility helpers ── */
-    .desktop-only { display: block; }
-    .mobile-only  { display: none;  }
 
     /* ── Mobile Order Cards ── */
     .order-cards {
       display: flex;
       flex-direction: column;
-      gap: 0.8rem;
+      gap: 0.5rem;
     }
 
     .order-card {
       background: #ffffff;
       border-radius: 12px;
-      padding: 1.2rem 1.4rem;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+      padding: 0.6rem 0.75rem;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.05);
       border-left: 4px solid #1F8F52;
+    }
+    .order-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+
+    /* Active Orders + Order History: flat list to match the approved mock
+       -- no rounded corners/shadow/left accent bar, just a thin divider
+       between rows, packed tight with no gap. Scoped by panel id so
+       Delivery Exceptions' cards (#panel-failed, exceptionCardHtml()),
+       which keep their colour-coded left accent on purpose, are completely
+       untouched. */
+    #panel-active .order-cards, #panel-history .order-cards { gap: 0; }
+    #panel-active .order-card, #panel-history .order-card {
+      border-left: none;
+      border-radius: 0;
+      box-shadow: none;
+      border-bottom: 1px solid #edf4f3;
+    }
+    #panel-active .order-card:hover, #panel-history .order-card:hover {
+      box-shadow: none;
+      background: #fafcfb;
+    }
+    body.dark-mode #panel-active .order-card, body.dark-mode #panel-history .order-card {
+      box-shadow: none;
+      border-bottom-color: #1a3330;
+    }
+    body.dark-mode #panel-active .order-card:hover, body.dark-mode #panel-history .order-card:hover {
+      background: #132a26;
     }
 
     .order-card-top {
@@ -624,13 +911,6 @@
       gap: 0.3rem;
     }
 
-    .order-card-cost {
-      margin-top: 0.6rem;
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: #1F8F52;
-    }
-
     .order-card-actions {
       display: flex;
       flex-wrap: wrap;
@@ -638,6 +918,361 @@
       margin-top: 0.65rem;
       align-items: center;
     }
+
+    /* ── Compact order card (Active Orders + Order History) — one row per
+       fact, small icon-led lines, matching the approved mock's density
+       instead of the old large stacked layout. Delivery Exceptions'
+       exception-card keeps using .order-card-top/-route/-meta above
+       unchanged, so none of this touches that page. ── */
+    .order-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.2rem;
+    }
+    .order-card-head-right { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+    /* Order # on the compact card -- a dedicated class (not the older
+       .order-card-id) so shrinking it here never touches Delivery
+       Exceptions' card, which still uses .order-card-id unchanged. */
+    .order-card-num { font-size: 0.78rem; font-weight: 700; color: #1a1a1a; }
+    .order-card-date { font-size: 0.66rem; color: #999; white-space: nowrap; }
+    .order-card-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.2rem;
+    }
+    .order-card-name {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #1a1a1a;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+    .order-card-name-row .status-badge { flex-shrink: 0; }
+    .order-card-line {
+      font-size: 0.72rem;
+      color: #6a6a6a;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.35rem;
+      margin-top: 0.12rem;
+    }
+    .order-card-line .order-card-line-icon { flex-shrink: 0; }
+    .order-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 0.3rem;
+    }
+    .order-card-cost {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #1F8F52;
+    }
+    .order-card-chevron {
+      color: #c0c0c0;
+      font-size: 0.95rem;
+      flex-shrink: 0;
+    }
+
+    /*
+     * Desktop / mobile visibility helpers. Placed after .order-cards (same
+     * specificity, "display: none" here needs to win the cascade tie against
+     * .order-cards's "display: flex" on an element carrying both classes) --
+     * moving it earlier silently showed the mobile cards on desktop too.
+     */
+    .desktop-only { display: block; }
+    .mobile-only  { display: none;  }
+
+    /* ── Orders page: status tabs, search, filters ──
+       (shared with the Order History and COD Records pages' own
+       tabs/search/filters -- the .history- and .cod- prefixed classes
+       below reuse this same look under their own class so these pages'
+       JS click-listeners never collide with each other.) */
+    .orders-tabs, .history-tabs, .cod-tabs, .exception-tabs, .bulk-tabs { display: flex; gap: 0.5rem; margin: 0 0 1rem; flex-wrap: wrap; }
+    .orders-tab, .history-tab, .cod-tab, .exception-tab, .bulk-tab { display: flex; align-items: center; gap: 0.45rem; padding: 0.6rem 1rem; border-radius: 10px; border: 2px solid #e4eeec; background: #fff; color: #4a4a4a; font-family: 'Inter', sans-serif; font-size: 0.86rem; font-weight: 700; cursor: pointer; transition: all 0.2s ease; }
+    .orders-tab:hover, .history-tab:hover, .cod-tab:hover, .exception-tab:hover, .bulk-tab:hover { border-color: #1F8F52; }
+    .orders-tab.active, .history-tab.active, .cod-tab.active, .exception-tab.active, .bulk-tab.active { background: #122C2A; border-color: #122C2A; color: #fff; }
+    .orders-tab-count, .history-tab-count, .cod-tab-count, .exception-tab-count, .bulk-tab-count { background: rgba(0,0,0,0.07); color: inherit; font-size: 0.74rem; font-weight: 800; padding: 0.1rem 0.5rem; border-radius: 10px; }
+    .orders-tab.active .orders-tab-count, .history-tab.active .history-tab-count, .cod-tab.active .cod-tab-count, .exception-tab.active .exception-tab-count, .bulk-tab.active .bulk-tab-count { background: rgba(255,255,255,0.22); }
+
+    .orders-search-row, .history-search-row { margin-bottom: 0.7rem; }
+
+    .orders-filters-row, .history-filters-row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1.3rem; }
+    .orders-filter, .history-filter { width: auto; max-width: 160px; font-size: 0.84rem; padding: 0.6rem 2.1rem 0.6rem 0.85rem; }
+    .orders-filter-clear, .history-filter-clear { background: none; border: none; color: #1F8F52; font-weight: 700; font-size: 0.85rem; cursor: pointer; font-family: 'Inter', sans-serif; padding: 0.5rem 0.2rem; }
+    .orders-filter-clear:hover, .history-filter-clear:hover { text-decoration: underline; }
+
+    /* ── Delivery Exceptions: per-order "what happens next" panel ── */
+    .exception-card { border-left-color: #e07a3a; }
+    .exception-next-steps { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-top: 0.7rem; padding: 0.7rem 0.9rem; background: #fff8f0; border: 1px solid #fbe4cc; border-radius: 10px; }
+    .exception-next-steps-label { font-size: 0.72rem; color: #a3631f; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 0.25rem; }
+    .exception-next-steps-text { font-size: 0.86rem; color: #4a4a4a; line-height: 1.4; }
+    .exception-next-steps-chevron { flex-shrink: 0; color: #e07a3a; opacity: 0.7; }
+    body.dark-mode .exception-next-steps { background: #2a1d10; border-color: #4a331a; }
+    body.dark-mode .exception-next-steps-text { color: #d8d8d8; }
+    .notice-box { margin-top: 1.2rem; padding: 1rem 1.2rem; background: #fff8f0; border-left: 3px solid #e07a3a; border-radius: 8px; font-size: 0.88rem; color: #7a4a1a; line-height: 1.6; }
+    body.dark-mode .notice-box { background: #2a1d10; color: #e8c9a0; }
+
+    /* ── Catalog Management: compact item cards (no table) ── */
+    .catalog-items-list { display: flex; flex-direction: column; gap: 0.7rem; }
+    .catalog-item-card { display: flex; align-items: center; gap: 0.9rem; background: #ffffff; border-radius: 12px; padding: 0.9rem 1.1rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .catalog-item-info { flex: 1; min-width: 0; }
+    .catalog-item-name { font-weight: 700; color: #1a1a1a; overflow-wrap: anywhere; }
+    .catalog-item-notes { font-size: 0.8rem; color: #6a6a6a; margin-top: 0.15rem; }
+    .catalog-item-status { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: #6a6a6a; margin-top: 0.3rem; }
+    .catalog-status-dot { width: 8px; height: 8px; border-radius: 50%; background: #9a9a9a; flex-shrink: 0; }
+    .catalog-status-dot.active { background: #1F8F52; }
+    .catalog-item-price { font-weight: 800; color: #1F8F52; white-space: nowrap; }
+    body.dark-mode .catalog-item-card { background: #0f2420; box-shadow: none; border: 1px solid #1a3330; }
+    body.dark-mode .catalog-item-name { color: #e0e0e0; }
+    @media (max-width: 480px) {
+      .catalog-item-card { flex-wrap: wrap; }
+      .catalog-item-price { order: 3; margin-left: auto; }
+    }
+
+    /* ── Bulk Orders: 3-step upload / validate / review-and-edit flow ── */
+    .bulk-step-card { margin-bottom: 1.1rem; }
+    .bulk-step-head { display: flex; align-items: center; gap: 0.6rem; font-weight: 800; font-size: 1rem; color: #122C2A; margin-bottom: 1rem; }
+    .bulk-step-num { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: #1F8F52; color: #fff; font-size: 0.8rem; flex-shrink: 0; }
+    body.dark-mode .bulk-step-head { color: #e0e0e0; }
+
+    .bulk-upload-zone { border: 2px dashed #cfe3df; border-radius: 12px; padding: 1.6rem 1.2rem; text-align: center; cursor: pointer; transition: border-color 0.2s ease, background 0.2s ease; }
+    .bulk-upload-zone:hover, .bulk-upload-zone.drag-over { border-color: #1F8F52; background: #F1F7F3; }
+    .bulk-upload-icon { font-size: 1.8rem; margin-bottom: 0.4rem; }
+    .bulk-upload-title { font-weight: 700; color: #1a1a1a; }
+    .bulk-upload-sub { font-size: 0.84rem; color: #6a6a6a; margin-top: 0.15rem; }
+    .bulk-upload-format { font-size: 0.78rem; color: #9a9a9a; margin-top: 0.5rem; }
+    body.dark-mode .bulk-upload-zone { border-color: #1a3330; }
+    body.dark-mode .bulk-upload-zone.drag-over { background: #122C2A; }
+    body.dark-mode .bulk-upload-title { color: #e0e0e0; }
+
+    .bulk-upload-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.7rem; margin-top: 1rem; }
+    .bulk-format-guide summary { cursor: pointer; color: #1F8F52; font-weight: 700; font-size: 0.86rem; list-style: none; }
+    .bulk-format-guide summary::-webkit-details-marker { display: none; }
+    .bulk-format-guide-body { margin-top: 0.6rem; font-size: 0.82rem; color: #6a6a6a; line-height: 1.55; max-width: 360px; }
+    body.dark-mode .bulk-format-guide-body { color: #aaa; }
+
+    .bulk-processed-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.8rem; margin-bottom: 1rem; }
+    .bulk-summary-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+    .bulk-summary-card { background: #f8fbfa; border: 1px solid #edf4f3; border-radius: 12px; padding: 0.9rem 1rem; text-align: center; }
+    .bulk-summary-count { font-size: 1.4rem; font-weight: 800; color: #122C2A; }
+    .bulk-summary-label { font-size: 0.76rem; color: #6a6a6a; font-weight: 700; margin-top: 0.2rem; }
+    .bulk-summary-card.valid .bulk-summary-count { color: #1F8F52; }
+    .bulk-summary-card.warn .bulk-summary-count { color: #c97c1f; }
+    .bulk-summary-card.danger .bulk-summary-count { color: #e05555; }
+    body.dark-mode .bulk-summary-card { background: #0f2420; border-color: #1a3330; }
+    body.dark-mode .bulk-summary-count { color: #e0e0e0; }
+
+    /* No "display" set on .bulk-row-cards itself -- the .desktop-only/
+       .mobile-only helpers (declared earlier) already decide block vs
+       none, and this class carrying its own display would re-fight that
+       cascade tie on desktop width exactly like .order-cards does (see
+       the comment above .desktop-only). Spacing is done via sibling
+       margin instead of flex gap. */
+    .bulk-row-card { background: #ffffff; border-radius: 12px; padding: 0.9rem 1.1rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .bulk-row-card + .bulk-row-card { margin-top: 0.7rem; }
+    .bulk-row-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; }
+    .bulk-row-card-name { font-weight: 700; color: #1a1a1a; }
+    .bulk-row-card-meta { font-size: 0.82rem; color: #6a6a6a; margin-top: 0.2rem; line-height: 1.5; }
+    body.dark-mode .bulk-row-card { background: #0f2420; box-shadow: none; border: 1px solid #1a3330; }
+    body.dark-mode .bulk-row-card-name { color: #e0e0e0; }
+
+    .status-badge.valid-row { background: #d4edda; color: #155724; }
+    .status-badge.error-row { background: #f8d7da; color: #721c24; }
+
+    .bulk-error-banner { margin-top: 1rem; }
+    .bulk-error-details-list { margin: 0.6rem 0 0; padding-left: 1.1rem; }
+    .bulk-error-details-list li { margin-bottom: 0.3rem; }
+
+    .bulk-create-btn { width: 100%; margin-top: 1.2rem; padding: 0.9rem; font-size: 0.95rem; }
+
+    @media (max-width: 480px) {
+      .bulk-summary-cards { gap: 0.5rem; }
+      .bulk-summary-count { font-size: 1.15rem; }
+      .bulk-upload-actions { flex-direction: column; align-items: flex-start; }
+    }
+
+    /* ── Order History: summary metric cards + Load More
+       (reused as-is for COD Records' Overview/Settlements cards) ── */
+    .history-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 1.3rem; }
+    .history-summary-card { background: #f8fbfa; border: 1px solid #edf4f3; border-radius: 12px; padding: 0.9rem 1rem; }
+    .history-summary-label { font-size: 0.72rem; color: #6a6a6a; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 0.35rem; }
+    .history-summary-value { font-size: 1.3rem; font-weight: 800; color: #122C2A; }
+    .history-load-more-row { display: flex; justify-content: center; margin: 1.1rem 0 0.2rem; }
+    body.dark-mode .history-summary-card { background: #0f2420; border-color: #1a3330; }
+    body.dark-mode .history-summary-value { color: #e0e0e0; }
+
+    /* ── Order History page only: compact chrome to match the approved
+       mock (scoped to #panel-history so COD Records' Overview/Settlements
+       cards, which reuse the same .history-summary-* classes above, and
+       the Orders/COD/Exceptions/Bulk tabs, search and filter rows that
+       reuse .history-tabs/.history-search-row/.history-filters-row, are
+       never affected) ── */
+    #panel-history .history-summary-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; margin-bottom: 0.85rem; }
+    @media (max-width: 640px) {
+      #panel-history .history-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    #panel-history .history-summary-card { padding: 0.4rem 0.3rem; text-align: center; }
+    #panel-history .history-summary-label { font-size: 0.58rem; margin-bottom: 0.15rem; line-height: 1.15; }
+    #panel-history .history-summary-value { font-size: 0.85rem; }
+    #panel-history .history-tabs { gap: 0.35rem; margin-bottom: 0.6rem; }
+    #panel-history .history-tab { padding: 0.4rem 0.55rem; font-size: 0.72rem; }
+    #panel-history .history-search-row { margin-bottom: 0.5rem; }
+    #panel-history .history-filters-row { margin-bottom: 0.7rem; align-items: flex-end; }
+    #panel-history .history-filter { padding: 0.5rem 0.75rem; font-size: 0.8rem; }
+
+    /* From Date / To Date pickers (replacing the old relative-range
+       dropdown) -- matches the approved mock. Orders/COD/Exceptions keep
+       their own dropdown filter untouched. */
+    #panel-history .history-date-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      flex: 1 1 120px;
+      min-width: 0;
+    }
+    #panel-history .history-date-field label {
+      font-size: 0.66rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #1F8F52;
+    }
+
+    /* Export XLSX collapsed behind a small icon button, so it no longer
+       pushes the order cards below the fold -- scoped to Order History
+       only; COD Records' own Export card is untouched. */
+    #panel-history .history-filters-row-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-left: auto;
+      grid-column: 1 / -1;
+      justify-content: flex-end;
+    }
+    .history-export-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 2.1rem;
+      height: 2.1rem;
+      flex-shrink: 0;
+      border-radius: 50%;
+      border: 2px solid #e4eeec;
+      background: #fff;
+      font-size: 1rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .history-export-toggle:hover { border-color: #1F8F52; }
+    .history-export-toggle.active { background: #122C2A; border-color: #122C2A; }
+    body.dark-mode .history-export-toggle { background: #0f2420; border-color: #1a3330; }
+    body.dark-mode .history-export-toggle.active { background: #1F8F52; border-color: #1F8F52; }
+
+    /* ── COD Records: tabbed panels + status breakdown ── */
+    .cod-tab-panel.active { display: block; }
+    .cod-status-row { display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.8rem; background: #f8fbfa; border: 1px solid #edf4f3; border-radius: 8px; }
+    .cod-status-row + .cod-status-row { margin-top: 0.5rem; }
+    .cod-status-row-label { font-weight: 600; color: #4a4a4a; }
+    .cod-status-row-count { font-weight: 800; color: #122C2A; }
+    body.dark-mode .cod-status-row { background: #0f2420; border-color: #1a3330; }
+    body.dark-mode .cod-status-row-label { color: #c0c0c0; }
+    body.dark-mode .cod-status-row-count { color: #e0e0e0; }
+
+    /* ── Status Breakdown: compact list on the left, donut chart on the
+       right (falls back to stacked on narrow screens). Pie slot colors are
+       the validated categorical palette -- see the dataviz skill -- kept
+       as custom properties so the dark-mode step swaps in one place. ── */
+    .cod-breakdown-layout {
+      --pie-slot-1: #257de0; --pie-slot-2: #f47230; --pie-slot-3: #00b894;
+      --pie-slot-4: #f2a600; --pie-slot-5: #ee7fac;
+      display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap;
+    }
+    body.dark-mode .cod-breakdown-layout {
+      --pie-slot-1: #338ced; --pie-slot-2: #e76624; --pie-slot-3: #00a888;
+      --pie-slot-4: #d28e05; --pie-slot-5: #e24d8b;
+    }
+    .cod-breakdown-list { flex: 1 1 220px; min-width: 200px; }
+    .cod-breakdown-list .cod-status-row { padding: 0.45rem 0.65rem; font-size: 0.84rem; }
+    .cod-breakdown-list .cod-status-row + .cod-status-row { margin-top: 0.35rem; }
+    .cod-breakdown-chart { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; margin: 0 auto; }
+    .cod-pie-wrap { position: relative; width: 150px; height: 150px; }
+    .cod-pie-wrap svg { width: 100%; height: 100%; }
+    .cod-pie-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+    .cod-pie-center-value { font-size: 1.3rem; font-weight: 800; color: #122C2A; line-height: 1; }
+    .cod-pie-center-label { font-size: 0.64rem; font-weight: 700; color: #8a9a97; text-transform: uppercase; letter-spacing: 0.4px; margin-top: 0.2rem; }
+    body.dark-mode .cod-pie-center-value { color: #e0e0e0; }
+    body.dark-mode .cod-pie-center-label { color: #8aa29c; }
+    .cod-pie-slice { cursor: pointer; transition: opacity 0.15s ease; }
+    .cod-pie-slice:hover { opacity: 0.8; }
+    .cod-pie-legend { display: flex; flex-direction: column; gap: 0.3rem; }
+    .cod-pie-legend-item { display: flex; align-items: center; gap: 0.45rem; font-size: 0.78rem; color: #4a4a4a; }
+    .cod-pie-legend-swatch { width: 0.65rem; height: 0.65rem; border-radius: 3px; flex-shrink: 0; }
+    .cod-pie-legend-count { font-weight: 700; color: #122C2A; margin-left: 0.15rem; }
+    body.dark-mode .cod-pie-legend-item { color: #c0c0c0; }
+    body.dark-mode .cod-pie-legend-count { color: #e0e0e0; }
+    .cod-pie-tooltip {
+      position: absolute; pointer-events: none; background: #122C2A; color: #fff;
+      font-size: 0.74rem; font-weight: 600; padding: 0.35rem 0.6rem; border-radius: 6px;
+      white-space: nowrap; transform: translate(-50%, -115%); opacity: 0; transition: opacity 0.1s ease;
+      z-index: 5; top: 0; left: 0;
+    }
+    .cod-pie-tooltip.show { opacity: 1; }
+    body.dark-mode .cod-pie-tooltip { background: #0a1a17; border: 1px solid #1a3330; }
+    @media (max-width: 560px) {
+      .cod-breakdown-layout { flex-direction: column; align-items: stretch; }
+      .cod-breakdown-list { width: 100%; }
+      .cod-breakdown-chart { margin: 0 auto; }
+    }
+
+    /* ── Order card / row kebab action menu ── */
+    .order-kebab { position: relative; flex-shrink: 0; }
+    .order-kebab-btn { background: none; border: none; font-size: 1.15rem; line-height: 1; color: #6a6a6a; cursor: pointer; padding: 0.25rem 0.45rem; border-radius: 6px; }
+    .order-kebab-btn:hover { background: #f0f0f0; color: #1a1a1a; }
+    .order-kebab-menu { display: none; position: absolute; top: 100%; right: 0; margin-top: 0.3rem; background: #fff; border: 1px solid #e4eeec; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.14); min-width: 175px; z-index: 20; overflow: hidden; }
+    .order-kebab-menu.open { display: block; }
+    .kebab-menu-item { display: flex; align-items: center; gap: 0.55rem; width: 100%; text-align: left; padding: 0.7rem 0.9rem; background: none; border: none; font-family: 'Inter', sans-serif; font-size: 0.85rem; font-weight: 600; color: #1a1a1a; cursor: pointer; }
+    .kebab-menu-item:hover { background: #F1F7F3; }
+    .kebab-menu-item.danger { color: #e05555; }
+    .kebab-menu-item.danger:hover { background: #fdf0f0; }
+
+    body.dark-mode .orders-tab, body.dark-mode .history-tab, body.dark-mode .cod-tab, body.dark-mode .exception-tab, body.dark-mode .bulk-tab { background: #0f2420; border-color: #1a3330; color: #c0c0c0; }
+    body.dark-mode .orders-tab.active, body.dark-mode .history-tab.active, body.dark-mode .cod-tab.active, body.dark-mode .exception-tab.active, body.dark-mode .bulk-tab.active { background: #1F8F52; border-color: #1F8F52; color: #fff; }
+    body.dark-mode .order-kebab-btn { color: #aaa; }
+    body.dark-mode .order-kebab-btn:hover { background: #1a3330; color: #e0e0e0; }
+    body.dark-mode .order-kebab-menu { background: #0f2420; border-color: #1a3330; }
+    body.dark-mode .kebab-menu-item { color: #e0e0e0; }
+    body.dark-mode .kebab-menu-item:hover { background: #1a3330; }
+
+    /* ── Repeat-customer suggestion dropdown (New Order form) ── */
+    .customer-suggest-dropdown { display: none; position: absolute; top: 100%; left: 0; right: 0; margin-top: 0.3rem; background: #ffffff; border: 1px solid #dcecea; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.14); max-height: 230px; overflow-y: auto; z-index: 30; }
+    .customer-suggest-dropdown.open { display: block; }
+    .customer-suggest-item { display: block; width: 100%; text-align: left; padding: 0.65rem 0.85rem; border: none; background: transparent; border-bottom: 1px solid #f1f5f4; cursor: pointer; font-family: 'Inter', sans-serif; }
+    .customer-suggest-item:last-child { border-bottom: none; }
+    .customer-suggest-item:hover { background: #F1F7F3; }
+    .customer-suggest-name { display: block; font-weight: 700; color: #122C2A; font-size: 0.9rem; }
+    .customer-suggest-meta { display: block; font-size: 0.78rem; color: #6a6a6a; margin-top: 0.1rem; }
+    body.dark-mode .customer-suggest-dropdown { background: #0f2420; border-color: #1a3330; }
+    body.dark-mode .customer-suggest-item { border-bottom-color: #1a3330; }
+    body.dark-mode .customer-suggest-item:hover { background: #1a3330; }
+    body.dark-mode .customer-suggest-name { color: #e0e0e0; }
+    body.dark-mode .customer-suggest-meta { color: #aaa; }
+
+    /* ── Clear ("x") button for the catalog search fields (New Order + Edit Order) ── */
+    .catalog-search-wrap { position: relative; }
+    .catalog-search-wrap .input { width: 100%; padding-right: 2.2rem; }
+    .catalog-search-clear { position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); width: 1.6rem; height: 1.6rem; border: none; background: transparent; color: #8a8a8a; font-size: 1.15rem; font-weight: 700; cursor: pointer; line-height: 1; padding: 0; border-radius: 50%; }
+    .catalog-search-clear:hover { background: #eef3f2; color: #4a4a4a; }
+    body.dark-mode .catalog-search-clear { color: #888; }
+    body.dark-mode .catalog-search-clear:hover { background: #1a3330; color: #e0e0e0; }
 
     /* Dark mode for order cards */
     body.dark-mode .order-card {
@@ -647,6 +1282,13 @@
     body.dark-mode .order-card-id    { color: #e0e0e0; }
     body.dark-mode .order-card-route { color: #e0e0e0; }
     body.dark-mode .order-card-meta  { color: #888; }
+    body.dark-mode .business-customer-name { color: #6FD39A; }
+    body.dark-mode .business-order-location { color: #999; }
+    body.dark-mode .order-card-num    { color: #e0e0e0; }
+    body.dark-mode .order-card-name   { color: #e0e0e0; }
+    body.dark-mode .order-card-date   { color: #777; }
+    body.dark-mode .order-card-line   { color: #999; }
+    body.dark-mode .order-card-chevron { color: #4a5a58; }
 
     /* ── Dark Mode ── */
     body.dark-mode {
@@ -656,6 +1298,10 @@
     body.dark-mode .main { background: #0a1a18; }
     body.dark-mode .topbar { background: #0f2420; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
     body.dark-mode .page-title { color: #e0e0e0; }
+    body.dark-mode .mobile-menu-btn { color: #e0e0e0; }
+    body.dark-mode .nav-history-btn { color: #c0c0c0; border-color: #1a3330; }
+    body.dark-mode .nav-history-btn:hover:not(:disabled) { background: #142d28; border-color: #28443f; }
+    body.dark-mode .notif-btn { color: #e0e0e0; }
     body.dark-mode .card { background: #0f2420; box-shadow: 0 2px 12px rgba(0,0,0,0.2); }
     body.dark-mode .card-title { color: #e0e0e0; }
     body.dark-mode .stat-card { background: #0f2420; box-shadow: 0 2px 12px rgba(0,0,0,0.2); }
@@ -664,11 +1310,16 @@
     body.dark-mode .delivery-route { color: #e0e0e0; }
     body.dark-mode .delivery-item { border-bottom-color: #1a3330; }
     body.dark-mode .delivery-item:last-child { border-bottom: none; }
-    body.dark-mode .notif-item { border-bottom-color: #1a3330; }
-    body.dark-mode .notif-text { color: #e0e0e0; }
-    body.dark-mode .plan-progress-bar { background: #1a3330; }
-    body.dark-mode .plan-usage { background: #1a3330; }
-    body.dark-mode .plan-usage-count { color: #e0e0e0; }
+    body.dark-mode .notif-card { border-bottom-color: #1a3330; }
+    body.dark-mode .notif-card:hover { background: #10211e; }
+    body.dark-mode .notif-card.unread { background: #0f2420; }
+    body.dark-mode .notif-card.unread:hover { background: #142d28; }
+    body.dark-mode .notif-card-title { color: #e0e0e0; }
+    body.dark-mode .notif-card:not(.unread) .notif-card-title { color: #c0c0c0; }
+    body.dark-mode .notif-card-message { color: #a8a8a8; }
+    body.dark-mode .notif-group-label { color: #9ab; }
+    body.dark-mode .notif-tab { background: #0f2420; border-color: #1a3330; color: #c0c0c0; }
+    body.dark-mode .notif-tab.active { background: #1F8F52; border-color: #1F8F52; color: #fff; }
     body.dark-mode thead th { color: #aaa; border-bottom-color: #1a3330; }
     body.dark-mode tbody td { color: #e0e0e0; border-bottom-color: #1a3330; }
     body.dark-mode tbody tr:hover td { background: #1a3330; }
@@ -759,12 +1410,7 @@
     }
 
     @media (max-width: 768px) {
-      .sidebar { transform: translateX(-100%); }
-      .sidebar.open { transform: translateX(0); }
-      .main { margin-left: 0; }
-      .mobile-menu-btn { display: flex; }
-      .bottom-nav { display: flex; }
-      .content { padding: 1.2rem 1rem 5rem; }
+      .content { padding: 1.2rem 1rem 5.5rem; }
       .topbar { padding: 0.8rem 1rem; }
 
       /* Switch table → card layout */
@@ -776,43 +1422,49 @@
         grid-template-columns: repeat(2, 1fr);
         gap: 0.7rem;
       }
+      .overview-head-row { flex-direction: column; align-items: stretch; }
+      .overview-period { max-width: 100%; }
       .stat-card   { padding: 1rem; }
       .stat-value  { font-size: 1.7rem; }
       .stat-label  { font-size: 0.72rem; }
       .stat-note   { font-size: 0.72rem; }
 
-      .overview-grid   { grid-template-columns: 1fr; }
       .form-grid       { grid-template-columns: 1fr; }
       .remote-row      { grid-template-columns: 1fr; }
-      .plan-display    { grid-template-columns: 1fr; }
       .price-preview   { flex-direction: column; }
       .form-actions    { flex-direction: column; }
       .btn             { width: 100%; justify-content: center; }
       .topbar-date     { display: none; }
 
-      /* Plan terms grid stack */
-      #panel-plan .card div[style*="grid-template-columns"] {
-        grid-template-columns: 1fr !important;
-      }
+      .orders-filters-row, .history-filters-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+      .orders-filter, .history-filter { max-width: none; width: 100%; }
+      .orders-filter-clear, .history-filter-clear { grid-column: 1 / -1; text-align: right; }
+      .history-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
     @media (max-width: 480px) {
-      .content    { padding: 1rem 0.75rem 5rem; }
+      .content    { padding: 1rem 0.75rem 5.5rem; }
       .card       { padding: 1.2rem; }
       .stats-grid { gap: 0.5rem; }
       .stat-card  { padding: 0.85rem; }
       .stat-value { font-size: 1.5rem; }
       .section-heading { font-size: 1.15rem; }
-      .order-card { padding: 1rem 1.1rem; }
+      .order-card { padding: 0.5rem 0.65rem; }
+      .orders-tabs, .history-tabs, .cod-tabs, .exception-tabs, .notif-tabs { gap: 0.4rem; }
+      .orders-tab, .history-tab, .cod-tab, .exception-tab, .notif-tab  { padding: 0.5rem 0.75rem; font-size: 0.8rem; }
+      .history-summary-grid { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+      .history-summary-value { font-size: 1.1rem; }
+      .exception-next-steps { flex-direction: column; align-items: flex-start; }
+      .exception-next-steps-chevron { display: none; }
     }
   
 
     /* Mobile launch safety layer - Codex */
     html, body { max-width: 100%; overflow-x: hidden; }
-    .main, .content, .panel, .card, .topbar, .form-grid, .overview-grid, .stats-grid, .plan-display { min-width: 0; max-width: 100%; }
+    .main, .content, .panel, .card, .topbar, .form-grid, .stats-grid { min-width: 0; max-width: 100%; }
     .table-wrap, div[style*="overflow-x:auto"] { max-width: 100%; -webkit-overflow-scrolling: touch; }
     .table-wrap table, div[style*="overflow-x:auto"] table { min-width: 620px; }
-    .card, .stat-card, .order-card, .delivery-item, .notif-item { overflow-wrap: anywhere; }
+    .card, .stat-card, .order-card, .delivery-item, .notif-card { overflow-wrap: anywhere; }
     .input, select, textarea, button { max-width: 100%; }
     .topbar { min-width: 0; }
     .topbar-left, .topbar-right { min-width: 0; }
@@ -830,7 +1482,6 @@
       #clientLinkDisplay { min-width: 0 !important; width: 100%; overflow-wrap: anywhere; word-break: break-word; }
       #panel-delivery-link .card > div > div[style*="display:flex"] { flex-direction: column; align-items: stretch !important; }
       .catalog-grid { grid-template-columns: 1fr; }
-      #panel-remittance .card > div[style*="grid-template-columns:repeat(3,1fr)"] { grid-template-columns: 1fr !important; }
       .modal { width: calc(100vw - 2rem); padding: 1.6rem; }
     }
 
@@ -840,6 +1491,10 @@
       .notif-btn { display: none; }
       .bottom-nav { overflow-x: auto; }
       .bottom-nav-item { min-width: 64px; }
+      /* On narrow phones, overflow-x:auto above also makes the bar clip
+         vertically, slicing the top off the raised "+" New Order button --
+         bring it down just enough to clear that clipped edge. */
+      .bottom-nav-item.primary { margin-top: -10px; }
       .form-actions .btn { min-height: 44px; }
       .order-card-actions .order-detail-link { padding: 0.25rem 0; }
       .sidebar { width: min(88vw, 320px); }
@@ -871,7 +1526,7 @@
     }
     .order-card,
     .delivery-item,
-    .notif-item {
+    .notif-card {
       overflow-wrap: normal;
       word-break: normal;
     }
@@ -930,11 +1585,28 @@
         min-width: 680px;
       }
       .order-card {
-        padding: 1rem;
+        padding: 0.5rem 0.65rem;
       }
-      .order-card-top .status-badge {
+      .order-card-top .status-badge,
+      .order-card-name-row .status-badge {
         max-width: 100%;
       }
+    }
+
+    /* COD Collections/Settlements and Delivery Links carry more columns
+       than the other data tables (price + fee + collected + status, or
+       batch + gross + deductions + net + method + reference + status),
+       so on tablet-landscape widths they still need more room than is
+       left next to the sidebar. Switch just these three to the mobile
+       card view a bit earlier than the site-wide 768px breakpoint used
+       everywhere else, instead of leaving them to scroll sideways. */
+    @media (max-width: 1100px) {
+      #codPanelCollections .desktop-only,
+      #codPanelSettlements .desktop-only,
+      #panel-delivery-link .desktop-only { display: none !important; }
+      #codPanelCollections .mobile-only,
+      #codPanelSettlements .mobile-only,
+      #panel-delivery-link .mobile-only { display: block !important; }
     }
 
   </style>
@@ -952,6 +1624,7 @@
 
 <!-- ── Sidebar ── -->
 <aside class="sidebar" id="sidebar">
+  <button type="button" class="sidebar-close" id="sidebarCloseBtn" aria-label="Close menu">✕</button>
   <a class="sidebar-brand" href="index.html">
     <img src="/virtudrop/assets/logo.png" alt="VirtuDrop" />
     <div class="sidebar-brand-text">
@@ -961,59 +1634,51 @@
     </div>
   </a>
 
-  <div class="sidebar-user">
+  <div class="sidebar-user sidebar-menu-header">
     <div class="user-avatar">VD</div>
     <div class="user-info">
       <div class="user-name">Loading account...</div>
       <div class="user-plan">Business Account</div>
     </div>
   </div>
-
   <nav class="sidebar-nav">
     <button class="nav-item active" data-panel="overview">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="5" height="8" rx="1"></rect><rect x="10" y="8" width="5" height="12" rx="1"></rect><rect x="17" y="4" width="4" height="16" rx="1"></rect></svg></span> Overview
     </button>
-    <button class="nav-item" data-panel="new-order">
-      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></span> New Order
-    </button>
-    <button class="nav-item" data-panel="delivery-link">
-      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"></path><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.1-1.1"></path></svg></span> My Delivery Link
-    </button>
-    <button class="nav-item" data-panel="catalog">
-      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l3 3v17H6z"></path><path d="M14 2v5h5"></path><path d="M9 12h6"></path><path d="M9 16h6"></path></svg></span> Catalog
-    </button>
     <button class="nav-item" data-panel="active">
-      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3z"></path><path d="M14 10h4l3 3v3h-7z"></path><circle cx="7" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></span> Active Deliveries
-      <span class="nav-badge">0</span>
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3z"></path><path d="M14 10h4l3 3v3h-7z"></path><circle cx="7" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></span> Orders
+      <span class="nav-badge" style="display:none;">0</span>
     </button>
     <button class="nav-item" data-panel="history">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"></rect><path d="M9 4.5h6"></path><path d="M9 10h6"></path><path d="M9 14h6"></path></svg></span> Order History
     </button>
     <button class="nav-item" data-panel="cod-records">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10l2 4v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7z"></path><path d="M9 7V5h6v2"></path><path d="M12 11v5"></path><path d="M10 13h4"></path></svg></span> COD Records
-    </button>
-    <button class="nav-item" data-panel="remittance">
-      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle><path d="M7 10v4"></path><path d="M17 10v4"></path></svg></span> Remittance
+      <span class="nav-badge" style="display:none;">0</span>
     </button>
     <button class="nav-item" data-panel="failed">
-      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6"></path><path d="m15 9-6 6"></path></svg></span> Failed &amp; Rescheduled
-    </button>
-    <button class="nav-item" data-panel="plan">
-      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4z"></path><path d="M3 7v10l9 4 9-4V7"></path><path d="M12 11v10"></path></svg></span> My Plan
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6"></path><path d="m15 9-6 6"></path></svg></span> Delivery Exceptions
+      <span class="nav-badge" style="display:none;">0</span>
     </button>
     <button class="nav-item" data-panel="notifications">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg></span> Notifications
       <span class="nav-badge">0</span>
     </button>
+    <button class="nav-item" data-panel="reports">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"></path><rect x="6" y="10" width="3" height="7"></rect><rect x="10.5" y="6" width="3" height="11"></rect><rect x="15" y="13" width="3" height="4"></rect></svg></span> Reports
+    </button>
     <button class="nav-item" id="driverTabNavItem" type="button" style="display:none;" onclick="window.vdSwitchToDriverView && window.vdSwitchToDriverView()">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h1a3 3 0 0 0 6 0h4a3 3 0 0 0 6 0h1v-6l-3-5H8L5 11z"></path><circle cx="7.5" cy="17" r="1.8"></circle><circle cx="17.5" cy="17" r="1.8"></circle></svg></span> Switch to Driver View
     </button>
     <button class="nav-item" data-panel="settings">
-      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a8 8 0 0 0 .1-2l2-1.5-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 5.5h-6l-.4 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a8 8 0 0 0 .1 2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.6h6l.4-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4z"></path></svg></span> Settings
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a8 8 0 0 0 .1-2l2-1.5-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 5.5h-6l-.4 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a8 8 0 0 0 .1 2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.6h6l.4-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4z"></path></svg></span> Business Profile / Settings
     </button>
   </nav>
 
   <div class="sidebar-footer">
+    <a class="logout-btn" href="contact.html" target="_blank" rel="noopener">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2 1.8-2 3.3"></path><path d="M12 17h.01"></path></svg></span> Help &amp; Support
+    </a>
     <a class="logout-btn" href="index.html">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg></span> Browse Website
     </a>
@@ -1023,6 +1688,33 @@
   </div>
 </aside>
 
+<!-- ── Bottom nav (always visible — desktop and mobile) ── -->
+<nav class="bottom-nav" id="bottomNav">
+  <button class="bottom-nav-item active" data-panel="overview">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="5" height="8" rx="1"></rect><rect x="10" y="8" width="5" height="12" rx="1"></rect><rect x="17" y="4" width="4" height="16" rx="1"></rect></svg></span>
+    Overview
+  </button>
+  <button class="bottom-nav-item" data-panel="active">
+    <span class="bottom-nav-icon-wrap">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3z"></path><path d="M14 10h4l3 3v3h-7z"></path><circle cx="7" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></span>
+      <span class="nav-badge" style="display:none;">0</span>
+    </span>
+    Orders
+  </button>
+  <button class="bottom-nav-item primary" data-panel="new-order">
+    <span class="bottom-nav-fab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></span>
+    New Order
+  </button>
+  <button class="bottom-nav-item" data-panel="delivery-link">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"></path><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.1-1.1"></path></svg></span>
+    Links
+  </button>
+  <button class="bottom-nav-item" data-panel="catalog">
+    <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l3 3v17H6z"></path><path d="M14 2v5h5"></path><path d="M9 12h6"></path><path d="M9 16h6"></path></svg></span>
+    Catalog
+  </button>
+</nav>
+
 <!-- ── Main ── -->
 <div class="main">
 
@@ -1030,13 +1722,23 @@
   <div class="topbar">
     <div class="topbar-left">
       <button class="mobile-menu-btn" id="mobileMenuBtn">☰</button>
+      <div class="nav-history-btns">
+        <button class="nav-history-btn" id="navBackBtn" onclick="window.vdNavBack()" title="Back" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg>
+        </button>
+        <button class="nav-history-btn" id="navForwardBtn" onclick="window.vdNavForward()" title="Forward" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+        </button>
+      </div>
       <div class="page-title" id="pageTitle">Overview</div>
     </div>
     <div class="topbar-right">
       <span class="topbar-date" id="topbarDate"></span>
-      <button class="notif-btn" onclick="switchPanel('notifications')">
-        Alerts<span class="notif-dot"></span>
+      <button class="notif-btn" onclick="switchPanel('notifications')" title="Notifications">
+        <svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg>
+        <span class="notif-count" id="topbarNotifCount"></span>
       </button>
+      <button class="topbar-avatar user-avatar" id="topbarAvatarBtn" onclick="document.getElementById('mobileMenuBtn')?.click()" title="Menu">VD</button>
     </div>
   </div>
 
@@ -1045,55 +1747,69 @@
 
     <!-- OVERVIEW -->
     <div class="panel active" id="panel-overview">
-      <div class="section-heading">
-        Hi there! 👋
-        <div class="section-sub">Loading your live business dashboard.</div>
+      <div class="overview-head-row">
+        <div class="section-heading">
+          Hi there!
+          <div class="section-sub">Loading your live business dashboard.</div>
+        </div>
+        <select class="input overview-period" id="overviewPeriod">
+          <option value="month">This Month</option>
+          <option value="30d">Last 30 Days</option>
+          <option value="year">This Year</option>
+          <option value="all">All Time</option>
+        </select>
       </div>
 
       <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">This Month</div>
+        <div class="stat-card" data-panel="history" title="View Order History">
+          <div class="stat-card-head">
+            <span class="stat-icon green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4z"></path><path d="M3 7v10l9 4 9-4V7"></path><path d="M12 11v10"></path></svg></span>
+            <span class="stat-label">Total Orders</span>
+          </div>
           <div class="stat-value">0</div>
           <div class="stat-note">Total deliveries</div>
         </div>
-        <div class="stat-card orange">
-          <div class="stat-label">Active</div>
+        <div class="stat-card orange" data-panel="active" onclick="goToOrdersTab('active')" title="View Active Deliveries">
+          <div class="stat-card-head">
+            <span class="stat-icon orange"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="7" width="13" height="10" rx="1.5"></rect><path d="M14 10h4l3 3.2V17h-7z"></path><circle cx="6" cy="18.3" r="1.6"></circle><circle cx="16.5" cy="18.3" r="1.6"></circle></svg></span>
+            <span class="stat-label">Active</span>
+          </div>
           <div class="stat-value">0</div>
           <div class="stat-note">In progress now</div>
         </div>
-        <div class="stat-card green">
-          <div class="stat-label">Completed</div>
+        <div class="stat-card green" data-panel="history" onclick="goToHistoryTab('delivered')" title="View Delivered Orders">
+          <div class="stat-card-head">
+            <span class="stat-icon green"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg></span>
+            <span class="stat-label">Delivered</span>
+          </div>
           <div class="stat-value">0</div>
           <div class="stat-note">This month</div>
         </div>
-        <div class="stat-card purple">
-          <div class="stat-label">Zone Pending</div>
-          <div class="stat-value">0</div>
-          <div class="stat-note">awaiting zone confirmation</div>
+      </div>
+
+      <div class="quick-actions-card">
+        <div class="card-title-row">
+          <div class="card-title">Quick Actions</div>
+        </div>
+        <div class="section-sub">Actions that aren't already on your bottom menu.</div>
+        <div class="quick-actions-grid">
+          <button type="button" class="qa-btn" data-panel="bulk-orders">Bulk Upload</button>
+          <button type="button" class="qa-btn" data-panel="cod-records">$ View COD &amp; Payments</button>
         </div>
       </div>
 
-      <div class="overview-grid">
-        <div class="card">
-          <div class="card-title">Active Deliveries</div>
-          <p style="color:#6a6a6a;">Loading active deliveries...</p>
-        </div>
-        <div class="card">
-          <div class="card-title">Recent Alerts</div>
-          <p style="color:#6a6a6a;">Loading recent alerts...</p>
-        </div>
-      </div>
+      <button type="button" class="attention-banner" id="overviewAttentionBanner" data-panel="active" onclick="goToOrdersTab('active')" style="display:none;">
+        <div class="attention-banner-title"><span id="overviewAttnCount">0</span> orders need attention</div>
+        <div class="attention-banner-breakdown" id="overviewAttnBreakdown"></div>
+        <div class="attention-banner-sub">Review and take action to keep deliveries on track.</div>
+      </button>
 
       <div class="card">
-        <div class="card-title">Account Status</div>
-        <div style="display:flex; justify-content:space-between; font-size:0.88rem; color:#6a6a6a; margin-bottom:0.4rem;">
-          <span>Loading account data...</span>
-          <span>Loading status</span>
+        <div class="card-title-row">
+          <div class="card-title">Recent Active Deliveries</div>
+          <button type="button" class="view-all-link" data-panel="active" onclick="goToOrdersTab('active')">View All →</button>
         </div>
-        <div class="plan-progress-bar">
-          <div class="plan-progress-fill" style="width:0%;"></div>
-        </div>
-        <div style="font-size:0.8rem; color:#aaa; margin-top:0.3rem;">Live plan usage appears here after login.</div>
+        <div id="overviewActiveList"><p style="color:#6a6a6a;">Loading active deliveries...</p></div>
       </div>
     </div>
 
@@ -1105,21 +1821,27 @@
       </div>
 
       <div class="card">
-        <form id="orderForm">
+        <form id="orderForm" autocomplete="off">
           <div class="form-grid">
             <div class="form-group">
               <label for="recipientName">Customer Name <span>(required)</span></label>
-              <input class="input" type="text" id="recipientName" placeholder="Full name" required />
+              <div style="position:relative;">
+                <input class="input" type="text" id="recipientName" placeholder="Full name" required autocomplete="off" oninput="renderCustomerSuggestions()" onfocus="renderCustomerSuggestions()" onblur="hideCustomerSuggestionsSoon()" />
+                <div id="recipientNameSuggestions" class="customer-suggest-dropdown"></div>
+              </div>
             </div>
             <div class="form-group">
               <label for="recipientPhone">Customer Phone <span>(868-XXX-XXXX)</span></label>
-              <input class="input" type="tel" id="recipientPhone" placeholder="XXX-XXXX" maxlength="8" required />
+              <input class="input" type="tel" id="recipientPhone" placeholder="XXX-XXXX" maxlength="8" required autocomplete="off" />
             </div>
             <div class="form-group full">
               <label for="orderCatalogSearch">Catalog Items <span>(optional)</span></label>
               <div style="padding:1rem; background:#f8fbfa; border:1px solid #dcecea; border-radius:10px;">
                 <div style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:center; margin-bottom:0.85rem;">
-                  <input class="input" id="orderCatalogSearch" type="search" placeholder="Search active catalog items" style="flex:1; min-width:220px;" oninput="renderOrderCatalogSelector()" />
+                  <div class="catalog-search-wrap" style="flex:1; min-width:220px;">
+                    <input class="input" id="orderCatalogSearch" type="text" placeholder="Search active catalog items" oninput="renderOrderCatalogSelector()" />
+                    <button type="button" class="catalog-search-clear" aria-label="Clear search" onclick="clearOrderCatalogSearchText()">&times;</button>
+                  </div>
                   <button type="button" class="btn btn-ghost" style="padding:0.7rem 1rem; font-size:0.86rem;" onclick="clearOrderCatalogSelection()">Clear Items</button>
                 </div>
                 <div id="orderCatalogSelector" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:0.65rem;"></div>
@@ -1129,7 +1851,17 @@
             </div>
             <div class="form-group full">
               <label for="packageDesc">Package Description <span>(required)</span></label>
-              <input class="input" type="text" id="packageDesc" placeholder="e.g. Clothing items, 2 bags" required />
+              <input class="input" type="text" id="packageDesc" placeholder="e.g. Clothing items, 2 bags" required autocomplete="off" />
+            </div>
+            <div class="form-group full">
+              <label style="display:flex; align-items:center; gap:0.65rem; cursor:pointer;">
+                <input type="checkbox" id="printLabelRequested" style="width:18px; height:18px; accent-color:#1F8F52;" />
+                I'd like VirtuDrop to print and stick on a label
+              </label>
+              <div class="pickup-fee-callout">
+                <strong>TTD $2 label fee</strong>
+                <span>We'll print and attach the delivery label for this package.</span>
+              </div>
             </div>
             <div class="form-group">
               <label for="paymentType">Payment Type</label>
@@ -1143,7 +1875,7 @@
             </div>
             <div class="form-group" id="codAmountBlock">
               <label for="codAmount" id="codAmountLabel">Package Value (TTD)</label>
-              <input class="input" type="number" id="codAmount" placeholder="e.g. 350.00" min="0" step="0.01" />
+              <input class="input" type="number" id="codAmount" placeholder="e.g. 350.00" min="0" step="0.01" autocomplete="off" />
             </div>
             <div class="form-group" id="clientFeeSettlementBlock" style="display:none;">
               <label for="clientFeeSettlement">How will the business pay delivery?</label>
@@ -1167,27 +1899,27 @@
               <div class="form-grid" style="padding:1rem; background:#f8fbfa; border:1px solid #dcecea; border-radius:8px;">
                 <div class="form-group">
                   <label for="pickupContactName">Pickup Contact</label>
-                  <input class="input" id="pickupContactName" type="text" placeholder="Contact name" />
+                  <input class="input" id="pickupContactName" type="text" placeholder="Contact name" autocomplete="off" />
                 </div>
                 <div class="form-group">
                   <label for="pickupContactPhone">Pickup Phone</label>
-                  <input class="input" id="pickupContactPhone" type="tel" placeholder="868-XXX-XXXX" />
+                  <input class="input" id="pickupContactPhone" type="tel" placeholder="868-XXX-XXXX" autocomplete="off" />
                 </div>
                 <div class="form-group full">
                   <label for="pickupBusinessName">Business Name <span>(optional)</span></label>
-                  <input class="input" id="pickupBusinessName" type="text" placeholder="Business or store name" />
+                  <input class="input" id="pickupBusinessName" type="text" placeholder="Business or store name" autocomplete="off" />
                 </div>
                 <div class="form-group">
                   <label for="pickupStreetName">Pickup Street Name</label>
-                  <input class="input" id="pickupStreetName" type="text" placeholder="Street, road or building" />
+                  <input class="input" id="pickupStreetName" type="text" placeholder="Street, road or building" autocomplete="off" />
                 </div>
                 <div class="form-group">
                   <label for="pickupAreaName">Pickup Area</label>
-                  <input class="input" id="pickupAreaName" type="text" placeholder="Community or area" />
+                  <input class="input" id="pickupAreaName" type="text" placeholder="Community or area" autocomplete="off" />
                 </div>
                 <div class="form-group full">
                   <label for="pickupMapsLink">Pickup Google Maps Link <span>(optional)</span></label>
-                  <input class="input" id="pickupMapsLink" type="url" placeholder="https://maps.google.com/..." />
+                  <input class="input" id="pickupMapsLink" type="url" placeholder="https://maps.google.com/..." autocomplete="off" />
                   <div style="font-size:0.76rem; color:#6a6a6a; margin-top:0.35rem;">Use this if the pickup location is easier to identify by pin. Street and area are still preferred when available.</div>
                 </div>
                 <div class="form-group full">
@@ -1199,7 +1931,7 @@
                 <div class="form-group full" style="font-size:0.8rem; color:#6a6a6a;">Pickup is available only in primary and extended delivery zones.</div>
                 <div class="form-group">
                   <label for="pickupWindow">Available Pickup Window</label>
-                  <input class="input" id="pickupWindow" type="text" placeholder="e.g. 9:00 AM–11:00 AM" />
+                  <input class="input" id="pickupWindow" type="text" placeholder="e.g. 9:00 AM–11:00 AM" autocomplete="off" />
                 </div>
                 <div class="form-group">
                   <label for="pickupParcelCount">Number of Parcels</label>
@@ -1214,21 +1946,20 @@
                 </div>
                 <div class="form-group full">
                   <label for="pickupInstructions">Pickup Instructions <span>(optional)</span></label>
-                  <textarea class="input" id="pickupInstructions" placeholder="Parking, entrance, parcel handling or contact instructions"></textarea>
+                  <textarea class="input" id="pickupInstructions" placeholder="Parking, entrance, parcel handling or contact instructions" autocomplete="off"></textarea>
                 </div>
               </div>
             </div>
             <div class="form-group full">
               <label>Customer Delivery Location <span>(required)</span></label>
               <div style="display:flex; gap:0; background:#F1F7F3; border-radius:10px; padding:4px; margin-bottom:1rem;">
-                <button type="button" class="loc-tab active" onclick="switchLocTab('share', this)" style="flex:1; padding:0.65rem 1rem; border-radius:8px; border:none; font-family:'Inter',sans-serif; font-size:0.88rem; font-weight:600; cursor:pointer; transition:all 0.25s; background:#122C2A; color:#ffffff;">Share Location</button>
+                <button type="button" class="loc-tab active" onclick="switchLocTab('share', this)" style="flex:1; padding:0.65rem 1rem; border-radius:8px; border:none; font-family:'Inter',sans-serif; font-size:0.88rem; font-weight:600; cursor:pointer; transition:all 0.25s; background:#122C2A; color:#ffffff;">Maps Link</button>
                 <button type="button" class="loc-tab" onclick="switchLocTab('manual', this)" style="flex:1; padding:0.65rem 1rem; border-radius:8px; border:none; font-family:'Inter',sans-serif; font-size:0.88rem; font-weight:600; cursor:pointer; transition:all 0.25s; background:transparent; color:#4a4a4a;">Enter Address</button>
               </div>
               <div id="loc-share" class="loc-panel">
-                <button type="button" onclick="useCurrentLocation()" style="width:100%; padding:0.85rem; background:#F1F7F3; border:2px solid #1F8F52; border-radius:10px; color:#1F8F52; font-family:'Inter',sans-serif; font-size:0.92rem; font-weight:600; cursor:pointer; margin-bottom:1rem; transition:all 0.2s;">Use My Current Location</button>
-                <div id="gpsResult" style="display:none; padding:0.8rem 1rem; background:#E8F3EC; border-radius:8px; font-size:0.88rem; color:#122C2A; margin-bottom:1rem;"></div>
-                <label style="font-size:0.85rem; font-weight:600; color:#1a1a1a; margin-bottom:0.4rem; display:block;">Or paste a Google Maps link:</label>
+                <label style="font-size:0.85rem; font-weight:600; color:#1a1a1a; margin-bottom:0.4rem; display:block;">Paste a Google Maps link:</label>
                 <input class="input" type="url" id="mapsLink" placeholder="Paste a maps.app.goo.gl or Google Maps link" autocomplete="off" style="margin-bottom:0.6rem;" />
+                <div id="gpsResult" style="display:none; padding:0.8rem 1rem; background:#E8F3EC; border-radius:8px; font-size:0.88rem; color:#122C2A; margin-bottom:1rem;"></div>
                 <div style="padding:0.9rem 1rem; background:#f8f9fa; border-radius:8px; font-size:0.82rem; color:#6a6a6a; line-height:1.7;">
                   <strong style="color:#1a1a1a;">How to get your link:</strong><br>
                   1. Open Google Maps → 2. Search address or long-press location → 3. Tap Share → 4. Copy link and paste above
@@ -1238,18 +1969,18 @@
                 <div style="display:grid; grid-template-columns:1fr 2fr; gap:0.8rem; margin-bottom:0.8rem;">
                   <div>
                     <label style="font-size:0.85rem; font-weight:600; color:#1a1a1a; margin-bottom:0.3rem; display:block;">House / Apt # <span style="font-weight:400; color:#aaa;">(optional)</span></label>
-                    <input class="input" type="text" id="houseNum" placeholder="e.g. 15A" />
+                    <input class="input" type="text" id="houseNum" placeholder="e.g. 15A" autocomplete="off" />
                   </div>
                   <div>
                     <label style="font-size:0.85rem; font-weight:600; color:#1a1a1a; margin-bottom:0.3rem; display:block;">Street Name <span style="color:#e05555;">*</span></label>
-                    <input class="input" type="text" id="streetName" placeholder="e.g. Bamboo Drive" />
+                    <input class="input" type="text" id="streetName" placeholder="e.g. Bamboo Drive" autocomplete="off" />
                     <div style="font-size:0.76rem; color:#6a6a6a; margin-top:0.3rem;">Enter the actual street, road, building or landmark, not the area name. Incorrect street details may delay the 1-2 business day delivery service.</div>
                     <div id="streetNameErr" style="display:none; font-size:0.78rem; color:#e05555; font-weight:600;"></div>
                   </div>
                 </div>
                 <div>
                   <label style="font-size:0.85rem; font-weight:600; color:#1a1a1a; margin-bottom:0.3rem; display:block;">Area / Community <span style="color:#e05555;">*</span></label>
-                  <input class="input" type="text" id="areaName" placeholder="e.g. Arima" />
+                  <input class="input" type="text" id="areaName" placeholder="e.g. Arima" autocomplete="off" />
                 </div>
               </div>
               <div style="margin-top:0.8rem; padding:0.8rem 1rem; background:#fff8f0; border-left:3px solid #e07a3a; border-radius:8px; font-size:0.85rem; color:#7a4a1a; line-height:1.5;">
@@ -1274,13 +2005,13 @@
             </div>
             <div class="form-group full">
               <label for="specialNotes">Special Instructions <span>(optional)</span></label>
-              <textarea class="input" id="specialNotes" placeholder="e.g. Call customer before arrival, leave at gate, fragile items..."></textarea>
+              <textarea class="input" id="specialNotes" placeholder="e.g. Call customer before arrival, leave at gate, fragile items..." autocomplete="off"></textarea>
             </div>
           </div>
 
           <div class="form-actions">
-            <button type="button" id="submitOrderBtn" class="btn btn-primary">✅ Submit Order</button>
-            <button type="reset" class="btn btn-ghost" onclick="resetOrderForm()">🔄 Clear Form</button>
+            <button type="button" id="submitOrderBtn" class="btn btn-primary">Submit Order</button>
+            <button type="reset" class="btn btn-ghost" onclick="resetOrderForm()">Clear Form</button>
           </div>
         </form>
       </div>
@@ -1288,19 +2019,102 @@
       <div class="card" style="margin-top:1.2rem;">
         <div style="display:flex; justify-content:space-between; gap:1rem; align-items:center; flex-wrap:wrap;">
           <div>
-            <div class="card-title" style="margin-bottom:0.25rem;">Bulk Orders</div>
-            <div style="font-size:0.88rem; color:#6a6a6a;">Download the CSV template, fill in delivery rows, then upload to submit multiple orders.</div>
+            <div class="card-title" style="margin-bottom:0.25rem;">Got a lot of deliveries to enter?</div>
+            <div style="font-size:0.88rem; color:#6a6a6a;">Upload a CSV and create several orders at once, with a chance to review before anything is created.</div>
           </div>
-          <div style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:center;">
-            <button type="button" class="btn btn-ghost" style="padding:0.75rem 1rem; font-size:0.86rem;" onclick="downloadBulkOrderTemplate()">Download Bulk Order Template</button>
-            <button type="button" class="btn btn-primary" style="padding:0.75rem 1rem; font-size:0.86rem;" onclick="openBulkOrderUpload()">Upload Bulk Orders</button>
-            <input id="bulkOrderUploadInput" type="file" accept=".csv,text/csv" style="display:none;" />
-          </div>
+          <button type="button" class="btn btn-primary" style="padding:0.75rem 1rem; font-size:0.86rem;" onclick="switchPanel('bulk-orders')">Go to Bulk Orders →</button>
         </div>
-        <div id="bulkOrderImportSummary" style="margin-top:0.9rem; font-size:0.84rem; color:#6a6a6a;">CSV columns: customer_name, customer_phone, street_name, area, maps_link, item_name, package_amount, payment_option, notes.</div>
       </div>
     </div>
 
+    <!-- BULK ORDERS -->
+    <div class="panel" id="panel-bulk-orders">
+      <div class="section-heading">
+        Bulk Orders
+        <div class="section-sub">Upload multiple deliveries and create orders in minutes.</div>
+      </div>
+
+      <!-- Step 1: Upload -->
+      <div class="card bulk-step-card">
+        <div class="bulk-step-head"><span class="bulk-step-num">1</span> Upload File</div>
+        <div class="bulk-upload-zone" id="bulkUploadZone" onclick="openBulkOrderFileUpload()">
+          <div class="bulk-upload-icon"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#1F8F52" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"></path><path d="M14 3v5h5"></path><path d="M9 13h6"></path><path d="M9 17h6"></path></svg></div>
+          <div class="bulk-upload-title">Tap to upload your CSV file</div>
+          <div class="bulk-upload-sub">or drag and drop</div>
+          <div class="bulk-upload-format">Supported format: .csv (Max 5 MB)</div>
+        </div>
+        <div class="bulk-upload-actions">
+          <button type="button" class="btn btn-ghost" style="padding:0.6rem 1rem; font-size:0.85rem;" onclick="event.stopPropagation(); downloadBulkOrderTemplate();">⬇ Download Template</button>
+          <details class="bulk-format-guide" onclick="event.stopPropagation();">
+            <summary>ⓘ View Format Guide</summary>
+            <div class="bulk-format-guide-body">
+              Columns: <code>customer_name, customer_phone, street_name, area, maps_link, item_name, package_amount, payment_option, notes</code>.<br>
+              customer_name, customer_phone, item_name and package_amount are required on every row, plus either street_name/area or a maps_link for the address.<br>
+              payment_option accepts: cod, cod-client-delivery, pkg-online, all-online.
+            </div>
+          </details>
+        </div>
+        <input id="bulkOrderUploadInput" type="file" accept=".csv,text/csv" style="display:none;" />
+      </div>
+
+      <!-- Step 2: Validate -->
+      <div class="card bulk-step-card" id="bulkStep2Card" style="display:none;">
+        <div class="bulk-step-head"><span class="bulk-step-num">2</span> Validate Orders</div>
+        <div class="bulk-processed-row">
+          <div>
+            <strong>File processed successfully</strong>
+            <div class="section-sub" id="bulkProcessedSub" style="margin:0.15rem 0 0;"></div>
+          </div>
+          <button type="button" class="btn btn-ghost" style="padding:0.6rem 1rem; font-size:0.85rem;" onclick="reuploadBulkOrders()">Re-upload</button>
+        </div>
+        <div class="bulk-summary-cards">
+          <div class="bulk-summary-card valid">
+            <div class="bulk-summary-count" id="bulkValidCount">0</div>
+            <div class="bulk-summary-label">Valid Orders</div>
+          </div>
+          <div class="bulk-summary-card warn">
+            <div class="bulk-summary-count" id="bulkErrorCount">0</div>
+            <div class="bulk-summary-label">Errors</div>
+          </div>
+          <div class="bulk-summary-card danger">
+            <div class="bulk-summary-count" id="bulkDuplicateCount">0</div>
+            <div class="bulk-summary-label">Duplicates</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3: Review and edit -->
+      <div class="card bulk-step-card" id="bulkStep3Card" style="display:none;">
+        <div class="bulk-step-head"><span class="bulk-step-num">3</span> Review and Edit</div>
+
+        <div class="bulk-tabs" id="bulkTabs">
+          <button type="button" class="bulk-tab active" data-bulk-tab="all">All (<span id="bulkTabAllCount">0</span>)</button>
+          <button type="button" class="bulk-tab" data-bulk-tab="valid">Valid (<span id="bulkTabValidCount">0</span>)</button>
+          <button type="button" class="bulk-tab" data-bulk-tab="errors">Errors (<span id="bulkTabErrorsCount">0</span>)</button>
+        </div>
+
+        <div class="history-search-row">
+          <input class="input" id="bulkSearch" type="search" placeholder="Search by customer name, phone or address..." />
+        </div>
+
+        <div class="card desktop-only" style="padding:0; box-shadow:none; border:1px solid #edf4f3;">
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>#</th><th>Customer Name</th><th>Address / Area</th><th>Item(s)</th><th>Status</th><th></th></tr></thead>
+              <tbody id="bulkRowsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="mobile-only bulk-row-cards" id="bulkRowsCards"></div>
+
+        <div class="notice-box bulk-error-banner" id="bulkErrorBanner" style="display:none; cursor:pointer;" onclick="toggleBulkErrorDetails()">
+          <strong><span id="bulkErrorBannerText">0 rows have errors.</span></strong> Tap to view details.
+          <div id="bulkErrorDetails" style="display:none;"></div>
+        </div>
+
+        <button type="button" class="btn btn-primary bulk-create-btn" id="bulkCreateBtn" onclick="createBulkOrders()">Create <span id="bulkCreateCount">0</span> Orders</button>
+      </div>
+    </div>
 
     <!-- CATALOG -->
     <div class="panel" id="panel-catalog">
@@ -1309,68 +2123,39 @@
         <div class="section-sub">Manage the items and package values your business uses for delivery orders.</div>
       </div>
 
-      <div class="catalog-grid">
-        <div class="card">
-          <div class="card-title">Add / Edit Item</div>
-          <form id="catalogItemForm">
-            <input type="hidden" id="catalogItemId" />
-            <div class="form-group">
-              <label for="catalogItemName">Item Name</label>
-              <input class="input" id="catalogItemName" type="text" maxlength="140" placeholder="e.g. Fruit basket" required />
-            </div>
-            <div class="form-group">
-              <label for="catalogItemCost">Item Cost / Package Value (TTD)</label>
-              <input class="input" id="catalogItemCost" type="number" min="0" step="0.01" placeholder="0.00" required />
-            </div>
-            <div class="form-group">
-              <label for="catalogItemNotes">Additional Notes <span>(optional)</span></label>
-              <textarea class="input" id="catalogItemNotes" maxlength="500" placeholder="Size, color, handling notes, SKU, etc."></textarea>
-            </div>
-            <div class="form-group">
-              <label for="catalogItemActive">Status</label>
-              <select class="input" id="catalogItemActive">
-                <option value="true">Active</option>
-                <option value="false">Inactive</option>
-              </select>
-            </div>
-            <div class="form-actions" style="justify-content:flex-start; margin-top:1rem;">
-              <button type="submit" class="btn btn-primary" id="catalogSaveBtn">Save Item</button>
-              <button type="button" class="btn btn-ghost" onclick="resetCatalogForm()">Clear</button>
-            </div>
-          </form>
-        </div>
+      <div style="display:flex; justify-content:flex-end; margin-bottom:1rem;">
+        <button type="button" class="btn btn-primary" onclick="openCatalogAddModal()">+ Add Item</button>
+      </div>
 
-        <div class="card">
-          <div style="margin-bottom:1rem;">
-            <div class="card-title" style="margin-bottom:0.75rem;">Catalog Items</div>
-            <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; margin-bottom:0.9rem; padding:0.85rem; background:#F1F7F3; border:1px solid #cde9e4; border-radius:10px;">
-              <button type="button" class="btn btn-primary" style="padding:0.75rem 1.1rem; font-size:0.88rem;" onclick="downloadCatalogTemplate()">Download Template</button>
-              <button type="button" class="btn" style="padding:0.75rem 1.1rem; font-size:0.88rem; background:#122C2A; border-color:#122C2A; color:#ffffff;" onclick="openCatalogUpload()">Upload Catalog CSV</button>
-              <input id="catalogUploadInput" type="file" accept=".csv,text/csv" style="display:none;" />
-            </div>
-            <div style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:center;">
-              <input class="input" id="catalogSearch" type="search" placeholder="Search catalog" style="width:220px;" oninput="renderCatalog()" />
-              <select class="input" id="catalogStatusFilter" style="width:150px;" onchange="renderCatalog()">
-                <option value="active">Active</option>
-                <option value="all">All</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </div>
-          </div>
-          <div style="overflow-x:auto;">
-            <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
-              <thead>
-                <tr>
-                  <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Item</th>
-                  <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Cost</th>
-                  <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Status</th>
-                </tr>
-              </thead>
-              <tbody id="catalogItemsBody">
-                <tr><td colspan="4" style="padding:1rem; color:#6a6a6a;">Loading catalog...</td></tr>
-              </tbody>
-            </table>
-          </div>
+      <div class="history-search-row">
+        <input class="input" id="catalogSearch" type="search" placeholder="Search products..." oninput="renderCatalog()" />
+      </div>
+      <div class="history-filters-row">
+        <select class="input history-filter" id="catalogStatusFilter" onchange="renderCatalog()">
+          <option value="active">Status: Active</option>
+          <option value="all">Status: All</option>
+          <option value="inactive">Status: Inactive</option>
+        </select>
+        <select class="input history-filter" id="catalogSortFilter" onchange="renderCatalog()">
+          <option value="name_asc">Sort: Name A-Z</option>
+          <option value="price_asc">Sort: Price Low-High</option>
+          <option value="price_desc">Sort: Price High-Low</option>
+        </select>
+      </div>
+
+      <div class="catalog-items-list" id="catalogItemsList"></div>
+
+      <div class="notice-box">
+        <strong>Inactive items are hidden from customers</strong> when they're selecting items, but remain in your catalog for future use.
+      </div>
+
+      <div class="card" style="margin-top:1.2rem;">
+        <div class="card-title" style="margin-bottom:0.9rem;">Bulk Import / Export</div>
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn" style="padding:0.75rem 1.1rem; font-size:0.88rem; background:#122C2A; border-color:#122C2A; color:#ffffff;" onclick="downloadCatalogTemplate()">Download Template</button>
+          <button type="button" class="btn" style="padding:0.75rem 1.1rem; font-size:0.88rem; background:#122C2A; border-color:#122C2A; color:#ffffff;" onclick="openCatalogUpload()">Import from CSV</button>
+          <button type="button" class="btn btn-primary" style="padding:0.75rem 1.1rem; font-size:0.88rem;" onclick="exportCatalogCsv()">Export Catalog</button>
+          <input id="catalogUploadInput" type="file" accept=".csv,text/csv" style="display:none;" />
         </div>
       </div>
     </div>
@@ -1445,7 +2230,7 @@
               <option value="all">All</option>
             </select>
           </div>
-          <div style="overflow-x:auto;">
+          <div class="desktop-only" style="overflow-x:auto;">
             <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
               <thead>
                 <tr>
@@ -1459,6 +2244,9 @@
               </tbody>
             </table>
           </div>
+          <div class="mobile-only order-cards" id="deliveryLinkDraftsCards">
+            <p style="color:#6a6a6a;">Loading delivery links...</p>
+          </div>
         </div>
       </div>
     </div>
@@ -1470,182 +2258,308 @@
         <div class="section-sub">All orders where cash or LINX was collected on your behalf.</div>
       </div>
 
-      <div class="card">
-        <div style="overflow-x:auto;">
-          <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
-            <thead>
-              <tr>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Order ID</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Customer</th>
-                <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Pkg Price</th>
-                <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Del. Fee</th>
-                <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Collected</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Date</th>
-                <th style="text-align:center; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td colspan="7" style="padding:1rem; color:#6a6a6a;">Loading COD records...</td></tr>
-            </tbody>
-          </table>
+      <div class="cod-tabs" id="codTabs">
+        <button type="button" class="cod-tab active" data-cod-tab="overview">Overview</button>
+        <button type="button" class="cod-tab" data-cod-tab="collections">Collections</button>
+        <button type="button" class="cod-tab" data-cod-tab="settlements">Settlements</button>
+        <button type="button" class="cod-tab" data-cod-tab="statement">Statement</button>
+      </div>
+
+      <!-- Overview: at-a-glance totals + a funnel of where every COD order sits -->
+      <div class="cod-tab-panel active" data-cod-panel="overview" id="codPanelOverview">
+        <div class="history-summary-grid">
+          <div class="history-summary-card">
+            <div class="history-summary-label">Collected This Month</div>
+            <div class="history-summary-value" id="codOverviewCollected">TTD $0.00</div>
+          </div>
+          <div class="history-summary-card">
+            <div class="history-summary-label">Pending Collection</div>
+            <div class="history-summary-value" id="codOverviewPending">TTD $0.00</div>
+          </div>
+          <div class="history-summary-card">
+            <div class="history-summary-label">Reconciled</div>
+            <div class="history-summary-value" id="codOverviewReconciled">TTD $0.00</div>
+          </div>
+          <div class="history-summary-card">
+            <div class="history-summary-label">Remitted This Month</div>
+            <div class="history-summary-value" id="codOverviewRemitted">TTD $0.00</div>
+          </div>
         </div>
-        <div style="margin-top:1.5rem; padding:1rem 1.2rem; background:#F1F7F3; border-radius:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
-          <div style="font-size:0.9rem; color:#4a4a4a;">Total COD / delivery fee this month: <strong style="color:#122C2A; font-size:1.1rem;">TTD $0.00</strong></div>
-          <div style="font-size:0.9rem; color:#4a4a4a;">Still pending: <strong style="color:#e07a3a;">TTD $0.00</strong></div>
+        <div class="card">
+          <div class="card-title">Status Breakdown</div>
+          <div class="cod-breakdown-layout">
+            <div id="codStatusBreakdown" class="cod-breakdown-list"></div>
+            <div class="cod-breakdown-chart">
+              <div id="codStatusPieChart" class="cod-pie-wrap"></div>
+              <div id="codStatusPieLegend" class="cod-pie-legend"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Export is intentionally only available from this Overview sub-tab,
+             not Collections, Settlements or Statement. -->
+        <div class="card">
+          <div class="card-title">Export XLSX</div>
+          <div class="report-toolbar">
+            <div class="report-field">
+              <label for="businessReportPeriod">Period</label>
+              <select class="input" id="businessReportPeriod">
+                <option value="all">All time</option>
+                <option value="day">Day</option>
+                <option value="week">Week</option>
+                <option value="month">Month</option>
+                <option value="year">Year</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
+            <div class="report-field">
+              <label for="businessReportStart">Start Date</label>
+              <input class="input" type="date" id="businessReportStart" disabled />
+            </div>
+            <div class="report-field">
+              <label for="businessReportEnd">End Date</label>
+              <input class="input" type="date" id="businessReportEnd" disabled />
+            </div>
+            <button class="btn btn-ghost" type="button" onclick="applyBusinessReportFilters()">Apply</button>
+          </div>
+          <div class="report-actions">
+            <button class="btn btn-primary" type="button" onclick="exportBusinessReport('cod')">Export COD XLSX</button>
+          </div>
+          <div class="section-sub" id="businessReportSummary" style="margin-top:0.9rem;">Exports use the selected period and include only your business data.</div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-title">Export XLSX</div>
-        <div class="report-toolbar">
-          <div class="report-field">
-            <label for="businessReportPeriod">Period</label>
-            <select class="input" id="businessReportPeriod">
-              <option value="all">All time</option>
-              <option value="day">Day</option>
-              <option value="week">Week</option>
-              <option value="month">Month</option>
-              <option value="year">Year</option>
-              <option value="custom">Custom</option>
-            </select>
-          </div>
-          <div class="report-field">
-            <label for="businessReportStart">Start Date</label>
-            <input class="input" type="date" id="businessReportStart" disabled />
-          </div>
-          <div class="report-field">
-            <label for="businessReportEnd">End Date</label>
-            <input class="input" type="date" id="businessReportEnd" disabled />
-          </div>
-          <button class="btn btn-ghost" type="button" onclick="applyBusinessReportFilters()">Apply</button>
+      <!-- Collections: the per-order list, with its own search/status/date filters -->
+      <div class="cod-tab-panel" data-cod-panel="collections" id="codPanelCollections" style="display:none;">
+        <div class="history-search-row">
+          <input class="input" type="text" id="codSearch" placeholder="Search by order #, customer name, phone or area..." />
         </div>
-        <div class="report-actions">
-          <button class="btn btn-primary" type="button" onclick="exportBusinessReport('cod')">Export COD XLSX</button>
+        <div class="history-filters-row">
+          <select class="input history-filter" id="codFilterStatus">
+            <option value="">All statuses</option>
+            <option value="pending">Pending Collection</option>
+            <option value="awaiting">Awaiting Reconciliation</option>
+            <option value="reconciled">Reconciled / Ready</option>
+            <option value="disputed">Disputed</option>
+            <option value="remitted">Remitted</option>
+          </select>
+          <select class="input history-filter" id="codFilterDate">
+            <option value="">All time</option>
+            <option value="today">Today</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+            <option value="month">This month</option>
+          </select>
+          <button type="button" class="history-filter-clear" id="codFilterClear">Clear filters</button>
         </div>
-        <div class="section-sub" id="businessReportSummary" style="margin-top:0.9rem;">Exports use the selected period and include only your business data.</div>
+        <div class="card desktop-only">
+          <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+              <thead>
+                <tr>
+                  <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Order ID</th>
+                  <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Customer</th>
+                  <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Pkg Price</th>
+                  <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Del. Fee</th>
+                  <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Collected</th>
+                  <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Date</th>
+                  <th style="text-align:center; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td colspan="7" style="padding:1rem; color:#6a6a6a;">Loading COD records...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="mobile-only order-cards" id="codCollectionsCards">
+          <p style="color:#6a6a6a;">Loading COD records...</p>
+        </div>
+      </div>
+
+      <!-- Settlements: batches VirtuDrop has already paid out to this business.
+           (There used to be a separate standalone Remittance page -- it was
+           removed since this tab already shows the same data; this tab's
+           renderer still reuses the shared remittanceTableRowsHtml() helper.) -->
+      <div class="cod-tab-panel" data-cod-panel="settlements" id="codPanelSettlements" style="display:none;">
+        <div class="history-summary-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+          <div class="history-summary-card">
+            <div class="history-summary-label">Total Remitted</div>
+            <div class="history-summary-value" id="codSettleTotal">TTD $0.00</div>
+          </div>
+          <div class="history-summary-card">
+            <div class="history-summary-label">Online Transfers</div>
+            <div class="history-summary-value" id="codSettleOnline">TTD $0.00</div>
+          </div>
+          <div class="history-summary-card">
+            <div class="history-summary-label">Cash Returns</div>
+            <div class="history-summary-value" id="codSettleCash">TTD $0.00</div>
+          </div>
+        </div>
+        <div class="card desktop-only">
+          <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+              <thead>
+                <tr>
+                  <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Date</th>
+                  <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Batch</th>
+                  <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Customer</th>
+                  <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Gross</th>
+                  <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Deductions</th>
+                  <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Net Paid</th>
+                  <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Method</th>
+                  <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Reference</th>
+                  <th style="text-align:center; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Status</th>
+                </tr>
+              </thead>
+              <tbody id="codSettlementsBody">
+                <tr><td colspan="9" style="padding:1rem; color:#6a6a6a;">Loading settlements...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="mobile-only order-cards" id="codSettlementsCards">
+          <p style="color:#6a6a6a;">Loading settlements...</p>
+        </div>
+      </div>
+
+      <!-- Statement: a simple running ledger for a chosen period -->
+      <div class="cod-tab-panel" data-cod-panel="statement" id="codPanelStatement" style="display:none;">
+        <div class="history-filters-row">
+          <select class="input history-filter" id="codStatementPeriod">
+            <option value="month">This month</option>
+            <option value="last_month">Last month</option>
+            <option value="year">This year</option>
+            <option value="all">All time</option>
+          </select>
+        </div>
+        <div class="card">
+          <div class="card-title">Statement Summary</div>
+          <div class="order-detail-grid">
+            <div class="order-detail-item">
+              <div class="order-detail-label">Total Collected</div>
+              <div class="order-detail-value" id="codStatementCollected">TTD $0.00</div>
+            </div>
+            <div class="order-detail-item">
+              <div class="order-detail-label">Total Remitted</div>
+              <div class="order-detail-value" id="codStatementRemitted">TTD $0.00</div>
+            </div>
+            <div class="order-detail-item full">
+              <div class="order-detail-label">Outstanding Balance (Owed To You)</div>
+              <div class="order-detail-value" id="codStatementBalance" style="font-size:1.3rem; font-weight:800; color:#1F8F52;">TTD $0.00</div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- REMITTANCE -->
-    <div class="panel" id="panel-remittance">
-      <div class="section-heading">
-        Remittance
-        <div class="section-sub">Payments transferred to you by VirtuDrop for completed deliveries.</div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">Export XLSX</div>
-        <div class="report-toolbar">
-          <div class="report-field">
-            <label for="remitBusinessReportPeriod">Period</label>
-            <select class="input" id="remitBusinessReportPeriod">
-              <option value="all">All time</option>
-              <option value="day">Day</option>
-              <option value="week">Week</option>
-              <option value="month">Month</option>
-              <option value="year">Year</option>
-              <option value="custom">Custom</option>
-            </select>
-          </div>
-          <div class="report-field">
-            <label for="remitBusinessReportStart">Start Date</label>
-            <input class="input" type="date" id="remitBusinessReportStart" disabled />
-          </div>
-          <div class="report-field">
-            <label for="remitBusinessReportEnd">End Date</label>
-            <input class="input" type="date" id="remitBusinessReportEnd" disabled />
-          </div>
-          <button class="btn btn-ghost" type="button" onclick="applyBusinessReportFilters()">Apply</button>
-        </div>
-        <div class="report-actions">
-          <button class="btn btn-primary" type="button" onclick="exportBusinessReport('orders')">Export Orders XLSX</button>
-          <button class="btn btn-primary" type="button" onclick="exportBusinessReport('cod')">Export COD XLSX</button>
-          <button class="btn btn-primary" type="button" onclick="exportBusinessReport('remittance')">Export Remittance XLSX</button>
-          <button class="btn btn-primary" type="button" onclick="exportBusinessReport('all')">Export All Data XLSX</button>
-        </div>
-        <div class="section-sub" id="remitBusinessReportSummary" style="margin-top:0.9rem;">Exports use the selected period and include only your business data.</div>
-      </div>
-
-      <div class="card">
-        <div class="remit-filters" style="display:flex; gap:0.6rem; margin-bottom:1.5rem; flex-wrap:wrap;">
-          <button class="remit-filter active" onclick="filterRemit('week', this)" style="padding:0.5rem 1.1rem; border-radius:20px; border:2px solid #1F8F52; background:#E8F3EC; color:#1F8F52; font-family:'Inter',sans-serif; font-size:0.85rem; font-weight:600; cursor:pointer;">This Week</button>
-          <button class="remit-filter" onclick="filterRemit('month', this)" style="padding:0.5rem 1.1rem; border-radius:20px; border:2px solid #e0e0e0; background:#fff; color:#4a4a4a; font-family:'Inter',sans-serif; font-size:0.85rem; font-weight:600; cursor:pointer;">This Month</button>
-          <button class="remit-filter" onclick="filterRemit('all', this)" style="padding:0.5rem 1.1rem; border-radius:20px; border:2px solid #e0e0e0; background:#fff; color:#4a4a4a; font-family:'Inter',sans-serif; font-size:0.85rem; font-weight:600; cursor:pointer;">All</button>
-        </div>
-        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin-bottom:1.5rem;">
-          <div style="background:#F1F7F3; border-radius:12px; padding:1.2rem; text-align:center;">
-            <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:#1F8F52; margin-bottom:0.3rem;">Total Remitted</div>
-            <div style="font-size:1.5rem; font-weight:800; color:#122C2A;" id="remitTotal">TTD $0.00</div>
-          </div>
-          <div style="background:#F1F7F3; border-radius:12px; padding:1.2rem; text-align:center;">
-            <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:#1F8F52; margin-bottom:0.3rem;">Online Transfers</div>
-            <div style="font-size:1.5rem; font-weight:800; color:#122C2A;" id="remitOnline">TTD $0.00</div>
-          </div>
-          <div style="background:#fff8f0; border-radius:12px; padding:1.2rem; text-align:center;">
-            <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:#e07a3a; margin-bottom:0.3rem;">Cash Returns</div>
-            <div style="font-size:1.5rem; font-weight:800; color:#e07a3a;" id="remitCash">TTD $0.00</div>
-          </div>
-        </div>
-        <div style="overflow-x:auto;">
-          <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
-            <thead>
-              <tr>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Date</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Batch</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Orders</th>
-                <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Gross</th>
-                <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Deductions</th>
-                <th style="text-align:right; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Net Paid</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Method</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Reference</th>
-                <th style="text-align:center; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td colspan="9" style="padding:1rem; color:#6a6a6a;">Loading remittance records...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- FAILED -->
+    <!-- DELIVERY EXCEPTIONS -->
     <div class="panel" id="panel-failed">
       <div class="section-heading">
-        Failed &amp; Rescheduled Deliveries
-        <div class="section-sub">Orders that could not be completed on the first attempt.</div>
+        Delivery Exceptions
+        <div class="section-sub">Orders that couldn't be delivered, and what VirtuDrop is doing next.</div>
       </div>
-      <div class="card">
+
+      <div class="exception-tabs" id="exceptionTabs">
+        <button type="button" class="exception-tab active" data-exception-tab="all">All <span class="exception-tab-count" id="exceptionTabCountAll">0</span></button>
+        <button type="button" class="exception-tab" data-exception-tab="no_answer">No Answer <span class="exception-tab-count" id="exceptionTabCountNoAnswer">0</span></button>
+        <button type="button" class="exception-tab" data-exception-tab="rescheduled">Rescheduled <span class="exception-tab-count" id="exceptionTabCountRescheduled">0</span></button>
+        <button type="button" class="exception-tab" data-exception-tab="cancelled">Refused / Cancelled <span class="exception-tab-count" id="exceptionTabCountCancelled">0</span></button>
+        <button type="button" class="exception-tab" data-exception-tab="address_issue">Address Issue <span class="exception-tab-count" id="exceptionTabCountAddressIssue">0</span></button>
+      </div>
+
+      <div class="history-search-row">
+        <input class="input" type="text" id="exceptionSearch" placeholder="Search by order #, customer, phone or area..." />
+      </div>
+      <div class="history-filters-row">
+        <select class="input history-filter" id="exceptionFilterDate">
+          <option value="">All time</option>
+          <option value="today">Today</option>
+          <option value="7d">Last 7 days</option>
+          <option value="30d">Last 30 days</option>
+          <option value="month">This month</option>
+        </select>
+        <button type="button" class="history-filter-clear" id="exceptionFilterClear">Clear filters</button>
+      </div>
+
+      <div class="card desktop-only">
         <div style="overflow-x:auto;">
           <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
             <thead>
               <tr>
                 <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Order ID</th>
                 <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Customer</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Zone</th>
+                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Area</th>
+                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Item</th>
                 <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Attempt Date</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Reason</th>
                 <th style="text-align:center; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Status</th>
-                <th style="text-align:center; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Action</th>
+                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">What Happens Next</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td colspan="7" style="padding:1rem; color:#6a6a6a;">Loading failed or rescheduled deliveries...</td></tr>
+              <tr><td colspan="7" style="padding:1rem; color:#6a6a6a;">Loading delivery exceptions...</td></tr>
             </tbody>
           </table>
         </div>
-        <div style="margin-top:1.2rem; padding:1rem 1.2rem; background:#fff8f0; border-left:3px solid #e07a3a; border-radius:8px; font-size:0.88rem; color:#7a4a1a; line-height:1.6;">
-          <strong>Redelivery requires a new delivery fee.</strong> Contact VirtuDrop to confirm next steps for failed deliveries.
-        </div>
+      </div>
+      <div class="mobile-only order-cards"></div>
+
+      <div class="notice-box">
+        <strong>Redelivery requires a new delivery fee.</strong> Contact VirtuDrop to confirm next steps for failed deliveries.
       </div>
     </div>
 
-    <!-- ACTIVE DELIVERIES -->
+    <!-- ORDERS (ACTIVE / COMPLETED / EXCEPTIONS / ALL) -->
     <div class="panel" id="panel-active">
       <div class="section-heading">
-        Active Deliveries
-        <div class="section-sub">Loading active deliveries.</div>
+        Orders
+        <div class="section-sub">Loading your orders.</div>
       </div>
+
+      <div class="orders-tabs" id="ordersTabs">
+        <button type="button" class="orders-tab active" data-order-tab="active">Active <span class="orders-tab-count" id="ordersTabCountActive">0</span></button>
+        <button type="button" class="orders-tab" data-order-tab="completed">Completed <span class="orders-tab-count" id="ordersTabCountCompleted">0</span></button>
+        <button type="button" class="orders-tab" data-order-tab="exceptions">Exceptions <span class="orders-tab-count" id="ordersTabCountExceptions">0</span></button>
+        <button type="button" class="orders-tab" data-order-tab="all">All</button>
+      </div>
+
+      <div class="orders-search-row">
+        <input class="input" type="text" id="ordersSearch" placeholder="Search order, customer, phone or area...">
+      </div>
+
+      <div class="orders-filters-row">
+        <select class="input orders-filter" id="ordersFilterStatus">
+          <option value="">Status</option>
+          <option value="zone_pending">Pending Zone</option>
+          <option value="pending">Pending</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="assigned">Driver Assigned</option>
+          <option value="out_for_delivery">Out for Delivery</option>
+          <option value="delivered">Delivered</option>
+          <option value="failed">Failed</option>
+          <option value="rescheduled">Rescheduled</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="rejected">Rejected</option>
+        </select>
+        <select class="input orders-filter" id="ordersFilterZone">
+          <option value="">Zone</option>
+        </select>
+        <select class="input orders-filter" id="ordersFilterDate">
+          <option value="">Date</option>
+          <option value="today">Today</option>
+          <option value="7d">Last 7 Days</option>
+          <option value="30d">Last 30 Days</option>
+          <option value="month">This Month</option>
+        </select>
+        <select class="input orders-filter" id="ordersFilterPayment">
+          <option value="">Payment</option>
+          <option value="cod">Cash on Delivery</option>
+          <option value="delivery_only">Delivery Fee Only</option>
+          <option value="prepaid">Fully Paid Online</option>
+        </select>
+        <button type="button" class="orders-filter-clear" id="ordersFilterClear">Clear</button>
+      </div>
+
       <div class="card desktop-only">
         <div class="table-wrap">
           <table>
@@ -1661,7 +2575,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr><td colspan="7" style="padding:1rem; color:#6a6a6a;">Loading active deliveries...</td></tr>
+              <tr><td colspan="7" style="padding:1rem; color:#6a6a6a;">Loading orders...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1669,7 +2583,7 @@
       <div class="mobile-only order-cards">
         <div class="order-card">
           <div class="order-card-top">
-            <span class="order-card-id">Loading active deliveries...</span>
+            <span class="order-card-id">Loading orders...</span>
           </div>
         </div>
       </div>
@@ -1681,7 +2595,62 @@
         Order History
         <div class="section-sub">Your completed and past deliveries.</div>
       </div>
-      <div class="card">
+
+      <div class="history-summary-grid">
+        <div class="history-summary-card">
+          <div class="history-summary-label">Total Orders</div>
+          <div class="history-summary-value" id="historySummaryTotal">0</div>
+        </div>
+        <div class="history-summary-card">
+          <div class="history-summary-label">Delivered</div>
+          <div class="history-summary-value" id="historySummaryDelivered">0</div>
+        </div>
+        <div class="history-summary-card">
+          <div class="history-summary-label">Failed</div>
+          <div class="history-summary-value" id="historySummaryFailed">0</div>
+        </div>
+        <div class="history-summary-card">
+          <div class="history-summary-label">Returned</div>
+          <div class="history-summary-value" id="historySummaryReturned">0</div>
+        </div>
+        <div class="history-summary-card">
+          <div class="history-summary-label">Cancelled</div>
+          <div class="history-summary-value" id="historySummaryCancelled">0</div>
+        </div>
+      </div>
+
+      <!-- No count bubbles here -- the summary cards above already show the
+           breakdown, and (unlike these cards used to) now update live as a
+           date range or search is applied, so a second set of numbers on
+           the tabs would just be a second, potentially-different number
+           for the same thing. -->
+      <div class="history-tabs" id="historyTabs">
+        <button type="button" class="history-tab active" data-history-tab="all">All</button>
+        <button type="button" class="history-tab" data-history-tab="delivered">Delivered</button>
+        <button type="button" class="history-tab" data-history-tab="failed">Failed</button>
+        <button type="button" class="history-tab" data-history-tab="returned">Returned</button>
+        <button type="button" class="history-tab" data-history-tab="cancelled">Cancelled</button>
+      </div>
+
+      <div class="history-search-row">
+        <input class="input" type="text" id="historySearch" placeholder="Search by order #, customer name, phone or area..." />
+      </div>
+      <div class="history-filters-row">
+        <div class="history-date-field">
+          <label for="historyFilterDateFrom">From Date</label>
+          <input class="input history-filter" type="date" id="historyFilterDateFrom" />
+        </div>
+        <div class="history-date-field">
+          <label for="historyFilterDateTo">To Date</label>
+          <input class="input history-filter" type="date" id="historyFilterDateTo" />
+        </div>
+        <div class="history-filters-row-actions">
+          <button type="button" class="history-filter-clear" id="historyFilterClear">Clear filters</button>
+          <button type="button" class="history-export-toggle" id="historyExportToggle" title="Export orders" aria-label="Export orders" aria-expanded="false">⬇️</button>
+        </div>
+      </div>
+
+      <div class="card" id="historyExportPanel" style="display:none;">
         <div class="card-title">Export XLSX</div>
         <div class="report-toolbar">
           <div class="report-field">
@@ -1737,35 +2706,8 @@
           </div>
         </div>
       </div>
-    </div>
-
-    <!-- MY PLAN -->
-    <div class="panel" id="panel-plan">
-      <div class="section-heading">
-        My Plan
-        <div class="section-sub">Your current VirtuDrop logistics plan.</div>
-      </div>
-      <div class="plan-display">
-        <div class="plan-highlight">
-          <div class="plan-highlight-tier">Business Account</div>
-          <div class="plan-highlight-name">Loading...</div>
-          <div class="plan-highlight-price"><strong>Loading status</strong></div>
-        </div>
-        <div class="plan-usage">
-          <div class="plan-usage-label">Orders This Month</div>
-          <div class="plan-usage-count">0</div>
-          <div style="font-size:0.82rem; color:#aaa;">Loading account data...</div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-title">Plan Terms</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.6rem 2rem; font-size:0.9rem; color:#4a4a4a;">
-          <div>✓ Plan details load from your live business account.</div>
-          <div>✓ Pricing and delivery rules are confirmed by VirtuDrop.</div>
-        </div>
-        <div style="margin-top:1.5rem; padding-top:1rem; border-top:1px solid #f0f0f0;">
-          <a href="pricing.html" class="btn">View All Plans</a>
-        </div>
+      <div class="history-load-more-row">
+        <button type="button" class="btn btn-ghost" id="historyLoadMore" onclick="loadMoreHistory()" style="display:none;">Load More</button>
       </div>
     </div>
 
@@ -1773,10 +2715,66 @@
     <div class="panel" id="panel-notifications">
       <div class="section-heading">
         Notifications
-        <div class="section-sub">Loading recent alerts.</div>
+        <div class="section-sub" id="notifSectionSub">Loading recent alerts.</div>
+      </div>
+
+      <div class="notif-tabs" id="notifTabs">
+        <button type="button" class="notif-tab active" data-notif-tab="all">All <span class="notif-tab-count" id="notifTabCountAll">0</span></button>
+        <button type="button" class="notif-tab" data-notif-tab="delivery">Deliveries <span class="notif-tab-count" id="notifTabCountDelivery">0</span></button>
+        <button type="button" class="notif-tab" data-notif-tab="exception">Exceptions <span class="notif-tab-count" id="notifTabCountException">0</span></button>
+        <button type="button" class="notif-tab" data-notif-tab="payment">Payments <span class="notif-tab-count" id="notifTabCountPayment">0</span></button>
+      </div>
+
+      <div class="history-search-row">
+        <input class="input" type="text" id="notifSearch" placeholder="Search notifications..." />
+      </div>
+
+      <div class="notif-list-actions">
+        <button type="button" class="notif-clear-all-btn" id="notifClearAllBtn" onclick="clearAllNotifications()">Clear All</button>
+      </div>
+
+      <div class="card" id="notifListCard">
+        <p style="color:#6a6a6a;">Loading notifications...</p>
+      </div>
+    </div>
+
+    <!-- REPORTS -->
+    <div class="panel" id="panel-reports">
+      <div class="section-heading">
+        Reports
+        <div class="section-sub">Export your orders, COD and remittance data as Excel files.</div>
       </div>
       <div class="card">
-        <p style="color:#6a6a6a;">Loading notifications...</p>
+        <div class="card-title">Export XLSX</div>
+        <div class="report-toolbar">
+          <div class="report-field">
+            <label for="reportsPageReportPeriod">Period</label>
+            <select class="input" id="reportsPageReportPeriod">
+              <option value="all">All time</option>
+              <option value="day">Day</option>
+              <option value="week">Week</option>
+              <option value="month">Month</option>
+              <option value="year">Year</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          <div class="report-field">
+            <label for="reportsPageReportStart">Start Date</label>
+            <input class="input" type="date" id="reportsPageReportStart" disabled />
+          </div>
+          <div class="report-field">
+            <label for="reportsPageReportEnd">End Date</label>
+            <input class="input" type="date" id="reportsPageReportEnd" disabled />
+          </div>
+          <button class="btn btn-ghost" type="button" onclick="applyBusinessReportFilters()">Apply</button>
+        </div>
+        <div class="report-actions">
+          <button class="btn btn-primary" type="button" onclick="exportBusinessReport('orders')">Export Orders XLSX</button>
+          <button class="btn btn-primary" type="button" onclick="exportBusinessReport('cod')">Export COD XLSX</button>
+          <button class="btn btn-primary" type="button" onclick="exportBusinessReport('remittance')">Export Remittance XLSX</button>
+          <button class="btn btn-primary" type="button" onclick="exportBusinessReport('all')">Export All Data XLSX</button>
+        </div>
+        <div class="section-sub" id="reportsPageReportSummary" style="margin-top:0.9rem;">Exports use the selected period and include only your business data.</div>
       </div>
     </div>
 
@@ -1789,54 +2787,137 @@
     <!-- SETTINGS -->
     <div class="panel" id="panel-settings">
       <div class="section-heading">
-        Settings
-        <div class="section-sub">Manage your account details.</div>
+        Business Profile / Settings
+        <div class="section-sub">Manage your business information and preferences.</div>
       </div>
       <div class="card">
         <div class="dark-toggle-row">
-          <span class="dark-toggle-label">🌙 Dark Mode</span>
+          <span class="dark-toggle-label">Dark Mode</span>
           <label class="toggle-switch">
             <input type="checkbox" id="darkModeToggle" />
             <span class="toggle-track"></span>
           </label>
         </div>
-        <div class="settings-section">
-          <div class="settings-section-title">Personal Information</div>
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="settFirstName">First Name</label>
-              <input class="input" type="text" id="settFirstName" value="" />
-            </div>
-            <div class="form-group">
-              <label for="settLastName">Last Name</label>
-              <input class="input" type="text" id="settLastName" value="" />
-            </div>
-            <div class="form-group">
-              <label for="settEmail">Email Address</label>
-              <input class="input" type="email" id="settEmail" value="" />
-            </div>
-            <div class="form-group">
-              <label for="settPhone">Phone Number</label>
-              <input class="input" type="tel" id="settPhone" value="" />
+
+        <form id="settingsForm">
+          <div class="settings-section">
+            <div class="settings-section-title">Business Information</div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="settBusinessName">Business Name <span>(required)</span></label>
+                <input class="input" type="text" id="settBusinessName" required />
+              </div>
+              <div class="form-group">
+                <label for="settBusinessType">Business Type <span>(optional)</span></label>
+                <select class="input" id="settBusinessType">
+                  <option value="">Select business type...</option>
+                  <option value="Retail">Retail</option>
+                  <option value="Wholesale">Wholesale</option>
+                  <option value="Distribution/Logistics">Distribution/Logistics</option>
+                  <option value="Food &amp; Beverage">Food &amp; Beverage</option>
+                  <option value="Manufacturing">Manufacturing</option>
+                  <option value="Services">Services</option>
+                  <option value="E-commerce">E-commerce</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="settContactName">Primary Contact <span>(optional)</span></label>
+                <input class="input" type="text" id="settContactName" placeholder="Who should VirtuDrop ask for?" />
+              </div>
+              <div class="form-group">
+                <label for="settContactPhone">Contact Phone <span>(optional)</span></label>
+                <input class="input" type="tel" id="settContactPhone" placeholder="868-555-1234" />
+              </div>
+              <div class="form-group">
+                <label for="settContactEmail">Contact Email <span>(optional)</span></label>
+                <input class="input" type="email" id="settContactEmail" placeholder="orders@yourbusiness.com" />
+              </div>
             </div>
           </div>
-        </div>
-        <div class="settings-section">
+
+          <div class="settings-section">
+            <div class="settings-section-title">Default Pickup Location</div>
+            <div class="section-sub" style="margin:-0.7rem 0 1.2rem;">Used to pre-fill where drivers collect from. You can still set a different pickup per order.</div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="settPickupStreet">Street Name <span>(optional)</span></label>
+                <input class="input" type="text" id="settPickupStreet" placeholder="e.g. 123 Business Rd" />
+              </div>
+              <div class="form-group">
+                <label for="settPickupArea">Area <span>(optional)</span></label>
+                <input class="input" type="text" id="settPickupArea" placeholder="e.g. Charlieville, Chaguanas" />
+              </div>
+              <div class="form-group">
+                <label for="settPickupMapsLink">Maps Link <span>(optional)</span></label>
+                <input class="input" type="text" id="settPickupMapsLink" placeholder="Shared location link" />
+              </div>
+              <div class="form-group">
+                <label for="settPickupHours">Operating Hours <span>(optional)</span></label>
+                <input class="input" type="text" id="settPickupHours" placeholder="e.g. Mon–Sat, 8:00 AM – 5:00 PM" />
+              </div>
+            </div>
+          </div>
+
+
+          <div class="settings-section">
+            <div class="settings-section-title">Personal Information</div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="settFirstName">First Name</label>
+                <input class="input" type="text" id="settFirstName" value="" />
+              </div>
+              <div class="form-group">
+                <label for="settLastName">Last Name</label>
+                <input class="input" type="text" id="settLastName" value="" />
+              </div>
+              <div class="form-group">
+                <label for="settEmail">Email Address <span>(login email, can't be changed here)</span></label>
+                <input class="input" type="email" id="settEmail" value="" readonly />
+              </div>
+              <div class="form-group">
+                <label for="settPhone">Phone Number</label>
+                <input class="input" type="tel" id="settPhone" value="" />
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit" id="settSaveBtn">Save Changes</button>
+            <button class="btn btn-ghost" type="button" onclick="renderSettings()">Cancel</button>
+          </div>
+        </form>
+
+        <div class="settings-section" style="margin-top:0.6rem;">
           <div class="settings-section-title">Change Password</div>
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="settCurrentPass">Current Password</label>
-              <input class="input" type="password" id="settCurrentPass" placeholder="••••••••••••" />
+          <form id="settingsPasswordForm">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="settCurrentPass">Current Password</label>
+                <div class="password-field-wrap">
+                  <input class="input" type="password" id="settCurrentPass" placeholder="••••••••••••" autocomplete="current-password" />
+                  <button type="button" class="password-eye-toggle" aria-label="Show password" onclick="togglePasswordVisibility('settCurrentPass', this)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="settNewPass">New Password</label>
+                <div class="password-field-wrap">
+                  <input class="input" type="password" id="settNewPass" placeholder="••••••••••••" autocomplete="new-password" />
+                  <button type="button" class="password-eye-toggle" aria-label="Show password" onclick="togglePasswordVisibility('settNewPass', this)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="settConfirmPass">Confirm New Password</label>
+                <div class="password-field-wrap">
+                  <input class="input" type="password" id="settConfirmPass" placeholder="••••••••••••" autocomplete="new-password" />
+                  <button type="button" class="password-eye-toggle" aria-label="Show password" onclick="togglePasswordVisibility('settConfirmPass', this)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+                </div>
+              </div>
             </div>
-            <div class="form-group">
-              <label for="settNewPass">New Password</label>
-              <input class="input" type="password" id="settNewPass" placeholder="••••••••••••" />
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit" id="settPasswordBtn">Update Password</button>
             </div>
-          </div>
-        </div>
-        <div class="form-actions">
-          <button class="btn btn-primary" type="button">💾 Save Changes</button>
-          <button class="btn btn-ghost" type="button">Cancel</button>
+          </form>
         </div>
       </div>
     </div>
@@ -1852,13 +2933,144 @@
   </div>
 </div>
 
+<!-- Settlement Detail Modal (COD Records > Settlements) -->
+<div class="modal-overlay" id="settlementDetailModal">
+  <div class="modal order-detail-modal">
+    <div id="settlementDetailContent"></div>
+    <button class="btn btn-primary" style="width:100%; justify-content:center; margin-top:1rem;" onclick="closeSettlementDetails()">Close</button>
+  </div>
+</div>
+
 <!-- Order Success Modal -->
 <div class="modal-overlay" id="successModal">
   <div class="modal">
-    <div class="modal-icon">✅</div>
+    <div class="modal-icon"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#1F8F52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"></circle><path d="M8 12.5l2.5 2.5L16 9.5"></path></svg></div>
     <h3>Order Submitted!</h3>
     <p>Your delivery request has been received. We'll confirm your pickup details shortly. You can track progress in <strong>Active Deliveries</strong>.</p>
     <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="closeModal()">Done</button>
+  </div>
+</div>
+
+<!-- Catalog Item Add Modal -->
+<!-- Bulk Order Row Edit Modal -->
+<div class="modal-overlay" id="bulkRowEditModal">
+  <div class="modal" style="max-width:480px; text-align:left;">
+    <div class="card-title" style="margin-bottom:1.1rem;">Edit Row</div>
+    <form id="bulkRowEditForm">
+      <input type="hidden" id="bulkEditRowIndex" />
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="bulkEditCustomerName">Customer Name</label>
+          <input class="input" id="bulkEditCustomerName" type="text" required />
+        </div>
+        <div class="form-group">
+          <label for="bulkEditCustomerPhone">Customer Phone (7 digits)</label>
+          <input class="input" id="bulkEditCustomerPhone" type="text" maxlength="7" required />
+        </div>
+        <div class="form-group">
+          <label for="bulkEditStreetName">Street Name</label>
+          <input class="input" id="bulkEditStreetName" type="text" />
+        </div>
+        <div class="form-group">
+          <label for="bulkEditArea">Area</label>
+          <input class="input" id="bulkEditArea" type="text" />
+        </div>
+        <div class="form-group">
+          <label for="bulkEditMapsLink">Maps Link <span>(optional)</span></label>
+          <input class="input" id="bulkEditMapsLink" type="text" />
+        </div>
+        <div class="form-group">
+          <label for="bulkEditItemName">Item Name</label>
+          <input class="input" id="bulkEditItemName" type="text" required />
+        </div>
+        <div class="form-group">
+          <label for="bulkEditPackageAmount">Package Amount (TTD)</label>
+          <input class="input" id="bulkEditPackageAmount" type="number" min="0" step="0.01" required />
+        </div>
+        <div class="form-group">
+          <label for="bulkEditPaymentOption">Payment Option</label>
+          <select class="input" id="bulkEditPaymentOption">
+            <option value="cod">Cash on Delivery (customer pays package + delivery)</option>
+            <option value="cod-client-delivery">Customer pays package only (you pay delivery)</option>
+            <option value="pkg-online">Package already paid online (customer pays delivery)</option>
+            <option value="all-online">Business pays delivery (package already paid online)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="bulkEditNotes">Notes <span>(optional)</span></label>
+          <textarea class="input" id="bulkEditNotes"></textarea>
+        </div>
+      </div>
+      <div class="form-actions" style="justify-content:flex-end; margin-top:1.25rem; gap:0.6rem;">
+        <button type="button" class="btn btn-ghost" onclick="closeBulkRowEditModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Row</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-overlay" id="catalogAddModal">
+  <div class="modal" style="max-width:480px; text-align:left;">
+    <div class="card-title" style="margin-bottom:1.1rem;">Add Catalog Item</div>
+    <form id="catalogItemForm">
+      <input type="hidden" id="catalogItemId" />
+      <div class="form-group">
+        <label for="catalogItemName">Item Name</label>
+        <input class="input" id="catalogItemName" type="text" maxlength="140" placeholder="e.g. Fruit basket" required />
+      </div>
+      <div class="form-group">
+        <label for="catalogItemCost">Item Cost / Package Value (TTD)</label>
+        <input class="input" id="catalogItemCost" type="number" min="0" step="0.01" placeholder="0.00" required />
+      </div>
+      <div class="form-group">
+        <label for="catalogItemNotes">Additional Notes <span>(optional)</span></label>
+        <textarea class="input" id="catalogItemNotes" maxlength="500" placeholder="Size, color, handling notes, SKU, etc."></textarea>
+      </div>
+      <div class="form-group">
+        <label for="catalogItemActive">Status</label>
+        <select class="input" id="catalogItemActive">
+          <option value="true">Active</option>
+          <option value="false">Inactive</option>
+        </select>
+      </div>
+      <div class="form-actions" style="justify-content:flex-end; margin-top:1.25rem; gap:0.6rem;">
+        <button type="button" class="btn btn-ghost" onclick="closeCatalogAddModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="catalogSaveBtn">Save Item</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Catalog Item Edit Modal -->
+<div class="modal-overlay" id="catalogEditModal">
+  <div class="modal" style="max-width:480px; text-align:left;">
+    <div class="card-title" style="margin-bottom:1.1rem;">Edit Catalog Item</div>
+    <form id="catalogEditForm">
+      <input type="hidden" id="catalogEditItemId" />
+      <div class="form-group">
+        <label for="catalogEditItemName">Item Name</label>
+        <input class="input" id="catalogEditItemName" type="text" maxlength="140" placeholder="e.g. Fruit basket" required />
+      </div>
+      <div class="form-group">
+        <label for="catalogEditItemCost">Item Cost / Package Value (TTD)</label>
+        <input class="input" id="catalogEditItemCost" type="number" min="0" step="0.01" placeholder="0.00" required />
+      </div>
+      <div class="form-group">
+        <label for="catalogEditItemNotes">Additional Notes <span>(optional)</span></label>
+        <textarea class="input" id="catalogEditItemNotes" maxlength="500" placeholder="Size, color, handling notes, SKU, etc."></textarea>
+      </div>
+      <div class="form-group">
+        <label for="catalogEditItemActive">Status</label>
+        <select class="input" id="catalogEditItemActive">
+          <option value="true">Active</option>
+          <option value="false">Inactive</option>
+        </select>
+      </div>
+      <div class="form-actions" style="justify-content:flex-end; margin-top:1.25rem; gap:0.6rem;">
+        <button type="button" class="btn btn-ghost" onclick="closeCatalogEditModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -1974,7 +3186,7 @@
 </script>
 
 <script src="vd-modal.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script type="module" src="business-dashboard.js?v=20260804-label-update-1"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script type="module" src="business-dashboard.js?v=20261118-orderitems-v1"></script>
 </body>
 </html>

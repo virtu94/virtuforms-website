@@ -733,6 +733,7 @@ function formatEstimateRows({ estimate, paymentType, packageValue }) {
   const pickupRequired = Boolean(el('#pickupRequired')?.checked);
   const pickupParcelCount = Number(el('#pickupParcelCount')?.value || 1);
   const pickupFeeSettlement = el('#pickupFeeSettlement')?.value || null;
+  const labelPrintRequested = Boolean(el('#printLabelRequested')?.checked);
   const money = calculateOrderMoney({
     paymentOption: paymentType,
     packageValue,
@@ -740,7 +741,8 @@ function formatEstimateRows({ estimate, paymentType, packageValue }) {
     clientFeeSettlement: settlement,
     pickupRequired,
     pickupParcelCount,
-    pickupFeeSettlement
+    pickupFeeSettlement,
+    labelPrintRequested
   });
 
   if (estimate.status === 'unknown') {
@@ -786,8 +788,11 @@ function formatEstimateRows({ estimate, paymentType, packageValue }) {
     rows.push(['Settlement', settlement === 'deduct_from_remittance' ? 'Deduct from remittance' : 'Pay separately']);
   }
   if (pickupRequired) {
-    rows.push(['Pickup', money.pickupFee > 0 ? moneyLabel(money.pickupFee) : 'Free (5 or more packages)']);
+    rows.push([money.pickupFee > 0 ? 'Pickup Fee (1-4 items)' : 'Pickup Fee (5+ items)', money.pickupFee > 0 ? moneyLabel(money.pickupFee) : 'Free']);
     if (money.pickupFee > 0) rows.push(['Pickup Settlement', pickupFeeSettlement === 'deduct_from_remittance' ? 'Deduct from remittance' : 'Pay separately']);
+  }
+  if (labelPrintRequested) {
+    rows.push(['Label Printing Fee', moneyLabel(money.labelPrintFee)]);
   }
 
   return rows;
@@ -925,7 +930,7 @@ function applyBusinessResolvedAddress(estimate) {
     gpsResult.style.background = '#E8F3EC';
 
     gpsResult.textContent =
-      `📍 Address identified: ` +
+      `Address identified: ` +
       `${resolved.formattedAddress}. ` +
       `Please review the street name and area.`;
 
@@ -1147,6 +1152,15 @@ window.vdSyncBusinessAmountField = function() {
 let currentUser = null;
 let profile = null;
 let business = null;
+// In-app back/forward navigation (see window.switchPanel / recordPanelNav /
+// the popstate listener registered in bindUi): browser back / swipe-back
+// used to exit straight to the VirtuForms auth page, because switchPanel
+// never created any history entries for the browser to step through first.
+// This stack mirrors a matching run of history.pushState calls so both the
+// native back/forward controls and the in-app buttons move through panels
+// instead of leaving the dashboard.
+let panelNavStack = ['overview'];
+let panelNavPos = 0;
 let orders = [];
 let remittanceRecords = [];
 let catalogItems = [];
@@ -1154,7 +1168,17 @@ let deliveryLinkDrafts = [];
 let deliveryLinkDraftItems = [];
 let orderCatalogSelection = new Map();
 let linkCatalogSelection = new Map();
-let remittancePeriod = 'week';
+let editCatalogSelection = new Map();
+let editCustomItems = [];
+let editCustomItemUidSeq = 1;
+let bulkRows = [];
+let bulkFileName = '';
+let bulkTab = 'all';
+let bulkSearchText = '';
+let bulkErrorDetailsOpen = false;
+let notifications = [];
+let notifTab = 'all';
+let notifSearchText = '';
 let activeLocTab = 'share';
 let manualLocationMode = false;
 let isSubmittingBusinessOrder = false;
@@ -1165,20 +1189,342 @@ const panelTitles = {
   'new-order': 'New Order',
   'delivery-link': 'My Delivery Link',
   catalog: 'Catalog',
-  active: 'Active Deliveries',
+  'bulk-orders': 'Bulk Orders',
+  active: 'Orders',
   history: 'Order History',
   'cod-records': 'COD Records',
-  remittance: 'Remittance',
-  failed: 'Failed & Rescheduled',
-  plan: 'My Plan',
+  failed: 'Delivery Exceptions',
   notifications: 'Notifications',
-  settings: 'Settings'
+  reports: 'Reports',
+  settings: 'Business Profile / Settings'
 };
 
 const paymentMap = { cod: 'cod', 'cod-client-delivery': 'cod', 'pkg-online': 'delivery_only', 'all-online': 'prepaid' };
 const paymentLabels = { cod: 'Cash on Delivery', delivery_only: 'Delivery Fee Only', prepaid: 'Fully Paid Online' };
 const activeStatuses = ['zone_pending', 'pending', 'confirmed', 'assigned', 'out_for_delivery'];
 const failedStatuses = ['failed', 'rescheduled'];
+
+/*
+ * Orders page (bottom-nav "Orders", #panel-active) state: status tabs plus
+ * search/status/zone/date/payment filters, all applied on top of each other.
+ * "Exceptions" reuses the same failedStatuses definition as the dedicated
+ * Delivery Exceptions page (#panel-failed) so counts always agree between them.
+ */
+let ordersTab = 'active';
+let ordersSearchText = '';
+let ordersFilterStatus = '';
+let ordersFilterZone = '';
+let ordersFilterDate = '';
+let ordersFilterPayment = '';
+let zonesForOrdersFilter = null;
+const orderZoneCodeCache = new Map();
+
+async function ensureZonesForOrdersFilter() {
+  if (zonesForOrdersFilter) return zonesForOrdersFilter;
+  try {
+    zonesForOrdersFilter = await loadEstimateZones();
+  } catch (error) {
+    console.warn('Could not load zones for the Orders zone filter:', error);
+    zonesForOrdersFilter = [];
+  }
+  return zonesForOrdersFilter;
+}
+
+function populateOrdersZoneFilter() {
+  const select = el('#ordersFilterZone');
+  if (!select || !zonesForOrdersFilter || !zonesForOrdersFilter.length) return;
+  if (select.dataset.populated === 'true') return;
+  const current = select.value;
+  select.innerHTML = '<option value="">Zone</option>'
+    + zonesForOrdersFilter.map(zone => `<option value="${escapeHtml(zone.code)}">${escapeHtml(zone.name || zone.code)}</option>`).join('')
+    + '<option value="unassigned">Unassigned</option>';
+  select.value = current;
+  select.dataset.populated = 'true';
+}
+
+function orderZoneCode(order) {
+  const areaName = String(order?.area_name || '').trim();
+  if (!areaName || !zonesForOrdersFilter || !zonesForOrdersFilter.length) return '';
+  const cacheKey = order.id + '|' + areaName;
+  if (orderZoneCodeCache.has(cacheKey)) return orderZoneCodeCache.get(cacheKey);
+  const match = matchZoneFromText(zonesForOrdersFilter, areaName);
+  const code = match?.zone?.code || '';
+  orderZoneCodeCache.set(cacheKey, code);
+  return code;
+}
+
+function orderMatchesDateFilter(order, filterValue) {
+  if (!filterValue) return true;
+  const created = new Date(order.created_at || 0);
+  if (Number.isNaN(created.getTime())) return false;
+  const now = new Date();
+  if (filterValue === 'today') return created.toDateString() === now.toDateString();
+  if (filterValue === '7d') return created.getTime() >= now.getTime() - 7 * 24 * 60 * 60 * 1000;
+  if (filterValue === '30d') return created.getTime() >= now.getTime() - 30 * 24 * 60 * 60 * 1000;
+  if (filterValue === 'month') return created.getFullYear() === now.getFullYear() && created.getMonth() === now.getMonth();
+  return true;
+}
+
+function orderMatchesSearch(order, query) {
+  if (!query) return true;
+  const haystack = [order.order_number, order.customer_name, order.customer_phone, order.area_name]
+    .map(value => String(value || '').toLowerCase())
+    .join(' ');
+  return haystack.includes(query);
+}
+
+function ordersTabFilter(order) {
+  if (ordersTab === 'active') return activeStatuses.includes(order.order_status);
+  if (ordersTab === 'completed') return order.order_status === 'delivered';
+  if (ordersTab === 'exceptions') return failedStatuses.includes(order.order_status);
+  return true; // 'all'
+}
+
+function filteredOrdersForOrdersPanel() {
+  const query = ordersSearchText.trim().toLowerCase();
+  return orders.filter(order => {
+    if (!ordersTabFilter(order)) return false;
+    if (ordersFilterStatus && order.order_status !== ordersFilterStatus) return false;
+    if (ordersFilterPayment && order.payment_type !== ordersFilterPayment) return false;
+    if (!orderMatchesDateFilter(order, ordersFilterDate)) return false;
+    if (ordersFilterZone) {
+      const code = orderZoneCode(order);
+      if (ordersFilterZone === 'unassigned' ? Boolean(code) : code !== ordersFilterZone) return false;
+    }
+    if (!orderMatchesSearch(order, query)) return false;
+    return true;
+  });
+}
+
+/*
+ * Order History page (sidebar "Order History", #panel-history) state:
+ * status tabs, search and a relative date filter, plus simple "Load More"
+ * pagination so a long history doesn't render hundreds of rows at once.
+ * Reuses orderMatchesDateFilter/orderMatchesSearch from the Orders page
+ * above, and its own .history-tab class (not .orders-tab) so the two
+ * pages' click-listeners never collide.
+ */
+let historyTab = 'all';
+let historySearchText = '';
+let historyFilterDateFrom = '';
+let historyFilterDateTo = '';
+const HISTORY_PAGE_SIZE = 10;
+let historyVisibleCount = HISTORY_PAGE_SIZE;
+
+function baseHistoryOrders() {
+  return orders.filter(order => !activeStatuses.includes(order.order_status));
+}
+
+// An order counts as "Returned" once VirtuDrop has actually completed (or is
+// actively working) a return of the parcel to the business -- there's no
+// dedicated order_status for this, it's layered on top of whatever status
+// the order already has (almost always "cancelled", occasionally "failed"),
+// via return_to_client_status / delivery_return_required. Checked ahead of
+// the Failed/Cancelled tabs below so a returned order only ever counts once.
+function isReturnedOrder(order) {
+  return order.return_to_client_status === 'completed' || order.delivery_return_required === true;
+}
+
+function historyTabFilter(order) {
+  if (historyTab === 'delivered') return order.order_status === 'delivered';
+  if (historyTab === 'returned') return isReturnedOrder(order);
+  if (historyTab === 'failed') return failedStatuses.includes(order.order_status) && !isReturnedOrder(order);
+  if (historyTab === 'cancelled') return ['cancelled', 'rejected'].includes(order.order_status) && !isReturnedOrder(order);
+  return true; // 'all'
+}
+
+// Order History's own From/To date-range picker (matches the approved
+// mock) -- kept separate from orderMatchesDateFilter's relative-range
+// dropdown above, which Orders/COD/Exceptions still use unchanged.
+function orderMatchesDateRange(order, fromValue, toValue) {
+  if (!fromValue && !toValue) return true;
+  const created = new Date(order.created_at || 0);
+  if (Number.isNaN(created.getTime())) return false;
+  if (fromValue && created.getTime() < new Date(`${fromValue}T00:00:00`).getTime()) return false;
+  if (toValue && created.getTime() > new Date(`${toValue}T23:59:59.999`).getTime()) return false;
+  return true;
+}
+
+function filteredHistoryOrders() {
+  const query = historySearchText.trim().toLowerCase();
+  return baseHistoryOrders().filter(order => {
+    if (!historyTabFilter(order)) return false;
+    if (!orderMatchesDateRange(order, historyFilterDateFrom, historyFilterDateTo)) return false;
+    if (!orderMatchesSearch(order, query)) return false;
+    return true;
+  });
+}
+
+/*
+ * COD Records page (sidebar "COD Records", #panel-cod-records): four tabs
+ * -- Overview / Collections / Settlements / Statement -- sharing one set of
+ * orders and one status model so nothing is computed twice. Collections
+ * reuses orderMatchesDateFilter/orderMatchesSearch from the Orders/History
+ * pages above; Settlements reuses the shared remittanceTableRowsHtml()
+ * helper (there used to be a separate standalone Remittance page -- it
+ * was removed since Settlements already showed the same data), so there
+ * is one renderer for VirtuDrop's remittance batches, not two copies of it.
+ */
+let codTab = 'overview';
+let codSearchText = '';
+let codFilterStatus = '';
+let codFilterDate = '';
+let codStatementPeriod = 'month';
+
+function codOrders() {
+  return orders.filter(order => ['cod', 'delivery_only'].includes(order.payment_type));
+}
+
+// Mirrors the status logic the original COD page used inline, named so
+// Overview's breakdown and Collections' filter/badge always agree.
+function codOrderStatusKey(order) {
+  if (order.remittance_status === 'paid') return 'remitted';
+  if (order.payment_status === 'reconciled') return 'reconciled';
+  if (order.payment_status === 'disputed') return 'disputed';
+  if (order.order_status === 'delivered') return 'awaiting';
+  return 'pending';
+}
+
+const codStatusLabels = {
+  pending: 'Pending Collection',
+  awaiting: 'Awaiting Reconciliation',
+  reconciled: 'Reconciled / Ready',
+  disputed: 'Disputed',
+  remitted: 'Remitted'
+};
+
+function filteredCodOrders() {
+  const query = codSearchText.trim().toLowerCase();
+  return codOrders().filter(order => {
+    if (codFilterStatus && codOrderStatusKey(order) !== codFilterStatus) return false;
+    if (!orderMatchesDateFilter(order, codFilterDate)) return false;
+    if (!orderMatchesSearch(order, query)) return false;
+    return true;
+  });
+}
+
+/*
+ * Delivery Exceptions page (sidebar "Delivery Exceptions", #panel-failed):
+ * orders that failed, were rescheduled, refused, cancelled or rejected,
+ * grouped into the same 4 categories as the approved mock (No Answer /
+ * Rescheduled / Refused & Cancelled / Address Issue), with search and a
+ * relative date filter reusing orderMatchesDateFilter/orderMatchesSearch.
+ *
+ * "Address Issue" has no backing field in the live order data yet (the
+ * real delivery_outcome values are delivered/no_response/refused/
+ * reschedule_requested -- see admin-dashboard.html) -- the tab is built
+ * and ready, but will stay empty until VirtuDrop adds that outcome type.
+ */
+let exceptionTab = 'all';
+let exceptionSearchText = '';
+let exceptionFilterDate = '';
+const EXCEPTION_RETENTION_DAYS = 30;
+const exceptionStatuses = ['failed', 'rescheduled', 'cancelled', 'rejected'];
+const exceptionOutcomes = ['no_response', 'refused', 'reschedule_requested'];
+
+function exceptionCategory(order) {
+  if (order.delivery_outcome === 'no_response') return 'no_answer';
+  if (order.order_status === 'rescheduled' || order.delivery_outcome === 'reschedule_requested') return 'rescheduled';
+  if (['cancelled', 'rejected'].includes(order.order_status) || order.delivery_outcome === 'refused') return 'cancelled';
+  return 'other';
+}
+
+const exceptionCategoryLabels = {
+  no_answer: 'No Answer',
+  rescheduled: 'Rescheduled',
+  cancelled: 'Refused / Cancelled',
+  address_issue: 'Address Issue',
+  other: 'Exception'
+};
+
+function baseExceptionOrders() {
+  const cutoff = Date.now() - EXCEPTION_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  return orders.filter(order => {
+    if (!exceptionStatuses.includes(order.order_status) && !exceptionOutcomes.includes(order.delivery_outcome)) return false;
+    // Cancelled/rejected orders are a dead end -- nothing will ever move
+    // them off this page on its own, so (per the approved mock's note)
+    // they drop off the list automatically after 30 days.
+    if (['cancelled', 'rejected'].includes(order.order_status)) {
+      const updated = new Date(order.updated_at || order.created_at || 0).getTime();
+      if (updated < cutoff) return false;
+    }
+    return true;
+  });
+}
+
+function exceptionTabFilter(order) {
+  if (exceptionTab === 'all') return true;
+  return exceptionCategory(order) === exceptionTab;
+}
+
+function filteredExceptionOrders() {
+  const query = exceptionSearchText.trim().toLowerCase();
+  return baseExceptionOrders().filter(order => {
+    if (!exceptionTabFilter(order)) return false;
+    if (!orderMatchesDateFilter(order, exceptionFilterDate)) return false;
+    if (!orderMatchesSearch(order, query)) return false;
+    return true;
+  });
+}
+
+// Mirrors the structured fields an admin can set (redelivery_scheduled_at,
+// redelivery_requested_date, rejection_reason, delivery_outcome_notes) into
+// the same kind of plain-English "what happens next" line the approved
+// mock shows on every card.
+function exceptionNextStepsText(order) {
+  if (['cancelled', 'rejected'].includes(order.order_status)) {
+    const label = order.order_status === 'cancelled' ? 'Cancelled' : 'Rejected';
+    return order.rejection_reason ? `${label} — ${order.rejection_reason}` : `${label}. Contact VirtuDrop for details.`;
+  }
+  if (order.redelivery_scheduled_at) return `Second attempt scheduled ${formatDate(order.redelivery_scheduled_at)}.`;
+  if (order.redelivery_requested_date) return `Customer requested ${formatDate(order.redelivery_requested_date)}.`;
+  if (order.delivery_outcome_notes) return order.delivery_outcome_notes;
+  if (order.delivery_outcome === 'no_response') return 'Will retry delivery on the next scheduled run.';
+  return 'Contact VirtuDrop to confirm next steps.';
+}
+
+function exceptionTableRow(order) {
+  const { itemText, qty } = orderItemSummary(order);
+  return `
+    <tr class="order-clickable" onclick="openOrderDetails('${order.id}')">
+      <td style="padding:0.9rem 1rem; font-family:'Courier New',monospace; font-size:0.85rem; color:#1F8F52;"><strong><button type="button" class="order-detail-link" onclick="event.stopPropagation(); openOrderDetails('${order.id}')">${escapeHtml(order.order_number)}</button></strong></td>
+      <td style="padding:0.9rem 1rem;"><span class="business-customer-name">${escapeHtml(customerDisplayName(order))}</span></td>
+      <td style="padding:0.9rem 1rem;">${escapeHtml(order.area_name || '—')}</td>
+      <td style="padding:0.9rem 1rem; font-size:0.85rem; color:#6a6a6a;">${escapeHtml(itemText)}${qty > 1 ? ` × ${qty}` : ''}</td>
+      <td style="padding:0.9rem 1rem;">${formatDate(order.updated_at || order.created_at)}</td>
+      <td style="padding:0.9rem 1rem; text-align:center;"><span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(deliveryOutcomeLabel(order))}</span></td>
+      <td style="padding:0.9rem 1rem; font-size:0.85rem; color:#4a4a4a;">${escapeHtml(exceptionNextStepsText(order))}</td>
+    </tr>
+  `;
+}
+
+function exceptionCardHtml(order) {
+  const { itemText, qty } = orderItemSummary(order);
+  return `
+    <div class="order-card exception-card order-clickable" onclick="openOrderDetails('${order.id}')">
+      <div class="order-card-top">
+        <div style="display:flex; align-items:center; gap:0.55rem; min-width:0; flex-wrap:wrap;">
+          <span class="order-card-id">${escapeHtml(order.order_number)}</span>
+          <span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(deliveryOutcomeLabel(order))}</span>
+        </div>
+        ${orderKebabMenu(order)}
+      </div>
+      <div class="order-card-route">${escapeHtml(customerDisplayName(order))}</div>
+      <div class="business-order-location">${escapeHtml(order.area_name || orderLocationSummary(order))}</div>
+      <div class="order-card-meta">
+        <span>${escapeHtml(itemText)}${qty > 1 ? ` × ${qty}` : ''}</span>
+        <span>${formatDate(order.updated_at || order.created_at)}</span>
+      </div>
+      <div class="exception-next-steps">
+        <div>
+          <div class="exception-next-steps-label">What happens next</div>
+          <div class="exception-next-steps-text">${escapeHtml(exceptionNextStepsText(order))}</div>
+        </div>
+        <svg class="exception-next-steps-chevron" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      </div>
+    </div>
+  `;
+}
 
 function el(selector) {
   return document.querySelector(selector);
@@ -1200,6 +1546,18 @@ function escapeHtml(value) {
 
 function money(value) {
   return `TTD $${Number(value || 0).toFixed(2)}`;
+}
+
+// Displays any stored T&T phone number as 868-XXX-XXXX, however it was
+// saved (with or without the 868 prefix, with or without dashes). Falls
+// back to whatever was stored if it isn't a recognisable 7-digit local
+// number, so odd legacy data never disappears, it just won't be reformatted.
+function formatPhone(phone) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('1868')) digits = digits.slice(4);
+  else if (digits.length === 10 && digits.startsWith('868')) digits = digits.slice(3);
+  if (digits.length !== 7) return phone || '';
+  return `868-${digits.slice(0, 3)}-${digits.slice(3)}`;
 }
 
 function orderPackageAmount(order) {
@@ -1231,6 +1589,24 @@ function orderAmountSummaryHtml(order, compact = false) {
   return parts.join(compact ? ' · ' : '<br>');
 }
 
+// The "Order Summary" box on the order details view: delivery cost, order
+// total, customer pays (and business pays, when there is one) as rows with
+// the dollar amounts lined up along the right edge, rather than the inline
+// "label: amount" sentence orderAmountSummaryHtml() above renders for the
+// compact table/card views -- those stay on that helper unchanged.
+function orderDetailAmountRowsHtml(order) {
+  const amounts = orderAmountSummary(order);
+  const rows = [
+    ['Delivery Cost', orderDeliveryCost(order)],
+    ['Order Total', amounts.total],
+    ['Customer Pays', amounts.customerPays]
+  ];
+  if (amounts.businessPays > 0) rows.push(['Business Pays', amounts.businessPays]);
+  return `<div class="order-amount-rows">${rows.map(([label, amount]) => `
+      <div class="order-amount-row"><span>${escapeHtml(label)}</span><span class="order-amount-value">${escapeHtml(money(amount))}</span></div>
+    `).join('')}</div>`;
+}
+
 function labelAddress(order) {
   return [order.house_number, order.street_name, order.area_name].filter(Boolean).join(', ')
     || order.delivery_address
@@ -1257,6 +1633,41 @@ function labelCollectAmount(order) {
       ctx.arcTo(x, y + height, x, y, r);
       ctx.arcTo(x, y, x + width, y, r);
       ctx.closePath();
+    }
+
+    let labelQrLoader = null;
+    function labelLoadQr() {
+      if (window.qrcode) return Promise.resolve(window.qrcode);
+      if (!labelQrLoader) {
+        labelQrLoader = new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = new URL('/virtudrop/qrcode-generator.js', window.location.href).href;
+          s.onload = () => window.qrcode ? resolve(window.qrcode) : reject(new Error('QR code tool did not load.'));
+          s.onerror = () => { labelQrLoader = null; reject(new Error('QR code tool did not load.')); };
+          document.head.appendChild(s);
+        });
+      }
+      return labelQrLoader;
+    }
+
+    // Draws a QR code (white square with quiet border) with its top-left at (x, y), total size px.
+    async function labelCanvasQr(ctx, text, x, y, size) {
+      const qrcode = await labelLoadQr();
+      const qr = qrcode(0, 'M');
+      qr.addData(String(text));
+      qr.make();
+      const n = qr.getModuleCount();
+      const quiet = 3;
+      const cell = Math.floor(size / (n + quiet * 2));
+      const used = cell * (n + quiet * 2);
+      const ox = x + Math.floor((size - used) / 2);
+      const oy = y + Math.floor((size - used) / 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ox, oy, used, used);
+      ctx.fillStyle = '#000000';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        if (qr.isDark(r, c)) ctx.fillRect(ox + (c + quiet) * cell, oy + (r + quiet) * cell, cell, cell);
+      }
     }
 
     function labelCanvasWrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4, align = 'center') {
@@ -1530,7 +1941,7 @@ function labelCollectAmount(order) {
         ctx.fillText('PHONE:', 235, 1310);
         ctx.fillStyle = black;
         ctx.font = '500 29px Inter, Arial, sans-serif';
-        ctx.fillText(order.customer_phone || 'Not provided', 235, 1355);
+        ctx.fillText(order.customer_phone ? formatPhone(order.customer_phone) : 'Not provided', 235, 1355);
 
         ctx.strokeStyle = teal;
         ctx.lineWidth = 3;
@@ -1559,6 +1970,10 @@ function labelCollectAmount(order) {
           detailY = labelCanvasWrapText(ctx, detail, 880, detailY, 430, 35, 2, 'center') + 47;
         });
 
+        ctx.fillStyle = teal;
+        ctx.font = '800 29px Inter, Arial, sans-serif';
+        labelCanvasWrapText(ctx, `PRICE: ${money(labelCollectAmount(order))}`, 880, detailY, 430, 35, 1, 'center');
+
         drawRule(1420);
         labelCanvasCircleIcon(ctx, 600, 1495, 47, labelCanvasStarIcon);
         ctx.fillStyle = teal;
@@ -1571,6 +1986,15 @@ function labelCollectAmount(order) {
         ctx.fillText('Your feedback means a lot to us!', 600, 1660);
 
         drawRule(1695);
+        try {
+          await labelCanvasQr(ctx, orderNumber, 850, 1438, 210);
+          ctx.fillStyle = teal;
+          ctx.font = '800 22px Inter, Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('SCAN AT HUB', 955, 1672);
+        } catch (qrError) {
+          console.warn('QR code skipped on label:', qrError);
+        }
         ctx.fillStyle = teal;
         ctx.font = '800 47px Inter, Arial, sans-serif';
         ctx.textAlign = 'left';
@@ -1622,7 +2046,7 @@ function formatDate(value) {
 
 function formatDateTime(value) {
   if (!value) return '';
-  return new Date(value).toLocaleString('en-TT', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return new Date(value).toLocaleString('en-TT', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 function localDate(value) {
@@ -1647,6 +2071,12 @@ function clientPayout(order) {
   return Math.max(Number(order.cod_amount || 0) - Number(order.delivery_fee || 0), 0);
 }
 
+// Shared by Remittance and COD Records > Settlements, so both read the
+// payout amount off a remittance record the same way.
+function remittanceNetAmount(record) {
+  return Number(record?.net_amount ?? record?.amount ?? 0);
+}
+
 function statusLabel(status) {
   const labels = {
     zone_pending: 'Pending Zone',
@@ -1666,11 +2096,29 @@ function statusLabel(status) {
 function deliveryOutcomeLabel(order) {
   const labels = {
     delivered: 'Delivered',
-    no_response: 'No Response',
+    no_response: 'Failed – No Answer',
     refused: 'Customer Refused',
     reschedule_requested: 'Reschedule Requested'
   };
-  return labels[order?.delivery_outcome] || statusLabel(order?.order_status);
+  // A completed/in-progress return to the business takes precedence over
+  // the generic "Cancelled" status label it's layered on top of (there's
+  // no dedicated order_status for this -- see isReturnedOrder()), so it
+  // reads as "Returned" everywhere this label is shown, matching the
+  // Returned tab/stat already shown on Order History.
+  if (isReturnedOrder(order)) {
+    return 'Returned';
+  }
+  const outcome = order?.delivery_outcome;
+  // A stale "delivered" outcome left over from an earlier attempt should
+  // never override the order's current status once that status says the
+  // order is no longer delivered (e.g. it was later reopened as failed or
+  // rescheduled). The other outcome labels (no_response/refused/reschedule
+  // requested) are legitimate, more specific explanations for an exception
+  // order, so only "delivered" needs this guard.
+  if (outcome === 'delivered' && order?.order_status !== 'delivered') {
+    return statusLabel(order?.order_status);
+  }
+  return labels[outcome] || statusLabel(order?.order_status);
 }
 
 function parcelStatusLabel(status) {
@@ -1760,6 +2208,34 @@ function detailItem(label, value, full = false) {
   `;
 }
 
+const orderItemIconSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10l2 4v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7z"></path><path d="M9 7V5h6v2"></path><path d="M12 11v5"></path><path d="M10 13h4"></path></svg>';
+
+// Shared by the Order Details item card and the Delivery Exceptions cards,
+// so "what's in this order" is worked out the same way in both places.
+function orderItemSummary(order) {
+  const notes = customerNotesParts(order);
+  const itemText = order.external_item_number || notes.packageText || 'Item details not entered';
+  const qty = order.checked_in_parcel_count || order.pickup_parcel_count || 1;
+  return { itemText, qty };
+}
+
+function orderItemsCardHtml(order) {
+  const { itemText, qty } = orderItemSummary(order);
+  return `
+    <div class="order-items-section">
+      <div class="order-items-heading">Items (1)</div>
+      <div class="order-item-card">
+        <div class="order-item-icon">${orderItemIconSvg}</div>
+        <div class="order-item-info">
+          <div class="order-item-name">${escapeHtml(itemText)}</div>
+          <div class="order-item-qty">Qty: ${escapeHtml(String(qty))}</div>
+        </div>
+        <div class="order-item-price">${escapeHtml(money(orderPackageAmount(order)))}</div>
+      </div>
+    </div>
+  `;
+}
+
 function businessTrackingBubble(order) {
   const trackedStatuses = ['assigned', 'out_for_delivery', 'delivered', 'failed', 'rescheduled'];
   let step = 0;
@@ -1815,8 +2291,10 @@ function businessTrackingBubble(order) {
         <div><div class="business-track-title">Order Tracking</div><div class="business-track-message">${escapeHtml(message)}</div></div>
         <span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(label)}</span>
       </div>
-      ${order.scheduled_delivery_date ? `<div class="business-track-message"><strong>Scheduled delivery:</strong> ${escapeHtml(formatDate(order.scheduled_delivery_date))}</div>` : ''}
-      <div class="business-track-steps"><div class="business-track-fill" style="width:${width}%"></div>${steps}</div>
+      <details class="business-track-details">
+        <summary>Tracking Timeline <span class="business-track-chevron">▾</span></summary>
+        <div class="business-track-steps"><div class="business-track-fill" style="width:${width}%"></div>${steps}</div>
+      </details>
     </div>`;
 }
 
@@ -1827,20 +2305,16 @@ function firstName() {
 
 function renderSidebarAccount() {
   const businessName = business?.business_name || 'Business Account';
-  const nameEl = el('.user-name');
-  const planEl = el('.user-plan');
-  const avatarEl = el('.user-avatar');
+  const initials = businessName
+    .split(/\s+/)
+    .map(part => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase() || 'VD';
 
-  if (nameEl) nameEl.textContent = businessName;
-  if (planEl) planEl.textContent = 'Business Account';
-  if (avatarEl) {
-    avatarEl.textContent = businessName
-      .split(/\s+/)
-      .map(part => part[0])
-      .join('')
-      .slice(0, 2)
-      .toUpperCase() || 'VD';
-  }
+  all('.user-name').forEach(node => { node.textContent = businessName; });
+  all('.user-plan').forEach(node => { node.textContent = 'Business Account'; });
+  all('.user-avatar').forEach(node => { node.textContent = initials; });
 }
 
 function setText(selector, value) {
@@ -1852,13 +2326,67 @@ function emptyRow(cols, message) {
   return `<tr><td colspan="${cols}" style="padding:1.2rem; color:#6a6a6a; text-align:center;">${escapeHtml(message)}</td></tr>`;
 }
 
+/*
+ * Shared 3-dot action menu for an order (View Details / Edit Order / Print
+ * Label / Cancel Order), used by both the compact mobile card and the
+ * desktop table row so the two layouts never drift out of sync.
+ */
+function orderKebabMenu(order) {
+  const editItem = canBusinessEditOrder(order)
+    ? `<button type="button" class="kebab-menu-item" onclick="event.stopPropagation(); closeOrderKebabMenus(); openBusinessOrderEdit('${order.id}')">Edit Order</button>`
+    : '';
+  const cancelItem = canBusinessCancelOrder(order)
+    ? `<button type="button" class="kebab-menu-item danger" onclick="event.stopPropagation(); closeOrderKebabMenus(); cancelBusinessOrder('${order.id}')">Cancel Order</button>`
+    : '';
+  return `
+    <div class="order-kebab">
+      <button type="button" class="order-kebab-btn" title="More actions" onclick="event.stopPropagation(); toggleOrderKebabMenu(this)">⋮</button>
+      <div class="order-kebab-menu">
+        <button type="button" class="kebab-menu-item" onclick="event.stopPropagation(); closeOrderKebabMenus(); openOrderDetails('${order.id}')">View Details</button>
+        ${editItem}
+        <button type="button" class="kebab-menu-item" onclick="event.stopPropagation(); closeOrderKebabMenus(); printDeliveryLabel('${order.id}')">Print Label</button>
+        ${cancelItem}
+      </div>
+    </div>
+  `;
+}
+
+window.toggleOrderKebabMenu = function(btn) {
+  const menu = btn?.nextElementSibling;
+  if (!menu) return;
+  const wasOpen = menu.classList.contains('open');
+  closeOrderKebabMenus();
+  if (!wasOpen) menu.classList.add('open');
+};
+
+window.closeOrderKebabMenus = function() {
+  all('.order-kebab-menu.open').forEach(menu => menu.classList.remove('open'));
+};
+
+/*
+ * Jumps to the Orders page on a specific status tab (used by the Overview
+ * shortcuts) instead of leaving whichever tab the person last had selected.
+ */
+window.goToOrdersTab = function(tab) {
+  ordersTab = ['active', 'completed', 'exceptions', 'all'].includes(tab) ? tab : 'active';
+  all('.orders-tab').forEach(button => button.classList.toggle('active', button.dataset.orderTab === ordersTab));
+  renderActive();
+};
+
+/*
+ * Same idea as goToOrdersTab, but for Order History's status tabs -- lets
+ * the Overview "Delivered" stat jump straight to the Delivered filter
+ * instead of just landing on History's default "All" view.
+ */
+window.goToHistoryTab = function(tab) {
+  historyTab = ['all', 'delivered', 'returned', 'failed', 'cancelled'].includes(tab) ? tab : 'all';
+  all('.history-tab').forEach(button => button.classList.toggle('active', button.dataset.historyTab === historyTab));
+  renderHistory();
+};
+
+document.addEventListener('click', () => window.closeOrderKebabMenus());
+
 function orderTableRow(order) {
-  const editButton = canBusinessEditOrder(order)
-    ? `<button type="button" class="order-detail-link" onclick="event.stopPropagation(); openBusinessOrderEdit('${order.id}')">Edit</button>`
-    : '';
-  const cancelButton = canBusinessCancelOrder(order)
-    ? `<button type="button" class="order-detail-link" style="color:#e05555;" onclick="event.stopPropagation(); cancelBusinessOrder('${order.id}')">Cancel Order</button>`
-    : '';
   return `
     <tr class="order-clickable" onclick="openOrderDetails('${order.id}')">
       <td><strong><button type="button" class="order-detail-link" onclick="event.stopPropagation(); openOrderDetails('${order.id}')">${escapeHtml(order.order_number)}</button></strong></td>
@@ -1867,37 +2395,38 @@ function orderTableRow(order) {
       <td>${orderAmountSummaryHtml(order, true)}</td>
       <td>${formatDate(order.created_at)}</td>
       <td><span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(deliveryOutcomeLabel(order))}</span></td>
-      <td>
-        <button type="button" class="order-detail-link" onclick="event.stopPropagation(); openOrderDetails('${order.id}')">Details</button>
-        · <button type="button" class="order-detail-link" onclick="event.stopPropagation(); printDeliveryLabel('${order.id}')">Print Label</button>
-        ${editButton ? ` · ${editButton}` : ''}
-        ${cancelButton ? ` · ${cancelButton}` : ''}
-      </td>
+      <td style="text-align:center;">${orderKebabMenu(order)}</td>
     </tr>
   `;
 }
 
+// Compact card used by both Active Orders and Order History -- one short
+// icon-led line per fact (phone / address / item), matching the approved
+// mock's density instead of the old large stacked card. Full detail --
+// parcel tracking state, pickup status, customer-pays/business-pays
+// breakdown and so on -- is one tap away in the Order Details modal, so
+// nothing here is lost, just moved off the summary card.
 function orderCard(order) {
+  const { itemText, qty } = orderItemSummary(order);
   return `
     <div class="order-card order-clickable" onclick="openOrderDetails('${order.id}')">
-      <div class="order-card-top">
-        <span class="order-card-id">${escapeHtml(order.order_number)}</span>
+      <div class="order-card-head">
+        <span class="order-card-num">${escapeHtml(order.order_number)}</span>
+        <div class="order-card-head-right">
+          <span class="order-card-date">${formatDateTime(order.created_at)}</span>
+          ${orderKebabMenu(order)}
+        </div>
+      </div>
+      <div class="order-card-name-row">
+        <span class="order-card-name">${escapeHtml(customerDisplayName(order))}</span>
         <span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(deliveryOutcomeLabel(order))}</span>
       </div>
-      <div class="order-card-route">${escapeHtml(customerDisplayName(order))}</div>
-      <div class="business-order-location">${escapeHtml(orderLocationSummary(order))}</div>
-      <div class="order-card-meta">
-        <span>${escapeHtml(paymentLabels[order.payment_type] || 'Delivery')}</span>
-        <span>${formatDate(order.created_at)}</span>
-      </div>
-      <div style="font-size:0.78rem; color:#6a6a6a; margin-top:0.35rem;">Parcel: ${escapeHtml(parcelStatusLabel(order.parcel_status))}</div>
-      ${order.pickup_required ? `<div style="font-size:0.78rem; color:#2a6f68; margin-top:0.2rem;">${escapeHtml(pickupStatusLabel(order.pickup_status))}${order.pickup_scheduled_date ? ` · ${escapeHtml(formatDate(order.pickup_scheduled_date))}` : ''}</div>` : ''}
-      <div class="order-card-cost">${orderAmountSummaryHtml(order, true)}</div>
-      <div class="order-card-actions">
-        <button type="button" class="order-detail-link" onclick="event.stopPropagation(); openOrderDetails('${order.id}')">View details</button>
-        <button type="button" class="order-detail-link" onclick="event.stopPropagation(); printDeliveryLabel('${order.id}')">Print label</button>
-        ${canBusinessEditOrder(order) ? `<button type="button" class="order-detail-link" onclick="event.stopPropagation(); openBusinessOrderEdit('${order.id}')">Edit</button>` : ''}
-        ${canBusinessCancelOrder(order) ? `<button type="button" class="order-detail-link" style="color:#e05555;" onclick="event.stopPropagation(); cancelBusinessOrder('${order.id}')">Cancel order</button>` : ''}
+      <div class="order-card-line">${escapeHtml(order.customer_phone ? formatPhone(order.customer_phone) : '—')}</div>
+      <div class="order-card-line">${escapeHtml(orderLocationSummary(order))}</div>
+      <div class="order-card-line">${escapeHtml(itemText)}${qty > 1 ? ` x ${qty}` : ''}</div>
+      <div class="order-card-footer">
+        <span class="order-card-cost">${escapeHtml(money(orderAmountSummary(order).total))}</span>
+        <span class="order-card-chevron">›</span>
       </div>
     </div>
   `;
@@ -1910,30 +2439,29 @@ window.openOrderDetails = function(orderId) {
   if (!order || !modal || !content) return;
 
   const map = mapsLink(order);
-  const notes = customerNotesParts(order);
   const payment = paymentLabels[order.payment_type] || order.payment_type || 'Delivery';
   const status = deliveryOutcomeLabel(order);
-  const itemText = order.external_item_number || notes.packageText || 'Not entered';
+  const { extraNotes } = customerNotesParts(order);
 
   content.innerHTML = `
     <div class="order-detail-head">
       <div>
-        <div class="order-detail-title">${escapeHtml(order.order_number)}</div>
+        <div class="order-detail-title">${escapeHtml(order.customer_name || 'Customer')}</div>
+        <div class="order-detail-ordernum">${escapeHtml(order.order_number)}</div>
         <div class="order-detail-sub">${escapeHtml(status)} · ${escapeHtml(formatDate(order.created_at))}</div>
       </div>
       <span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(status)}</span>
     </div>
+    ${orderItemsCardHtml(order)}
     <div class="order-detail-grid">
-      ${detailItem('Customer Name', escapeHtml(order.customer_name || ''))}
+      ${detailItem('Customer Phone', escapeHtml(order.customer_phone ? formatPhone(order.customer_phone) : '—'))}
       ${detailItem('Street Name', escapeHtml(order.street_name || ''))}
       ${detailItem('Area', escapeHtml(order.area_name || ''))}
-      ${order.maps_link || (order.latitude && order.longitude) ? detailItem('Google Pin Location', map ? `<a class="order-detail-link" href="${escapeHtml(map)}" target="_blank" rel="noopener">Open location</a>` : escapeHtml(`${order.latitude}, ${order.longitude}`), true) : ''}
-      ${detailItem('Item', escapeHtml(itemText), true)}
-      ${detailItem('Package Amount', escapeHtml(money(orderPackageAmount(order))))}
-      ${detailItem('Delivery Cost', escapeHtml(money(orderDeliveryCost(order))))}
-      ${detailItem('Order Total', orderAmountSummaryHtml(order), true)}
+      ${order.maps_link || (order.latitude && order.longitude) ? detailItem('Google Pin Location', map ? `<a class="order-detail-link" href="${escapeHtml(map)}" target="_blank" rel="noopener">Open location</a>` : escapeHtml(`${order.latitude}, ${order.longitude}`)) : ''}
+      ${detailItem('Order Summary', orderDetailAmountRowsHtml(order), true)}
       ${detailItem('Payment Type', escapeHtml(payment))}
       ${order.delivery_fee_payer ? detailItem('Delivery Paid By', escapeHtml(order.delivery_fee_payer === 'client' ? 'Business client' : 'Customer')) : ''}
+      ${extraNotes ? detailItem('Notes', escapeHtml(extraNotes).replaceAll('\n', '<br>'), true) : ''}
     </div>
     <div class="order-detail-actions">
       ${map ? `<a class="btn btn-primary" href="${escapeHtml(map)}" target="_blank">Open Location</a>` : ''}
@@ -1969,69 +2497,93 @@ function businessPaymentOption(order) {
 function businessEditPayloadFromForm(orderId) {
   const order = orders.find(item => item.id === orderId) || {};
   const paymentOption = el('#editPaymentType')?.value || businessPaymentOption(order);
-  const packageValue = Number(el('#editPackageValue')?.value || order.package_value || order.cod_amount || 0);
-  const pickupRequired = Boolean(order.pickup_required);
-  const pickupParcelCount = Number(order.pickup_parcel_count || 1);
-  const pickupFee = Number(order.pickup_fee || 0);
   const clientPaysDelivery = paymentOption === 'all-online' || paymentOption === 'cod-client-delivery';
+  const packageValue = (paymentOption === 'cod' || paymentOption === 'cod-client-delivery')
+    ? Number(el('#editPackageValue')?.value || 0)
+    : 0;
   const arrangementMap = {
     cod: 'cod_customer_pays',
     'cod-client-delivery': 'cod_client_pays_delivery',
     'pkg-online': 'delivery_only_customer_pays',
     'all-online': 'client_pays_delivery'
   };
+
+  // Address: whichever of the two tabs is showing wins, same rule the New
+  // Order form uses -- a Maps Link clears the manual street/area and vice
+  // versa, so the order never ends up with a stale link AND a stale address.
+  const manualTabActive = el('#edit-loc-manual')?.style.display !== 'none';
+  const mapsLinkValue = el('#editMapsLink')?.value.trim() || '';
+  const mapsLinkChanged = mapsLinkValue !== (order.maps_link || '');
+
   const notes = customerNotesParts(order);
-  const itemText = el('#editPackageDesc')?.value.trim() || order.external_item_number || notes.packageText || '';
+  const itemText = editItemsDescriptionText() || order.external_item_number || notes.packageText || '';
   const extraNotes = el('#editCustomerNotes')?.value.trim() || '';
   const customerNotes = [
     `Package: ${itemText}`,
     extraNotes
   ].filter(Boolean).join('\n');
+
+  const pickupRequired = el('#editPickupRequired')?.value === 'yes';
+  const pickupParcelCount = pickupRequired ? Math.max(Number(el('#editPickupParcelCount')?.value || 1), 1) : null;
+  const pickupMapsLinkValue = el('#editPickupMapsLink')?.value.trim() || '';
+  const pickupHasGps = Boolean(el('#editPickupLatitude')?.value && el('#editPickupLongitude')?.value);
+
   return {
     customer_name: el('#editCustomerName')?.value.trim() || '',
-    customer_phone: el('#editCustomerPhone')?.value.trim() || '',
-    house_number: order.house_number || null,
-    street_name: el('#editStreetName')?.value.trim() || null,
-    area_name: el('#editAreaName')?.value.trim() || null,
-    maps_link: el('#editMapsLink')?.value.trim() || order.maps_link || null,
-    latitude: order.latitude ?? null,
-    longitude: order.longitude ?? null,
+    // Normalised to 868-xxx-xxxx when it parses as a valid number (same
+    // rule the display uses), so saving an edit also cleans up any older
+    // order whose phone number wasn't stored in that format.
+    customer_phone: formatPhone(el('#editCustomerPhone')?.value.trim() || ''),
+    house_number: manualTabActive ? (el('#editHouseNumber')?.value.trim() || null) : null,
+    street_name: manualTabActive ? (el('#editStreetName')?.value.trim() || null) : null,
+    area_name: manualTabActive ? (el('#editAreaName')?.value.trim() || null) : null,
+    maps_link: manualTabActive ? null : (mapsLinkValue || null),
+    latitude: manualTabActive ? null : (mapsLinkChanged ? null : (order.latitude ?? null)),
+    longitude: manualTabActive ? null : (mapsLinkChanged ? null : (order.longitude ?? null)),
     payment_type: paymentMap[paymentOption] || order.payment_type || '',
     payment_arrangement: arrangementMap[paymentOption] || order.payment_arrangement || '',
     delivery_fee_payer: clientPaysDelivery ? 'client' : 'customer',
-    client_fee_settlement: clientPaysDelivery ? (order.client_fee_settlement || 'pay_separately') : null,
+    client_fee_settlement: clientPaysDelivery ? (el('#editClientFeeSettlement')?.value || null) : null,
     external_item_number: itemText || null,
     package_value: packageValue,
     estimated_fee: el('#editEstimatedFee')?.value || order.estimated_fee || null,
     pricing_rate_band: order.pricing_rate_band || null,
     quote_status: (el('#editEstimatedFee')?.value || order.estimated_fee) ? 'not_required' : 'required',
     pickup_required: pickupRequired,
-    pickup_parcel_count: pickupRequired ? pickupParcelCount : null,
-    pickup_fee: pickupFee,
-    pickup_fee_settlement: pickupFee > 0 ? (order.pickup_fee_settlement || 'pay_separately') : null,
-    pickup_contact_name: pickupRequired ? order.pickup_contact_name || null : null,
-    pickup_contact_phone: pickupRequired ? order.pickup_contact_phone || null : null,
-    pickup_business_name: pickupRequired ? order.pickup_business_name || null : null,
-    pickup_street_name: pickupRequired ? order.pickup_street_name || null : null,
-    pickup_area_name: pickupRequired ? order.pickup_area_name || null : null,
-    pickup_maps_link: pickupRequired ? order.pickup_maps_link || null : null,
-    pickup_latitude: pickupRequired ? order.pickup_latitude || null : null,
-    pickup_longitude: pickupRequired ? order.pickup_longitude || null : null,
-    pickup_window: pickupRequired ? order.pickup_window || null : null,
-    pickup_instructions: pickupRequired ? order.pickup_instructions || null : null,
+    pickup_parcel_count: pickupParcelCount,
+    pickup_fee_settlement: pickupRequired ? (el('#editPickupFeeSettlement')?.value || null) : null,
+    pickup_contact_name: pickupRequired ? (el('#editPickupContactName')?.value.trim() || null) : null,
+    pickup_contact_phone: pickupRequired ? (formatPhone(el('#editPickupContactPhone')?.value.trim() || '') || null) : null,
+    pickup_business_name: pickupRequired ? (el('#editPickupBusinessName')?.value.trim() || null) : null,
+    pickup_street_name: pickupRequired ? (el('#editPickupStreetName')?.value.trim() || null) : null,
+    pickup_area_name: pickupRequired ? (el('#editPickupAreaName')?.value.trim() || null) : null,
+    pickup_maps_link: pickupRequired ? (pickupMapsLinkValue || null) : null,
+    pickup_latitude: pickupRequired && pickupHasGps ? Number(el('#editPickupLatitude')?.value) : null,
+    pickup_longitude: pickupRequired && pickupHasGps ? Number(el('#editPickupLongitude')?.value) : null,
+    pickup_window: pickupRequired ? (el('#editPickupWindow')?.value.trim() || null) : null,
+    pickup_instructions: pickupRequired ? (el('#editPickupInstructions')?.value.trim() || null) : null,
     customer_notes: customerNotes
   };
 }
 
-function validateBusinessEditPayload(payload, paymentOption) {
+// context: { paymentOption, manualTabActive } -- passed in by
+// saveBusinessOrderEdit since both are read off the live form, same as
+// validateOrderForm's "raw" argument for the New Order form.
+function validateBusinessEditPayload(payload, context) {
+  const paymentOption = context?.paymentOption || '';
   if ((payload.customer_name || '').length < 2) return 'Enter the customer name.';
   if (String(payload.customer_phone || '').replace(/\D/g, '').length < 7) return 'Enter a valid customer phone number.';
   if (!paymentOption) return 'Select the payment type.';
-  if (paymentOption === 'cod' && Number(payload.package_value || 0) <= 0) return 'Enter the COD package amount.';
-  if (!payload.maps_link && !payload.latitude) {
+  if ((paymentOption === 'cod' || paymentOption === 'cod-client-delivery') && Number(payload.package_value || 0) <= 0) return 'Enter the COD package amount.';
+  if ((paymentOption === 'all-online' || paymentOption === 'cod-client-delivery') && !payload.client_fee_settlement) return 'Choose whether the delivery fee will be deducted from remittance or paid separately.';
+
+  if (context?.manualTabActive) {
     const addressError = validateManualAddress(payload.street_name, payload.area_name);
     if (addressError) return addressError;
+  } else if (!payload.maps_link) {
+    return 'Paste a Google Maps link, or switch to Enter Address.';
   }
+
   const packageLine = String(payload.customer_notes || '').match(/^Package:\s*(.*)$/m)?.[1] || '';
   if (packageLine.trim().length < 2) return 'Enter the package description.';
   const extraNotes = String(payload.customer_notes || '')
@@ -2040,6 +2592,22 @@ function validateBusinessEditPayload(payload, paymentOption) {
     .join('\n')
     .trim();
   if (extraNotes.length > 500) return 'Keep notes under 500 characters.';
+
+  if (payload.pickup_required) {
+    if (String(payload.pickup_contact_name || '').trim().length < 2) return 'Enter the pickup contact name.';
+    if (String(payload.pickup_contact_phone || '').replace(/\D/g, '').length < 7) return 'Enter a valid pickup contact number.';
+    const hasPickupManual = Boolean(payload.pickup_street_name && payload.pickup_area_name);
+    const hasPickupPin = Boolean(payload.pickup_maps_link || (payload.pickup_latitude && payload.pickup_longitude));
+    if (!hasPickupManual && !hasPickupPin) return 'Enter pickup street and area, paste a pickup Google Maps link, or use current location for pickup.';
+    if (hasPickupManual) {
+      const pickupLocationError = validatePickupLocation(payload.pickup_street_name, payload.pickup_area_name);
+      if (pickupLocationError) return pickupLocationError;
+    }
+    if (String(payload.pickup_window || '').trim().length < 3) return 'Enter the available pickup window.';
+    if (!Number.isInteger(payload.pickup_parcel_count) || payload.pickup_parcel_count < 1) return 'Enter a valid number of parcels for pickup.';
+    if (payload.pickup_parcel_count < 5 && !payload.pickup_fee_settlement) return 'Choose how the pickup fee will be paid.';
+  }
+
   return '';
 }
 
@@ -2053,24 +2621,117 @@ window.openBusinessOrderEdit = function(orderId) {
     return;
   }
   const notes = customerNotesParts(order);
+  // Best-effort only: a submitted order's items are stored as one text
+  // line, not a linked list of catalog items, so this restores whatever
+  // segments match an active catalog item's name and keeps the rest as
+  // editable "Other Items" rather than losing them.
+  seedEditItemsFromText(notes.packageText || order.external_item_number || '');
   const paymentOption = businessPaymentOption(order);
+  // Which address tab opens first: follow whichever the order actually
+  // has on file today (a Maps Link, or a manual street/area), defaulting
+  // to Maps Link to match the New Order form when neither is set yet.
+  const shareActive = Boolean(order.maps_link) || !(order.street_name || order.area_name);
+  const pickupOn = Boolean(order.pickup_required);
+  const pickupParcelCount = Number(order.pickup_parcel_count || 1);
+  const pickupFeeSettlementVisible = pickupOn && pickupParcelCount < 5;
+  const tabBtnStyle = 'flex:1; padding:0.6rem 1rem; border-radius:8px; border:none; font-family:\'Inter\',sans-serif; font-size:0.85rem; font-weight:600; cursor:pointer; transition:all 0.25s;';
+
   content.innerHTML = `
     <div class="order-detail-head">
-      <div><div class="order-detail-title">Edit ${escapeHtml(order.order_number)}</div><div class="order-detail-sub">Update only the customer-facing order details.</div></div>
+      <div style="flex:1; min-width:0;">
+        <div class="order-detail-ordernum">${escapeHtml(order.order_number)}</div>
+        <input class="order-detail-title-input" id="editCustomerName" value="${escapeHtml(order.customer_name || '')}" placeholder="Customer name" aria-label="Customer name">
+        <input class="order-detail-phone-input" id="editCustomerPhone" type="tel" inputmode="tel" placeholder="Customer phone" aria-label="Customer phone" value="${escapeHtml(formatPhone(order.customer_phone || ''))}">
+        <div class="order-detail-sub">Everything you entered when you placed this order can be changed here.</div>
+      </div>
       <span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(statusLabel(order.order_status))}</span>
     </div>
-    <div class="order-detail-grid">
-      <label class="order-detail-item"><div class="order-detail-label">Customer Name</div><input class="input" id="editCustomerName" value="${escapeHtml(order.customer_name || '')}"></label>
-      <label class="order-detail-item"><div class="order-detail-label">Customer Phone</div><input class="input" id="editCustomerPhone" type="tel" inputmode="tel" value="${escapeHtml(order.customer_phone || '')}"></label>
-      <label class="order-detail-item"><div class="order-detail-label">Street Name</div><input class="input" id="editStreetName" value="${escapeHtml(order.street_name || '')}"></label>
-      <label class="order-detail-item"><div class="order-detail-label">Area</div><input class="input" id="editAreaName" value="${escapeHtml(order.area_name || '')}"></label>
-      ${order.maps_link || (order.latitude && order.longitude) ? `<label class="order-detail-item full"><div class="order-detail-label">Google Maps Pin / Link</div><input class="input" id="editMapsLink" value="${escapeHtml(order.maps_link || '')}"></label>` : ''}
-      <label class="order-detail-item full"><div class="order-detail-label">Item</div><textarea class="input" id="editPackageDesc">${escapeHtml(notes.packageText || order.external_item_number || '')}</textarea></label>
-      <label class="order-detail-item full"><div class="order-detail-label">Notes</div><textarea class="input" id="editCustomerNotes" maxlength="500" placeholder="Delivery instructions, fragile items, alternate contact, or other customer notes">${escapeHtml(notes.extraNotes || '')}</textarea></label>
-      <label class="order-detail-item"><div class="order-detail-label">Package Amount</div><input class="input" id="editPackageValue" type="number" min="0" step="0.01" value="${Number(order.package_value || order.cod_amount || 0).toFixed(2)}"></label>
-      <label class="order-detail-item"><div class="order-detail-label">Delivery Cost</div><input class="input" id="editEstimatedFee" type="number" min="0" step="0.01" value="${order.estimated_fee ?? order.delivery_fee ?? ''}"></label>
-      <label class="order-detail-item"><div class="order-detail-label">Payment Type</div><select class="input" id="editPaymentType" onchange="syncBusinessEditPayment()"><option value="cod" ${paymentOption === 'cod' ? 'selected' : ''}>Customer pays package + delivery</option><option value="cod-client-delivery" ${paymentOption === 'cod-client-delivery' ? 'selected' : ''}>Customer pays package, business pays delivery</option><option value="pkg-online" ${paymentOption === 'pkg-online' ? 'selected' : ''}>Customer pays delivery only</option><option value="all-online" ${paymentOption === 'all-online' ? 'selected' : ''}>Business pays delivery</option></select></label>
+
+    <div class="order-detail-label" style="margin:0.9rem 0 0.5rem;">Customer Delivery Location</div>
+    <div style="display:flex; gap:0; background:#F1F7F3; border-radius:10px; padding:4px; margin-bottom:0.75rem;">
+      <button type="button" class="edit-loc-tab" onclick="editSwitchLocTab('share', this)" style="${tabBtnStyle} background:${shareActive ? '#122C2A' : 'transparent'}; color:${shareActive ? '#ffffff' : '#4a4a4a'};">Maps Link</button>
+      <button type="button" class="edit-loc-tab" onclick="editSwitchLocTab('manual', this)" style="${tabBtnStyle} background:${shareActive ? 'transparent' : '#122C2A'}; color:${shareActive ? '#4a4a4a' : '#ffffff'};">Enter Address</button>
     </div>
+    <div id="edit-loc-share" class="edit-loc-panel" style="display:${shareActive ? 'block' : 'none'}; margin-bottom:0.9rem;">
+      <input class="input" type="url" id="editMapsLink" placeholder="Paste a maps.app.goo.gl or Google Maps link" value="${escapeHtml(order.maps_link || '')}">
+    </div>
+    <div id="edit-loc-manual" class="edit-loc-panel" style="display:${shareActive ? 'none' : 'block'}; margin-bottom:0.9rem;">
+      <div style="display:grid; grid-template-columns:1fr 2fr; gap:0.8rem; margin-bottom:0.8rem;">
+        <div>
+          <label style="font-size:0.85rem; font-weight:600; color:#1a1a1a; margin-bottom:0.3rem; display:block;">House / Apt #</label>
+          <input class="input" id="editHouseNumber" value="${escapeHtml(order.house_number || '')}">
+        </div>
+        <div>
+          <label style="font-size:0.85rem; font-weight:600; color:#1a1a1a; margin-bottom:0.3rem; display:block;">Street Name <span style="color:#e05555;">*</span></label>
+          <input class="input" id="editStreetName" value="${escapeHtml(order.street_name || '')}">
+        </div>
+      </div>
+      <div>
+        <label style="font-size:0.85rem; font-weight:600; color:#1a1a1a; margin-bottom:0.3rem; display:block;">Area <span style="color:#e05555;">*</span></label>
+        <input class="input" id="editAreaName" value="${escapeHtml(order.area_name || '')}">
+      </div>
+    </div>
+
+    <div class="order-detail-grid">
+      <div class="order-detail-item full">
+        <div class="order-detail-label">Items</div>
+        <div style="padding:1rem; background:#f8fbfa; border:1px solid #dcecea; border-radius:10px;">
+          <div class="catalog-search-wrap" style="margin-bottom:0.85rem;">
+            <input class="input" id="editCatalogSearch" type="text" placeholder="Search active catalog items" oninput="renderEditCatalogSelector()" />
+            <button type="button" class="catalog-search-clear" aria-label="Clear search" onclick="clearEditCatalogSearchText()">&times;</button>
+          </div>
+          <div id="editCatalogSelector" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:0.65rem;"></div>
+          <div id="editCatalogSelected" style="margin-top:0.9rem; display:flex; flex-direction:column; gap:0.55rem;"></div>
+          <div style="margin-top:1rem; padding-top:0.9rem; border-top:1px solid #dcecea;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; gap:0.5rem; flex-wrap:wrap;">
+              <span style="font-size:0.82rem; font-weight:700; color:#122C2A;">Other Items <span style="font-weight:400; color:#9aa6a4;">(not in the catalog)</span></span>
+              <button type="button" class="btn btn-ghost" style="padding:0.4rem 0.7rem; font-size:0.78rem;" onclick="addEditCustomItem()">+ Add Item</button>
+            </div>
+            <div id="editCustomItemsList" style="display:flex; flex-direction:column; gap:0.5rem;"></div>
+          </div>
+          <div id="editCatalogTotal" style="margin-top:0.9rem; font-size:0.9rem; font-weight:700; color:#122C2A;"></div>
+        </div>
+      </div>
+      <label class="order-detail-item full"><div class="order-detail-label">Notes</div><textarea class="input" id="editCustomerNotes" maxlength="500" placeholder="Delivery instructions, fragile items, alternate contact, or other customer notes">${escapeHtml(notes.extraNotes || '')}</textarea></label>
+    </div>
+
+    <div class="order-detail-label" style="margin:0.9rem 0 0.5rem;">Payment Information</div>
+    <div class="order-detail-grid">
+      <label class="order-detail-item" id="editPackageValueWrap"><div class="order-detail-label">Package Amount</div><input class="input" id="editPackageValue" type="number" min="0" step="0.01" oninput="syncBusinessEditSummary()" value="${Number(order.package_value || order.cod_amount || 0).toFixed(2)}"></label>
+      <label class="order-detail-item"><div class="order-detail-label">Delivery Cost</div><input class="input" id="editEstimatedFee" type="number" min="0" step="0.01" oninput="syncBusinessEditSummary()" value="${order.estimated_fee ?? order.delivery_fee ?? ''}"></label>
+      <label class="order-detail-item"><div class="order-detail-label">Payment Type</div><select class="input" id="editPaymentType" onchange="syncBusinessEditPayment()"><option value="cod" ${paymentOption === 'cod' ? 'selected' : ''}>Customer pays package + delivery</option><option value="cod-client-delivery" ${paymentOption === 'cod-client-delivery' ? 'selected' : ''}>Customer pays package, business pays delivery</option><option value="pkg-online" ${paymentOption === 'pkg-online' ? 'selected' : ''}>Customer pays delivery only</option><option value="all-online" ${paymentOption === 'all-online' ? 'selected' : ''}>Business pays delivery</option></select></label>
+      <label class="order-detail-item" id="editClientFeeWrap" style="display:none;"><div class="order-detail-label">How Will The Business Pay Delivery?</div><select class="input" id="editClientFeeSettlement" onchange="syncBusinessEditSummary()"><option value="" ${!order.client_fee_settlement ? 'selected' : ''}>— Select —</option><option value="deduct_from_remittance" ${order.client_fee_settlement === 'deduct_from_remittance' ? 'selected' : ''}>Deduct from remittance</option><option value="pay_separately" ${order.client_fee_settlement === 'pay_separately' ? 'selected' : ''}>Pay separately</option></select></label>
+    </div>
+
+    <div class="order-detail-label" style="margin:0.9rem 0 0.5rem;">Pickup Required From Business</div>
+    <select class="input" id="editPickupRequired" style="max-width:220px; margin-bottom:0.9rem;" onchange="syncBusinessEditPickup()">
+      <option value="no" ${!pickupOn ? 'selected' : ''}>No</option>
+      <option value="yes" ${pickupOn ? 'selected' : ''}>Yes</option>
+    </select>
+
+    <div id="editPickupWrap" style="display:${pickupOn ? '' : 'none'};">
+      <div class="order-detail-grid">
+        <label class="order-detail-item"><div class="order-detail-label">Pickup Contact</div><input class="input" id="editPickupContactName" value="${escapeHtml(order.pickup_contact_name || '')}"></label>
+        <label class="order-detail-item"><div class="order-detail-label">Pickup Phone</div><input class="input" id="editPickupContactPhone" type="tel" value="${escapeHtml(order.pickup_contact_phone ? formatPhone(order.pickup_contact_phone) : '')}"></label>
+        <label class="order-detail-item full"><div class="order-detail-label">Business Name <span style="font-weight:400; text-transform:none; color:#aaa;">(optional)</span></div><input class="input" id="editPickupBusinessName" value="${escapeHtml(order.pickup_business_name || '')}"></label>
+        <label class="order-detail-item"><div class="order-detail-label">Pickup Street Name</div><input class="input" id="editPickupStreetName" value="${escapeHtml(order.pickup_street_name || '')}"></label>
+        <label class="order-detail-item"><div class="order-detail-label">Pickup Area</div><input class="input" id="editPickupAreaName" value="${escapeHtml(order.pickup_area_name || '')}"></label>
+        <label class="order-detail-item full"><div class="order-detail-label">Pickup Google Maps Link <span style="font-weight:400; text-transform:none; color:#aaa;">(optional)</span></div><input class="input" id="editPickupMapsLink" type="url" value="${escapeHtml(order.pickup_maps_link || '')}"></label>
+        <div class="order-detail-item full">
+          <button type="button" class="btn btn-ghost" style="width:100%; justify-content:center;" onclick="useEditPickupCurrentLocation()">Use Current Location for Pickup</button>
+          <div id="editPickupGpsResult" style="display:none; margin-top:0.6rem; padding:0.7rem 0.9rem; background:#E8F3EC; border-radius:8px; font-size:0.84rem; color:#122C2A;"></div>
+          <input type="hidden" id="editPickupLatitude" value="${order.pickup_latitude ?? ''}">
+          <input type="hidden" id="editPickupLongitude" value="${order.pickup_longitude ?? ''}">
+        </div>
+        <label class="order-detail-item"><div class="order-detail-label">Available Pickup Window</div><input class="input" id="editPickupWindow" value="${escapeHtml(order.pickup_window || '')}"></label>
+        <label class="order-detail-item"><div class="order-detail-label">Number of Parcels</div><input class="input" id="editPickupParcelCount" type="number" min="1" step="1" value="${pickupParcelCount}" oninput="syncEditPickupFeeVisibility(); syncBusinessEditSummary();"></label>
+        <label class="order-detail-item" id="editPickupFeeSettlementWrap" style="display:${pickupFeeSettlementVisible ? '' : 'none'};"><div class="order-detail-label">How Will The Pickup Fee Be Paid?</div><select class="input" id="editPickupFeeSettlement" onchange="syncBusinessEditSummary()"><option value="pay_separately" ${(order.pickup_fee_settlement || 'pay_separately') === 'pay_separately' ? 'selected' : ''}>Pay separately</option><option value="deduct_from_remittance" ${order.pickup_fee_settlement === 'deduct_from_remittance' ? 'selected' : ''}>Deduct from remittance</option></select></label>
+        <label class="order-detail-item full"><div class="order-detail-label">Pickup Instructions <span style="font-weight:400; text-transform:none; color:#aaa;">(optional)</span></div><textarea class="input" id="editPickupInstructions">${escapeHtml(order.pickup_instructions || '')}</textarea></label>
+      </div>
+    </div>
+
+    <div class="order-detail-item full" id="editMoneySummary"></div>
+
     <div class="order-detail-actions">
       <button type="button" class="btn btn-primary" onclick="saveBusinessOrderEdit('${order.id}')">Save Changes</button>
       <button type="button" class="btn btn-ghost" onclick="openOrderDetails('${order.id}')">Cancel</button>
@@ -2078,23 +2739,81 @@ window.openBusinessOrderEdit = function(orderId) {
   `;
   modal.classList.add('active');
   syncBusinessEditPayment();
+  syncEditPickupFeeVisibility();
+  renderEditCatalogSelector();
+  syncBusinessEditSummary();
+};
+
+// Scoped clone of switchLocTab (New Order form) for the Edit Order form --
+// deliberately separate classes/ids (.edit-loc-tab/.edit-loc-panel/
+// #edit-loc-*) so toggling one form's address tabs never touches the
+// other's, even though both can exist in the DOM structure at once.
+window.editSwitchLocTab = function(tab, btn) {
+  all('.edit-loc-panel').forEach(panel => { panel.style.display = 'none'; });
+  all('.edit-loc-tab').forEach(button => {
+    button.style.background = 'transparent';
+    button.style.color = '#4a4a4a';
+  });
+  const panel = el('#edit-loc-' + tab);
+  if (panel) panel.style.display = 'block';
+  if (btn) {
+    btn.style.background = '#122C2A';
+    btn.style.color = '#ffffff';
+  }
 };
 
 window.syncBusinessEditPayment = function() {
   const option = el('#editPaymentType')?.value || '';
-  if (el('#editPackageValue')) el('#editPackageValue').disabled = false;
+  const pkgWrap = el('#editPackageValueWrap');
+  if (pkgWrap) pkgWrap.style.display = (option === 'cod' || option === 'cod-client-delivery') ? '' : 'none';
   if (el('#editClientFeeWrap')) el('#editClientFeeWrap').style.display = option === 'all-online' || option === 'cod-client-delivery' ? '' : 'none';
+  syncBusinessEditSummary();
 };
 
 window.syncBusinessEditPickup = function() {
   const enabled = el('#editPickupRequired')?.value === 'yes';
   if (el('#editPickupWrap')) el('#editPickupWrap').style.display = enabled ? '' : 'none';
+  syncEditPickupFeeVisibility();
+  syncBusinessEditSummary();
+};
+
+// Pickup is free at 5+ parcels, same threshold the server applies -- hide
+// the "how will the pickup fee be paid" field once it no longer applies,
+// matching the New Order form's #pickupFeeSettlementBlock behaviour.
+window.syncEditPickupFeeVisibility = function() {
+  const enabled = el('#editPickupRequired')?.value === 'yes';
+  const count = Number(el('#editPickupParcelCount')?.value || 1);
+  if (el('#editPickupFeeSettlementWrap')) el('#editPickupFeeSettlementWrap').style.display = (enabled && count < 5) ? '' : 'none';
+};
+
+// A light live preview of what's being saved. The pickup fee itself is
+// worked out server-side from the pickup area (standard/extended/remote
+// pricing bands looked up in the database), not a flat number this form
+// can safely predict, so this shows a plain-English note for that instead
+// of a dollar figure that could be wrong for an extended or remote area --
+// the real number shows up on the order as soon as it's saved.
+window.syncBusinessEditSummary = function() {
+  const box = el('#editMoneySummary');
+  if (!box) return;
+  const paymentOption = el('#editPaymentType')?.value || '';
+  const packageValue = (paymentOption === 'cod' || paymentOption === 'cod-client-delivery') ? Number(el('#editPackageValue')?.value || 0) : 0;
+  const deliveryFeeRaw = el('#editEstimatedFee')?.value;
+  const deliveryFee = deliveryFeeRaw !== '' && deliveryFeeRaw !== undefined ? Number(deliveryFeeRaw) : null;
+  const pickupEnabled = el('#editPickupRequired')?.value === 'yes';
+  const rows = [];
+  if (packageValue > 0) rows.push(`<div style="display:flex; justify-content:space-between; gap:0.5rem; padding:0.15rem 0;"><span>Package value</span><strong>${money(packageValue)}</strong></div>`);
+  rows.push(`<div style="display:flex; justify-content:space-between; gap:0.5rem; padding:0.15rem 0;"><span>Delivery cost</span><strong>${deliveryFee === null ? 'Not set' : money(deliveryFee)}</strong></div>`);
+  if (pickupEnabled) {
+    rows.push(`<div style="margin-top:0.4rem; font-size:0.78rem; color:#6a6a6a; line-height:1.5;">Pickup fee is worked out from your pickup area once you save (usually TTD $20, more for an extended zone, and VirtuDrop will confirm pricing first for a remote area) — it'll show on the order right after saving.</div>`);
+  }
+  box.innerHTML = `<div class="order-detail-label" style="margin-bottom:0.4rem;">What This Adds Up To</div>${rows.join('')}`;
 };
 
 window.saveBusinessOrderEdit = async function(orderId) {
   const paymentOption = el('#editPaymentType')?.value || '';
+  const manualTabActive = el('#edit-loc-manual')?.style.display !== 'none';
   const payload = businessEditPayloadFromForm(orderId);
-  const issue = validateBusinessEditPayload(payload, paymentOption);
+  const issue = validateBusinessEditPayload(payload, { paymentOption, manualTabActive });
   if (issue) return window.vdNotify('Order Not Updated', issue, 'warning');
   try {
     const { error } = await supabase.rpc('business_update_order_request', {
@@ -2164,46 +2883,122 @@ window.closeOrderDetails = function() {
   el('#orderDetailModal')?.classList.remove('active');
 };
 
+// Settlement Details modal -- opened from the COD Records > Settlements
+// table (clicking a batch's customer name/row). Shows the batch totals,
+// the office's own note on the remittance, and each linked order with its
+// own customer notes, since one settlement can cover more than one order.
+window.openSettlementDetails = function(batchId) {
+  const record = allClientRemittanceRecords().find(item => item.id === batchId);
+  const modal = el('#settlementDetailModal');
+  const content = el('#settlementDetailContent');
+  if (!record || !modal || !content) return;
+
+  const linkedOrders = (record.order_ids || [])
+    .map(id => orders.find(order => order.id === id))
+    .filter(Boolean);
+  const customerNames = customerNamesForOrderIds(record.order_ids);
+  const methodLabel = String(record.method || '').replaceAll('_', ' ');
+
+  const linkedOrdersHtml = linkedOrders.length ? linkedOrders.map(order => {
+    const { extraNotes } = customerNotesParts(order);
+    return `
+      <div class="order-detail-item full" style="margin-bottom:0.6rem;">
+        <div class="order-detail-label">${escapeHtml(order.order_number)} — ${escapeHtml(order.customer_name || 'Customer')}</div>
+        <div class="order-detail-value">${orderDetailAmountRowsHtml(order)}</div>
+        ${extraNotes ? `<div class="order-detail-value" style="margin-top:0.4rem;"><strong>Notes:</strong> ${escapeHtml(extraNotes).replaceAll('\n', '<br>')}</div>` : ''}
+      </div>
+    `;
+  }).join('') : '<p style="color:#9a9a9a;">No orders are linked to this settlement yet.</p>';
+
+  content.innerHTML = `
+    <div class="order-detail-head">
+      <div>
+        <div class="order-detail-title">${escapeHtml(customerNames || 'Settlement')}</div>
+        <div class="order-detail-ordernum">${escapeHtml(record.batch_number || 'Remittance')}</div>
+        <div class="order-detail-sub">${escapeHtml(formatDate(record.paid_at || record.created_at))}</div>
+      </div>
+      <span style="padding:0.3rem 0.8rem; background:#d4edda; color:#155724; border-radius:20px; font-size:0.78rem; font-weight:700;">${escapeHtml(record.status || 'paid')}</span>
+    </div>
+    <div class="order-detail-grid">
+      ${detailItem('Gross Amount', money(record.gross_amount ?? record.amount))}
+      ${detailItem('Deductions', money(record.deductions_amount))}
+      ${detailItem('Net Paid', money(record.net_amount ?? record.amount))}
+      ${detailItem('Method', escapeHtml(methodLabel))}
+      ${detailItem('Reference', escapeHtml(record.reference || '—'))}
+      ${record.notes ? detailItem('Settlement Notes', escapeHtml(record.notes).replaceAll('\n', '<br>'), true) : ''}
+    </div>
+    <div class="card-title" style="margin-top:1.2rem;">Linked Orders</div>
+    ${linkedOrdersHtml}
+  `;
+
+  modal.classList.add('active');
+};
+
+window.closeSettlementDetails = function() {
+  el('#settlementDetailModal')?.classList.remove('active');
+};
+
+let overviewPeriod = 'month';
+
+function overviewPeriodStart(period) {
+  const now = new Date();
+  if (period === 'month') return new Date(now.getFullYear(), now.getMonth(), 1);
+  if (period === '30d') return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  if (period === 'year') return new Date(now.getFullYear(), 0, 1);
+  return null;
+}
+
+const overviewPeriodLabels = { month: 'this month', '30d': 'in the last 30 days', year: 'this year', all: 'all time' };
+
 function renderOverview() {
-  const month = new Date().toISOString().slice(0, 7);
-  const thisMonth = orders.filter(order => String(order.created_at || '').slice(0, 7) === month);
+  const start = overviewPeriodStart(overviewPeriod);
+  const periodLabel = overviewPeriodLabels[overviewPeriod] || 'this month';
+  const periodOrders = orders.filter(order => !start || new Date(order.created_at || 0) >= start);
   const deliveredAll = orders.filter(order => order.order_status === 'delivered');
   const active = orders.filter(order => activeStatuses.includes(order.order_status));
-  const deliveredThisMonth = thisMonth.filter(order => order.order_status === 'delivered');
-  const pendingZone = orders.filter(order => order.order_status === 'zone_pending' || order.zone_status === 'pending');
-  const pendingRemittance = orders
-    .filter(order => order.payment_type === 'cod' && order.remittance_status === 'ready')
-    .reduce((sum, order) => sum + clientPayout(order), 0);
-  const clientFeesDue = orders
-    .filter(order => !['cancelled', 'rejected'].includes(order.order_status))
-    .reduce((sum, order) => sum + Number(order.client_amount_due || 0), 0);
-  const remittedTotal = remittanceRecords
-    .filter(record => record.business_client_id === business?.id && record.status !== 'void')
-    .reduce((sum, record) => sum + Number(record.net_amount ?? record.amount ?? 0), 0);
+  const deliveredInPeriod = periodOrders.filter(order => order.order_status === 'delivered');
+
+  /*
+   * Needs-attention buckets are kept mutually exclusive (highest priority
+   * first) so the banner's breakdown numbers always add up to its total.
+   */
+  const attnExceptions = orders.filter(order => failedStatuses.includes(order.order_status));
+  const attnZone = active.filter(order => order.order_status === 'zone_pending' || order.zone_status === 'pending');
+  const attnLocation = active.filter(order =>
+    !(order.order_status === 'zone_pending' || order.zone_status === 'pending') &&
+    labelAddress(order) === 'Address pending'
+  );
+  const attnTotal = attnExceptions.length + attnZone.length + attnLocation.length;
 
   const heading = el('#panel-overview .section-heading');
-  if (heading?.childNodes?.[0]) heading.childNodes[0].nodeValue = `Good day, ${firstName()}! 👋 `;
+  if (heading?.childNodes?.[0]) heading.childNodes[0].nodeValue = `Good day, ${firstName()}! `;
   setText('#panel-overview .section-sub', `Here is a live snapshot for ${business?.business_name || 'your business'}.`);
 
-  const statLabels = all('#panel-overview .stat-label');
   const statValues = all('#panel-overview .stat-value');
   const statNotes = all('#panel-overview .stat-note');
-  if (statLabels[0]) statLabels[0].textContent = 'Total Orders';
   if (statValues[0]) statValues[0].textContent = orders.length;
-  if (statNotes[0]) statNotes[0].textContent = `${thisMonth.length} created this month`;
+  if (statNotes[0]) statNotes[0].textContent = `${periodOrders.length} created ${periodLabel}`;
   if (statValues[1]) statValues[1].textContent = active.length;
   if (statValues[2]) statValues[2].textContent = deliveredAll.length;
-  if (statNotes[2]) statNotes[2].textContent = `${deliveredThisMonth.length} completed this month`;
-  if (statValues[3]) statValues[3].textContent = pendingZone.length;
-  if (statNotes[3]) statNotes[3].textContent = 'awaiting zone confirmation';
+  if (statNotes[2]) statNotes[2].textContent = `${deliveredInPeriod.length} completed ${periodLabel}`;
 
-  const activeCard = el('#panel-overview .overview-grid .card:nth-child(1)');
-  if (activeCard) {
-    activeCard.innerHTML = `<div class="card-title">🚚 Active Deliveries</div>` +
-      (active.length
-        ? active.slice(0, 4).map(order => `
+  const banner = el('#overviewAttentionBanner');
+  if (banner) {
+    banner.style.display = attnTotal > 0 ? 'block' : 'none';
+    setText('#overviewAttnCount', attnTotal);
+    const parts = [];
+    if (attnZone.length) parts.push(`${attnZone.length} Pending Zone`);
+    if (attnLocation.length) parts.push(`${attnLocation.length} Need Location`);
+    if (attnExceptions.length) parts.push(`${attnExceptions.length} Exception${attnExceptions.length === 1 ? '' : 's'}`);
+    setText('#overviewAttnBreakdown', parts.join('  |  '));
+  }
+
+  const activeList = el('#overviewActiveList');
+  if (activeList) {
+    activeList.innerHTML = active.length
+      ? active.slice(0, 4).map(order => `
           <div class="delivery-item">
-            <div class="delivery-icon">📦</div>
+            <div class="delivery-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1F8F52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10l2 4v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7z"></path><path d="M9 7V5h6v2"></path><path d="M12 11v5"></path><path d="M10 13h4"></path></svg></div>
             <div class="delivery-info">
               <div class="delivery-route">${escapeHtml(customerDisplayName(order))}</div>
               <div class="delivery-meta">Order ${escapeHtml(order.order_number)} · ${escapeHtml(orderLocationSummary(order))}</div>
@@ -2211,193 +3006,601 @@ function renderOverview() {
             <div class="delivery-status"><span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(statusLabel(order.order_status))}</span></div>
           </div>
         `).join('')
-        : '<p style="color:#6a6a6a;">No active deliveries right now.</p>');
-  }
-
-  const alertCard = el('#panel-overview .overview-grid .card:nth-child(2)');
-  if (alertCard) {
-    alertCard.innerHTML = `<div class="card-title">🔔 Recent Alerts</div>` +
-      (orders.length
-        ? orders.slice(0, 5).map(order => `
-          <div class="notif-item">
-            <div class="notif-dot-icon"></div>
-            <div>
-              <div class="notif-text"><strong>${escapeHtml(order.order_number)}</strong> is ${escapeHtml(statusLabel(order.order_status))}.</div>
-              <div class="notif-time">${formatDateTime(order.created_at)}</div>
-            </div>
-          </div>
-        `).join('')
-        : '<p style="color:#6a6a6a;">No order alerts yet.</p>');
-  }
-
-  const usageCard = el('#panel-overview > .card:last-child');
-  if (usageCard) {
-    usageCard.innerHTML = `
-      <div class="card-title">📦 Account Status</div>
-      <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:0.8rem; font-size:0.9rem;">
-        <div><div style="color:#6a6a6a;">Pending Remittance</div><strong style="color:#1F8F52;">${money(pendingRemittance)}</strong></div>
-        <div><div style="color:#6a6a6a;">Remitted</div><strong>${money(remittedTotal)}</strong></div>
-        <div><div style="color:#6a6a6a;">Fees Owed</div><strong style="color:${clientFeesDue > 0 ? '#e07a3a' : '#122C2A'};">${money(clientFeesDue)}</strong></div>
-        <div><div style="color:#6a6a6a;">Status</div><strong>${escapeHtml(business?.status || 'active')}</strong></div>
-      </div>
-    `;
+      : '<p style="color:#6a6a6a;">No active deliveries right now.</p>';
   }
 }
 
 function renderActive() {
-  const active = orders.filter(order => activeStatuses.includes(order.order_status));
-  setText('#panel-active .section-sub', `${active.length} deliver${active.length === 1 ? '' : 'ies'} currently in progress.`);
+  const activeCount = orders.filter(order => activeStatuses.includes(order.order_status)).length;
+  const completedCount = orders.filter(order => order.order_status === 'delivered').length;
+  const exceptionsCount = orders.filter(order => failedStatuses.includes(order.order_status)).length;
+
+  setText('#ordersTabCountActive', activeCount > 9 ? '9+' : activeCount);
+  setText('#ordersTabCountCompleted', completedCount > 99 ? '99+' : completedCount);
+  setText('#ordersTabCountExceptions', exceptionsCount > 9 ? '9+' : exceptionsCount);
+
+  if (!zonesForOrdersFilter) {
+    ensureZonesForOrdersFilter().then(() => {
+      populateOrdersZoneFilter();
+      renderActive();
+    });
+  }
+
+  const filtered = filteredOrdersForOrdersPanel();
+  const filtersActive = Boolean(ordersSearchText || ordersFilterStatus || ordersFilterZone || ordersFilterDate || ordersFilterPayment);
+  const tabNoun = { active: 'active order', completed: 'completed order', exceptions: 'exception order', all: 'order' }[ordersTab] || 'order';
+  setText('#panel-active .section-sub', `${filtered.length} ${tabNoun}${filtered.length === 1 ? '' : 's'}${filtersActive ? ' matching your filters' : ''}.`);
+
+  const emptyMessage = filtersActive ? 'No orders match your current filters.' : `No ${ordersTab === 'all' ? '' : ordersTab + ' '}orders yet.`;
   const tbody = el('#panel-active table tbody');
-  if (tbody) tbody.innerHTML = active.length ? active.map(order => orderTableRow(order)).join('') : emptyRow(7, 'No active deliveries right now.');
+  if (tbody) tbody.innerHTML = filtered.length ? filtered.map(order => orderTableRow(order)).join('') : emptyRow(7, emptyMessage);
   const cards = el('#panel-active .order-cards');
-  if (cards) cards.innerHTML = active.length ? active.map(orderCard).join('') : '<p style="color:#6a6a6a;">No active deliveries right now.</p>';
+  if (cards) cards.innerHTML = filtered.length ? filtered.map(orderCard).join('') : `<p style="color:#6a6a6a;">${escapeHtml(emptyMessage)}</p>`;
+
   const badge = el('[data-panel="active"] .nav-badge');
-  if (badge) badge.textContent = active.length;
+  if (badge) {
+    badge.textContent = activeCount > 9 ? '9+' : activeCount;
+    badge.style.display = activeCount > 0 ? 'flex' : 'none';
+  }
+}
+
+// Everything the top summary cards count by -- date range and search --
+// but NOT which status tab is selected, since the cards show every status's
+// own count side by side regardless of which tab you're sitting on.
+function dateSearchFilteredHistoryOrders() {
+  const query = historySearchText.trim().toLowerCase();
+  return baseHistoryOrders().filter(order => {
+    if (!orderMatchesDateRange(order, historyFilterDateFrom, historyFilterDateTo)) return false;
+    if (!orderMatchesSearch(order, query)) return false;
+    return true;
+  });
 }
 
 function renderHistory() {
-  const history = orders.filter(order => !activeStatuses.includes(order.order_status));
+  // The summary cards at the top reflect whatever date range/search is
+  // currently applied (so they stay in sync with the table below them),
+  // while still counting every status rather than just the active tab.
+  const summaryScope = dateSearchFilteredHistoryOrders();
+  const deliveredCount = summaryScope.filter(order => order.order_status === 'delivered').length;
+  const returnedCount = summaryScope.filter(order => isReturnedOrder(order)).length;
+  const failedCount = summaryScope.filter(order => failedStatuses.includes(order.order_status) && !isReturnedOrder(order)).length;
+  const cancelledCount = summaryScope.filter(order => ['cancelled', 'rejected'].includes(order.order_status) && !isReturnedOrder(order)).length;
+
+  setText('#historySummaryTotal', summaryScope.length);
+  setText('#historySummaryDelivered', deliveredCount);
+  setText('#historySummaryFailed', failedCount);
+  setText('#historySummaryReturned', returnedCount);
+  setText('#historySummaryCancelled', cancelledCount);
+
+  const filtered = filteredHistoryOrders();
+  const visible = filtered.slice(0, historyVisibleCount);
+  const filtersActive = Boolean(historySearchText || historyFilterDateFrom || historyFilterDateTo || historyTab !== 'all');
+  const emptyMessage = filtersActive ? 'No orders match your current filters.' : 'No completed or past deliveries yet.';
+
   const tbody = el('#panel-history table tbody');
-  if (tbody) tbody.innerHTML = history.length ? history.map(order => orderTableRow(order)).join('') : emptyRow(7, 'No completed or past deliveries yet.');
+  if (tbody) tbody.innerHTML = visible.length ? visible.map(order => orderTableRow(order)).join('') : emptyRow(7, emptyMessage);
   const cards = el('#panel-history .order-cards');
-  if (cards) cards.innerHTML = history.length ? history.map(orderCard).join('') : '<p style="color:#6a6a6a;">No completed or past deliveries yet.</p>';
+  if (cards) cards.innerHTML = visible.length ? visible.map(orderCard).join('') : `<p style="color:#6a6a6a;">${escapeHtml(emptyMessage)}</p>`;
+
+  const loadMoreBtn = el('#historyLoadMore');
+  if (loadMoreBtn) {
+    const remaining = filtered.length - visible.length;
+    loadMoreBtn.style.display = remaining > 0 ? '' : 'none';
+    loadMoreBtn.textContent = remaining > 0 ? `Load More (${remaining} more)` : 'Load More';
+  }
 }
 
-function renderCod() {
-  const codOrders = orders.filter(order => ['cod', 'delivery_only'].includes(order.payment_type));
-  const rows = codOrders.map(order => {
-    const packageAmount = Number(order.package_value || order.cod_amount || 0);
-    const deliveryFee = Number(order.delivery_fee || 0);
-    const collected = collectionAmount(order);
-    const status = order.remittance_status === 'paid' ? 'Remitted'
-      : order.payment_status === 'reconciled' ? 'Reconciled / Ready'
-        : order.payment_status === 'disputed' ? 'Disputed'
-          : order.order_status === 'delivered' ? 'Awaiting Reconciliation' : 'Pending Collection';
+window.loadMoreHistory = function() {
+  historyVisibleCount += HISTORY_PAGE_SIZE;
+  renderHistory();
+};
+
+function allClientRemittanceRecords() {
+  return remittanceRecords.filter(record => record.business_client_id === business?.id && record.status !== 'void');
+}
+
+// Resolves a remittance batch's linked order ids back to the customer
+// name(s) on those orders, for display in the Settlements table -- falls
+// back to '' (caller shows the order numbers instead) when the orders
+// aren't loaded or the batch has none linked yet.
+function customerNamesForOrderIds(orderIds) {
+  const ids = Array.isArray(orderIds) ? orderIds : [];
+  const names = [...new Set(ids
+    .map(id => orders.find(order => order.id === id)?.customer_name)
+    .filter(Boolean))];
+  return names.join(', ');
+}
+
+// Shared by the Remittance page and COD Records > Settlements -- one row
+// builder for VirtuDrop's remittance-batch ledger, not two copies of it.
+function remittanceTableRowsHtml(records) {
+  return records.length ? records.map(record => {
+    const orderNumbers = (record.order_numbers || []).length ? record.order_numbers.join(', ') : '';
+    const customerNames = customerNamesForOrderIds(record.order_ids);
     return `
-      <tr>
+    <tr class="order-clickable" onclick="openSettlementDetails('${record.id}')">
+      <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5;">${formatDate(record.paid_at || record.created_at)}</td>
+      <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; font-family:'Courier New',monospace;">${escapeHtml(record.batch_number || 'Remittance')}</td>
+      <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5;">
+        <span class="business-customer-name">${escapeHtml(customerNames || 'Linked orders')}</span>
+        ${orderNumbers ? `<div style="font-size:0.78rem; color:#9a9a9a; font-family:'Courier New',monospace;">${escapeHtml(orderNumbers)}</div>` : ''}
+      </td>
+      <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; text-align:right;">${money(record.gross_amount ?? record.amount)}</td>
+      <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; text-align:right; color:#e07a3a;">${money(record.deductions_amount)}</td>
+      <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; text-align:right; font-weight:700; color:#1F8F52;">${money(record.net_amount ?? record.amount)}</td>
+      <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5;"><span style="padding:0.25rem 0.7rem; background:#E8F3EC; color:#1F8F52; border-radius:10px; font-size:0.78rem; font-weight:700;">${escapeHtml(String(record.method || '').replaceAll('_', ' '))}</span></td>
+      <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; font-size:0.85rem; color:#6a6a6a;">${escapeHtml(record.reference || '—')}</td>
+      <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; text-align:center;"><span style="padding:0.3rem 0.8rem; background:#d4edda; color:#155724; border-radius:20px; font-size:0.78rem; font-weight:700;">${escapeHtml(record.status || 'paid')}</span></td>
+    </tr>
+  `;
+  }).join('') : emptyRow(9, 'No remittance records have been posted yet.');
+}
+
+// Mobile-card twin of the COD Collections table row above -- same fields,
+// stacked instead of columned, reusing the .order-card markup/CSS that
+// already backs Active/History/Delivery Exceptions on small screens.
+function codCollectionCardHtml(order) {
+  const packageAmount = orderPackageAmount(order);
+  const deliveryFee = orderDeliveryCost(order);
+  const collected = collectionAmount(order);
+  const statusKey = codOrderStatusKey(order);
+  return `
+    <div class="order-card order-clickable" onclick="openOrderDetails('${order.id}')">
+      <div class="order-card-head">
+        <span class="order-card-num">${escapeHtml(order.order_number)}</span>
+        <div class="order-card-head-right">
+          <span class="order-card-date">${formatDate(order.created_at)}</span>
+        </div>
+      </div>
+      <div class="order-card-name-row">
+        <span class="order-card-name">${escapeHtml(order.customer_name)}</span>
+        <span style="padding:0.3rem 0.8rem; background:#fff3cd; color:#856404; border-radius:20px; font-size:0.78rem; font-weight:700; flex-shrink:0;">${escapeHtml(codStatusLabels[statusKey])}</span>
+      </div>
+      <div class="order-card-line">Package ${money(packageAmount)} · Delivery Fee ${money(deliveryFee)}</div>
+      <div class="order-card-footer">
+        <span class="order-card-cost">Collected ${money(collected)}</span>
+        <span class="order-card-chevron">›</span>
+      </div>
+    </div>
+  `;
+}
+
+// Mobile-card twin of remittanceTableRowsHtml() above, for COD Records >
+// Settlements on small screens.
+function codSettlementCardHtml(record) {
+  const orderNumbers = (record.order_numbers || []).length ? record.order_numbers.join(', ') : '';
+  const customerNames = customerNamesForOrderIds(record.order_ids);
+  return `
+    <div class="order-card order-clickable" onclick="openSettlementDetails('${record.id}')">
+      <div class="order-card-head">
+        <span class="order-card-num">${escapeHtml(record.batch_number || 'Remittance')}</span>
+        <div class="order-card-head-right">
+          <span class="order-card-date">${formatDate(record.paid_at || record.created_at)}</span>
+        </div>
+      </div>
+      <div class="order-card-name-row">
+        <span class="order-card-name">${escapeHtml(customerNames || 'Linked orders')}</span>
+        <span style="padding:0.25rem 0.7rem; background:#d4edda; color:#155724; border-radius:20px; font-size:0.78rem; font-weight:700; flex-shrink:0;">${escapeHtml(record.status || 'paid')}</span>
+      </div>
+      ${orderNumbers ? `<div class="order-card-line" style="font-family:'Courier New',monospace;">${escapeHtml(orderNumbers)}</div>` : ''}
+      <div class="order-card-line">Gross ${money(record.gross_amount ?? record.amount)} · Deductions ${money(record.deductions_amount)}</div>
+      <div class="order-card-footer">
+        <span class="order-card-cost">Net Paid ${money(record.net_amount ?? record.amount)}</span>
+        <span class="order-card-chevron">›</span>
+      </div>
+    </div>
+  `;
+}
+
+// Donut chart for the COD Overview "Status Breakdown" card -- a stroke-based
+// ring (one <circle> per slice, offset round the shared circumference) is
+// all five slices need, no path/arc math required. Colors come from the
+// validated categorical palette (--pie-slot-1..5, defined on .cod-breakdown-
+// layout so the dark-mode step swaps with the rest of the theme). Hover
+// shows a tooltip with the exact count and share; the legend beside it
+// keeps every slice's identity visible without relying on color alone.
+function renderCodStatusPieChart(counts, total) {
+  const chartEl = el('#codStatusPieChart');
+  const legendEl = el('#codStatusPieLegend');
+  if (!chartEl || !legendEl) return;
+
+  if (!total) {
+    chartEl.innerHTML = '';
+    legendEl.innerHTML = '';
+    return;
+  }
+
+  const size = 150;
+  const center = size / 2;
+  const radius = 55;
+  const strokeWidth = 28;
+  const circumference = 2 * Math.PI * radius;
+
+  let cumulative = 0;
+  const slices = counts.map((item, index) => {
+    const pct = item.count / total;
+    const segmentLength = pct * circumference;
+    const dashArray = `${segmentLength} ${circumference - segmentLength}`;
+    const dashOffset = -cumulative;
+    cumulative += segmentLength;
+    return { ...item, pct, dashArray, dashOffset, colorVar: `var(--pie-slot-${index + 1})` };
+  }).filter(slice => slice.count > 0);
+
+  const slicesSvg = slices.map(slice => `
+    <circle
+      class="cod-pie-slice"
+      cx="${center}" cy="${center}" r="${radius}"
+      fill="none" stroke="${slice.colorVar}" stroke-width="${strokeWidth}"
+      stroke-dasharray="${slice.dashArray}" stroke-dashoffset="${slice.dashOffset}"
+      transform="rotate(-90 ${center} ${center})"
+      onmousemove="showCodPieTooltip(event, '${escapeHtml(slice.label)}', ${slice.count}, ${Math.round(slice.pct * 100)})"
+      onmouseleave="hideCodPieTooltip()"
+    ><title>${escapeHtml(slice.label)}: ${slice.count} (${Math.round(slice.pct * 100)}%)</title></circle>
+  `).join('');
+
+  chartEl.innerHTML = `
+    <svg viewBox="0 0 ${size} ${size}">${slicesSvg}</svg>
+    <div class="cod-pie-center">
+      <div class="cod-pie-center-value">${total}</div>
+      <div class="cod-pie-center-label">Total</div>
+    </div>
+    <div class="cod-pie-tooltip" id="codPieTooltip"></div>
+  `;
+
+  legendEl.innerHTML = counts.filter(item => item.count > 0).map((item, index) => `
+    <div class="cod-pie-legend-item">
+      <span class="cod-pie-legend-swatch" style="background:var(--pie-slot-${counts.indexOf(item) + 1})"></span>
+      <span>${escapeHtml(item.label)}</span>
+      <span class="cod-pie-legend-count">${item.count}</span>
+    </div>
+  `).join('');
+}
+
+window.showCodPieTooltip = function(event, label, count, pct) {
+  const tooltip = el('#codPieTooltip');
+  const wrap = el('#codStatusPieChart');
+  if (!tooltip || !wrap) return;
+  const wrapRect = wrap.getBoundingClientRect();
+  tooltip.textContent = `${label}: ${count} (${pct}%)`;
+  tooltip.style.left = `${event.clientX - wrapRect.left}px`;
+  tooltip.style.top = `${event.clientY - wrapRect.top}px`;
+  tooltip.classList.add('show');
+};
+
+window.hideCodPieTooltip = function() {
+  el('#codPieTooltip')?.classList.remove('show');
+};
+
+function renderCod() {
+  const all = codOrders();
+  const now = new Date();
+  const monthOrders = all.filter(order => {
+    const created = new Date(order.created_at || 0);
+    return created.getFullYear() === now.getFullYear() && created.getMonth() === now.getMonth();
+  });
+
+  // Overview: at-a-glance totals + a funnel of where every COD order sits.
+  const collectedThisMonth = monthOrders.reduce((sum, order) => sum + collectionAmount(order), 0);
+  const pendingCollection = all
+    .filter(order => codOrderStatusKey(order) === 'pending')
+    .reduce((sum, order) => sum + collectionAmount(order), 0);
+  const reconciled = all
+    .filter(order => codOrderStatusKey(order) === 'reconciled')
+    .reduce((sum, order) => sum + collectionAmount(order), 0);
+  const remittedThisMonth = monthOrders
+    .filter(order => codOrderStatusKey(order) === 'remitted')
+    .reduce((sum, order) => sum + collectionAmount(order), 0);
+
+  setText('#codOverviewCollected', money(collectedThisMonth));
+  setText('#codOverviewPending', money(pendingCollection));
+  setText('#codOverviewReconciled', money(reconciled));
+  setText('#codOverviewRemitted', money(remittedThisMonth));
+
+  const breakdownEl = el('#codStatusBreakdown');
+  const breakdownKeys = ['pending', 'awaiting', 'reconciled', 'disputed', 'remitted'];
+  const breakdownCounts = breakdownKeys.map(key => ({
+    key,
+    label: codStatusLabels[key],
+    count: all.filter(order => codOrderStatusKey(order) === key).length
+  }));
+  if (breakdownEl) {
+    breakdownEl.innerHTML = all.length ? breakdownCounts.map(({ label, count }) => `
+        <div class="cod-status-row">
+          <div class="cod-status-row-label">${label}</div>
+          <div class="cod-status-row-count">${count}</div>
+        </div>
+      `).join('') : '<p style="color:#6a6a6a;">No COD or delivery-fee orders yet.</p>';
+  }
+  renderCodStatusPieChart(breakdownCounts, all.length);
+
+  // Collections: the per-order list, filtered via filteredCodOrders().
+  const filtered = filteredCodOrders();
+  const filtersActive = Boolean(codSearchText || codFilterStatus || codFilterDate);
+  const emptyMessage = filtersActive ? 'No orders match your current filters.' : 'No COD or delivery-fee collections yet.';
+  const rows = filtered.map(order => {
+    const packageAmount = orderPackageAmount(order);
+    const deliveryFee = orderDeliveryCost(order);
+    const collected = collectionAmount(order);
+    const statusKey = codOrderStatusKey(order);
+    return `
+      <tr class="order-clickable" onclick="openOrderDetails('${order.id}')">
         <td style="padding:0.9rem 1rem; font-family:'Courier New',monospace; font-size:0.85rem; color:#1F8F52;">${escapeHtml(order.order_number)}</td>
         <td style="padding:0.9rem 1rem;"><span class="business-customer-name">${escapeHtml(order.customer_name)}</span></td>
         <td style="padding:0.9rem 1rem; text-align:right;">${money(packageAmount)}</td>
         <td style="padding:0.9rem 1rem; text-align:right;">${money(deliveryFee)}</td>
         <td style="padding:0.9rem 1rem; text-align:right; font-weight:700; color:#1F8F52;">${money(collected)}</td>
         <td style="padding:0.9rem 1rem;">${formatDate(order.created_at)}</td>
-        <td style="padding:0.9rem 1rem; text-align:center;"><span style="padding:0.3rem 0.8rem; background:#fff3cd; color:#856404; border-radius:20px; font-size:0.78rem; font-weight:700;">${status}</span></td>
+        <td style="padding:0.9rem 1rem; text-align:center;"><span style="padding:0.3rem 0.8rem; background:#fff3cd; color:#856404; border-radius:20px; font-size:0.78rem; font-weight:700;">${codStatusLabels[statusKey]}</span></td>
       </tr>
     `;
   });
-  const tbody = el('#panel-cod-records table tbody');
-  if (tbody) tbody.innerHTML = rows.length ? rows.join('') : emptyRow(7, 'No COD or delivery-fee collections yet.');
+  const tbody = el('#codPanelCollections table tbody');
+  if (tbody) tbody.innerHTML = rows.length ? rows.join('') : emptyRow(7, emptyMessage);
+  const collectionsCards = el('#codCollectionsCards');
+  if (collectionsCards) collectionsCards.innerHTML = filtered.length ? filtered.map(codCollectionCardHtml).join('') : `<p style="color:#6a6a6a;">${escapeHtml(emptyMessage)}</p>`;
 
-  const month = new Date().toISOString().slice(0, 7);
-  const monthCod = codOrders.filter(order => String(order.created_at || '').slice(0, 7) === month);
-  const total = monthCod.reduce((sum, order) => sum + collectionAmount(order), 0);
-  const pending = monthCod.filter(order => order.order_status !== 'delivered').reduce((sum, order) => sum + collectionAmount(order), 0);
-  const summary = el('#panel-cod-records .card > div:last-child');
-  if (summary) {
-    summary.innerHTML = `
-      <div style="font-size:0.9rem; color:#4a4a4a;">Total COD / delivery fee this month: <strong style="color:#122C2A; font-size:1.1rem;">${money(total)}</strong></div>
-      <div style="font-size:0.9rem; color:#4a4a4a;">Still pending: <strong style="color:#e07a3a;">${money(pending)}</strong></div>
-    `;
-  }
+  // Settlements: a read-only second view onto the Remittance page's own
+  // data (allClientRemittanceRecords / remittanceTableRowsHtml), so there's
+  // one source of truth for remittance batches rather than a parallel copy.
+  const settleRecords = allClientRemittanceRecords();
+  const settleTotal = settleRecords.reduce((sum, record) => sum + remittanceNetAmount(record), 0);
+  const settleOnline = settleRecords.filter(record => record.method === 'bank_transfer').reduce((sum, record) => sum + remittanceNetAmount(record), 0);
+  const settleCash = settleRecords.filter(record => ['cash', 'office_cash_collection', 'next_pickup_cash'].includes(record.method)).reduce((sum, record) => sum + remittanceNetAmount(record), 0);
+  setText('#codSettleTotal', money(settleTotal));
+  setText('#codSettleOnline', money(settleOnline));
+  setText('#codSettleCash', money(settleCash));
+  const settleBody = el('#codSettlementsBody');
+  if (settleBody) settleBody.innerHTML = remittanceTableRowsHtml(settleRecords);
+  const settleCards = el('#codSettlementsCards');
+  if (settleCards) settleCards.innerHTML = settleRecords.length ? settleRecords.map(codSettlementCardHtml).join('') : '<p style="color:#6a6a6a;">No remittance records have been posted yet.</p>';
+
+  renderCodStatement();
 }
 
-function renderRemittance() {
+function renderCodStatement() {
   const now = new Date();
-  const weekStart = new Date(now); weekStart.setHours(0, 0, 0, 0); weekStart.setDate(now.getDate() - now.getDay());
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const clientRecords = remittanceRecords.filter(record => {
-    if (record.business_client_id !== business?.id || record.status === 'void') return false;
-    const paid = new Date(record.paid_at || record.created_at);
-    if (remittancePeriod === 'week' && paid < weekStart) return false;
-    if (remittancePeriod === 'month' && paid < monthStart) return false;
+  let start = null;
+  let end = null;
+  if (codStatementPeriod === 'month') {
+    start = new Date(now.getFullYear(), now.getMonth(), 1);
+  } else if (codStatementPeriod === 'last_month') {
+    start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    end = new Date(now.getFullYear(), now.getMonth(), 1);
+  } else if (codStatementPeriod === 'year') {
+    start = new Date(now.getFullYear(), 0, 1);
+  } // 'all' -> no bounds
+
+  const inPeriod = date => {
+    if (start && date < start) return false;
+    if (end && date >= end) return false;
     return true;
-  });
-  const remittancePaidAmount = record => Number(record.net_amount ?? record.amount ?? 0);
-  const total = clientRecords.reduce((sum, record) => sum + remittancePaidAmount(record), 0);
-  const bank = clientRecords.filter(record => record.method === 'bank_transfer').reduce((sum, record) => sum + remittancePaidAmount(record), 0);
-  const cash = clientRecords.filter(record => ['cash', 'office_cash_collection', 'next_pickup_cash'].includes(record.method)).reduce((sum, record) => sum + Number(record.net_amount ?? record.amount ?? 0), 0);
-  setText('#remitTotal', money(total));
-  setText('#remitOnline', money(bank));
-  setText('#remitCash', money(cash));
-  const tbody = el('#panel-remittance table tbody');
-  if (tbody) {
-    tbody.innerHTML = clientRecords.length ? clientRecords.map(record => `
-      <tr>
-        <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5;">${formatDate(record.paid_at || record.created_at)}</td>
-        <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; font-family:'Courier New',monospace;">${escapeHtml(record.batch_number || 'Remittance')}</td>
-        <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; font-size:0.82rem; color:#6a6a6a;">${escapeHtml((record.order_numbers || record.order_ids || []).length ? (record.order_numbers || record.order_ids || []).join(', ') : 'Linked orders')}</td>
-        <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; text-align:right;">${money(record.gross_amount ?? record.amount)}</td>
-        <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; text-align:right; color:#e07a3a;">${money(record.deductions_amount)}</td>
-        <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; text-align:right; font-weight:700; color:#1F8F52;">${money(record.net_amount ?? record.amount)}</td>
-        <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5;"><span style="padding:0.25rem 0.7rem; background:#E8F3EC; color:#1F8F52; border-radius:10px; font-size:0.78rem; font-weight:700;">${escapeHtml(String(record.method || '').replaceAll('_', ' '))}</span></td>
-        <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; font-size:0.85rem; color:#6a6a6a;">${escapeHtml(record.reference || '—')}</td>
-        <td style="padding:0.9rem 1rem; border-bottom:1px solid #f5f5f5; text-align:center;"><span style="padding:0.3rem 0.8rem; background:#d4edda; color:#155724; border-radius:20px; font-size:0.78rem; font-weight:700;">${escapeHtml(record.status || 'paid')}</span></td>
-      </tr>
-    `).join('') : emptyRow(9, 'No remittance records have been posted yet.');
-  }
+  };
+
+  const periodOrders = codOrders().filter(order => inPeriod(new Date(order.created_at || 0)));
+  const collected = periodOrders.reduce((sum, order) => sum + collectionAmount(order), 0);
+
+  const remitted = allClientRemittanceRecords()
+    .filter(record => inPeriod(new Date(record.paid_at || record.created_at || 0)))
+    .reduce((sum, record) => sum + remittanceNetAmount(record), 0);
+
+  // "Owed to you" uses clientPayout() (the business's actual payout share
+  // of each order, same logic the real remittance run uses) rather than
+  // Collected minus Remitted, so VirtuDrop's own delivery-fee cut inside
+  // the gross collected amount is never counted as owed to the business.
+  const owed = periodOrders
+    .filter(order => order.remittance_status !== 'paid')
+    .reduce((sum, order) => sum + clientPayout(order), 0);
+
+  setText('#codStatementCollected', money(collected));
+  setText('#codStatementRemitted', money(remitted));
+  setText('#codStatementBalance', money(Math.max(owed, 0)));
 }
+
 
 function renderFailed() {
-  const failed = orders.filter(order => failedStatuses.includes(order.order_status));
+  const base = baseExceptionOrders();
+  const counts = { no_answer: 0, rescheduled: 0, cancelled: 0, address_issue: 0 };
+  base.forEach(order => {
+    const category = exceptionCategory(order);
+    if (counts[category] !== undefined) counts[category] += 1;
+  });
+  setText('#exceptionTabCountAll', base.length);
+  setText('#exceptionTabCountNoAnswer', counts.no_answer);
+  setText('#exceptionTabCountRescheduled', counts.rescheduled);
+  setText('#exceptionTabCountCancelled', counts.cancelled);
+  setText('#exceptionTabCountAddressIssue', counts.address_issue);
+
+  const filtered = filteredExceptionOrders();
+  const filtersActive = Boolean(exceptionSearchText || exceptionFilterDate || exceptionTab !== 'all');
+  const emptyMessage = exceptionTab === 'address_issue'
+    ? 'No address-issue exceptions yet — this category is ready and will populate once VirtuDrop starts flagging that outcome.'
+    : filtersActive ? 'No exceptions match your current filters.' : 'No delivery exceptions right now.';
+
   const tbody = el('#panel-failed table tbody');
-  if (!tbody) return;
-  tbody.innerHTML = failed.length ? failed.map(order => `
-    <tr>
-      <td style="padding:0.9rem 1rem; font-family:'Courier New',monospace; font-size:0.85rem; color:#1F8F52;">${escapeHtml(order.order_number)}</td>
-      <td style="padding:0.9rem 1rem;"><span class="business-customer-name">${escapeHtml(order.customer_name)}</span></td>
-      <td style="padding:0.9rem 1rem;">${escapeHtml(order.area_name || '—')}</td>
-      <td style="padding:0.9rem 1rem;">${formatDate(order.updated_at || order.created_at)}</td>
-      <td style="padding:0.9rem 1rem; font-size:0.88rem; color:#6a6a6a;">${escapeHtml(order.delivery_outcome_notes || 'Contact VirtuDrop to confirm next steps')}${order.redelivery_requested_date ? ` · Preferred date: ${escapeHtml(formatDate(order.redelivery_requested_date))}` : ''}</td>
-      <td style="padding:0.9rem 1rem; text-align:center;"><span style="padding:0.3rem 0.8rem; background:#fde8e8; color:#8b2020; border-radius:20px; font-size:0.78rem; font-weight:700;">${escapeHtml(deliveryOutcomeLabel(order))}</span></td>
-      <td style="padding:0.9rem 1rem; text-align:center;"><a href="contact.html" style="color:#1F8F52; font-weight:700;">Contact</a></td>
-    </tr>
-  `).join('') : emptyRow(7, 'No failed or rescheduled deliveries.');
+  if (tbody) tbody.innerHTML = filtered.length ? filtered.map(exceptionTableRow).join('') : emptyRow(7, emptyMessage);
+  const cards = el('#panel-failed .order-cards');
+  if (cards) cards.innerHTML = filtered.length ? filtered.map(exceptionCardHtml).join('') : `<p style="color:#6a6a6a;">${escapeHtml(emptyMessage)}</p>`;
+}
+
+/*
+ * Notifications page (#panel-notifications). Backed by the real
+ * `notifications` table -- populated by database triggers on order and
+ * delivery-link-draft updates, never by client-derived guesses. Every row
+ * already carries a `type` of 'delivery' | 'exception' | 'payment' (set by
+ * the trigger that inserted it), matching the three category tabs. The more
+ * specific icon/title per notification is derived from that type plus a
+ * keyword match on the message text, since the table doesn't carry a finer
+ * subtype column and the message templates are fixed and distinct enough to
+ * match reliably.
+ */
+function notifIconMeta(n) {
+  const msg = n.message || '';
+  if (n.type === 'payment') return { cls: 'payment', emoji: '$' };
+  if (n.type === 'delivery') {
+    if (msg.includes('shared their delivery location')) return { cls: 'location', emoji: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#122C2A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-7.58 7-12a7 7 0 1 0-14 0c0 4.42 7 12 7 12z"></path><circle cx="12" cy="9" r="2.3"></circle></svg>' };
+    return { cls: 'delivery', emoji: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#122C2A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10l2 4v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7z"></path><path d="M9 7V5h6v2"></path><path d="M12 11v5"></path><path d="M10 13h4"></path></svg>' };
+  }
+  if (msg.startsWith('Attempted delivery')) return { cls: 'failed', emoji: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#122C2A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"></path><path d="M12 10v4"></path><circle cx="12" cy="17" r="0.6" fill="#122C2A" stroke="none"></circle></svg>' };
+  if (msg.includes('rescheduled')) return { cls: 'rescheduled', emoji: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#122C2A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18"></path><path d="M8 3v4"></path><path d="M16 3v4"></path></svg>' };
+  if (msg.includes('returned to you')) return { cls: 'returned', emoji: '↩️' };
+  if (msg.includes('cancelled')) return { cls: 'cancelled', emoji: '✕' };
+  return { cls: 'delivery', emoji: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#122C2A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 1 1 12 0c0 3.2 1 5 2 6H4c1-1 2-2.8 2-6z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>' };
+}
+
+function notifTitle(n) {
+  const msg = n.message || '';
+  if (n.type === 'payment') return 'COD Collected';
+  if (n.type === 'delivery') {
+    return msg.includes('shared their delivery location') ? 'Location Received' : 'Delivery Completed';
+  }
+  if (msg.startsWith('Attempted delivery')) return 'Failed Attempt';
+  if (msg.includes('rescheduled')) return 'Delivery Rescheduled';
+  if (msg.includes('returned to you')) return 'Returned to Sender';
+  if (msg.includes('cancelled')) return 'Order Cancelled';
+  return 'Update';
+}
+
+function notifCounts() {
+  const counts = { all: notifications.length, delivery: 0, exception: 0, payment: 0 };
+  notifications.forEach(n => { if (counts[n.type] !== undefined) counts[n.type] += 1; });
+  return counts;
+}
+
+function filteredNotifications() {
+  const search = notifSearchText.trim().toLowerCase();
+  return notifications.filter(n => {
+    if (notifTab !== 'all' && n.type !== notifTab) return false;
+    if (search) {
+      const haystack = (notifTitle(n) + ' ' + (n.message || '')).toLowerCase();
+      if (!haystack.includes(search)) return false;
+    }
+    return true;
+  });
+}
+
+function notifGroupLabel(dateObj, todayKey, yesterdayKey) {
+  const key = dateObj.toDateString();
+  if (key === todayKey) return 'Today';
+  if (key === yesterdayKey) return 'Yesterday';
+  return dateObj.toLocaleDateString('en-TT', { weekday: 'long', month: 'short', day: 'numeric' });
+}
+
+function notifTimeOnly(value) {
+  if (!value) return '';
+  return new Date(value).toLocaleTimeString('en-TT', { hour: 'numeric', minute: '2-digit' });
+}
+
+function notifCardHtml(n) {
+  const icon = notifIconMeta(n);
+  const title = notifTitle(n);
+  const unread = !n.read;
+  return `
+    <div class="notif-card${unread ? ' unread' : ''}" onclick="openNotification('${n.id}')">
+      <div class="notif-icon ${icon.cls}">${icon.emoji}</div>
+      <div class="notif-card-body">
+        <div class="notif-card-top">
+          <div class="notif-card-title">${escapeHtml(title)}</div>
+          <div class="notif-card-time">${notifTimeOnly(n.created_at)}</div>
+        </div>
+        <div class="notif-card-message">${escapeHtml(n.message || '')}</div>
+      </div>
+      <button type="button" class="notif-card-dismiss" title="Clear this notification" onclick="event.stopPropagation(); clearNotification('${n.id}')">&times;</button>
+      <div class="notif-card-chevron">›</div>
+    </div>
+  `;
 }
 
 function renderNotifications() {
-  const card = el('#panel-notifications .card');
+  const counts = notifCounts();
+  setText('#notifTabCountAll', counts.all);
+  setText('#notifTabCountDelivery', counts.delivery);
+  setText('#notifTabCountException', counts.exception);
+  setText('#notifTabCountPayment', counts.payment);
+
+  const unreadCount = notifications.filter(n => !n.read).length;
+  setText('#notifSectionSub', notifications.length
+    ? `${unreadCount} unread · ${notifications.length} total.`
+    : 'No notifications yet.');
+
+  const card = el('#notifListCard');
   if (!card) return;
-  setText('#panel-notifications .section-sub', `${Math.min(orders.length, 5)} recent alert${orders.length === 1 ? '' : 's'}.`);
-  card.innerHTML = orders.length
-    ? orders.slice(0, 8).map(order => `
-      <div class="notif-item">
-        <div class="notif-dot-icon"></div>
-        <div>
-          <div class="notif-text"><strong>${escapeHtml(order.order_number)}</strong> is ${escapeHtml(statusLabel(order.order_status))} for ${escapeHtml(order.customer_name || 'your customer')}.</div>
-          <div class="notif-time">${formatDateTime(order.updated_at || order.created_at)}</div>
-        </div>
-      </div>
-    `).join('')
-    : '<p style="color:#6a6a6a;">No notifications yet.</p>';
+
+  const filtered = filteredNotifications();
+  const clearAllBtn = el('#notifClearAllBtn');
+  if (clearAllBtn) {
+    clearAllBtn.style.display = filtered.length ? '' : 'none';
+    clearAllBtn.textContent = filtered.length === notifications.length ? 'Clear All' : `Clear ${filtered.length} Shown`;
+  }
+  if (!filtered.length) {
+    card.innerHTML = `<p style="color:#6a6a6a;">${notifications.length ? 'No notifications match your current filters.' : "No notifications yet — you'll see updates here as your deliveries progress."}</p>`;
+    return;
+  }
+
+  const todayKey = new Date().toDateString();
+  const yesterdayKey = new Date(Date.now() - 86400000).toDateString();
+  let html = '';
+  let lastGroupLabel = null;
+  filtered.forEach(n => {
+    const groupLabel = notifGroupLabel(new Date(n.created_at), todayKey, yesterdayKey);
+    if (groupLabel !== lastGroupLabel) {
+      html += `<div class="notif-group-label">${escapeHtml(groupLabel)}</div>`;
+      lastGroupLabel = groupLabel;
+    }
+    html += notifCardHtml(n);
+  });
+  card.innerHTML = html;
 }
 
-function renderPlan() {
-  const plan = el('#panel-plan .plan-display');
-  if (plan) {
-    plan.innerHTML = `
-      <div class="plan-highlight">
-        <div class="plan-highlight-tier">📦 Business Account</div>
-        <div class="plan-highlight-name">${escapeHtml(business?.business_name || 'VirtuDrop Client')}</div>
-        <div class="plan-highlight-price"><strong>${escapeHtml(business?.status || 'active')}</strong></div>
-        <div style="margin-top:1rem; font-size:0.85rem; color:rgba(255,255,255,0.55); line-height:1.6;">
-          Delivery link: ${escapeHtml(business?.slug || '')}<br>
-          Pricing is confirmed by VirtuDrop based on your active plan and zones.
-        </div>
-      </div>
-      <div class="plan-usage">
-        <div class="plan-usage-label">Orders This Month</div>
-        <div class="plan-usage-count">${orders.filter(order => String(order.created_at || '').slice(0, 7) === new Date().toISOString().slice(0, 7)).length}</div>
-        <div class="plan-progress-bar" style="margin:0.8rem 0 0.4rem;">
-          <div class="plan-progress-fill" style="width:100%;"></div>
-        </div>
-        <div style="font-size:0.82rem; color:#aaa;">Plan limits will show here once billing cycles are enabled.</div>
-      </div>
-    `;
+// Tapping a notification marks it read (if unread) and -- when it's tied to
+// an order already loaded in this session -- opens that order's details, the
+// same modal the Order History/Active pages use. The one notification type
+// with no order_id (a customer sharing their delivery location against a
+// pending delivery-link request) sends the business to the Delivery Link
+// page instead, since that's where the underlying draft lives.
+window.openNotification = async function(id) {
+  const n = notifications.find(item => item.id === id);
+  if (!n) return;
+  if (!n.read) {
+    n.read = true;
+    renderNotifications();
+    updateNotificationBadge();
+    const { error } = await supabase.from('notifications').update({ read: true }).eq('id', id);
+    if (error) console.warn('Could not mark notification read:', error);
   }
-}
+  if (n.order_id && orders.some(order => order.id === n.order_id)) {
+    window.openOrderDetails(n.order_id);
+  } else if (n.type === 'delivery' && (n.message || '').includes('shared their delivery location')) {
+    window.switchPanel('delivery-link');
+  }
+};
+
+// Permanently removes one notification -- a quiet dismiss, no confirmation,
+// matching clearing a single notification on a phone.
+window.clearNotification = async function(id) {
+  notifications = notifications.filter(item => item.id !== id);
+  renderNotifications();
+  updateNotificationBadge();
+  const { error } = await supabase.from('notifications').delete().eq('id', id);
+  if (error) console.warn('Could not clear notification:', error);
+};
+
+// Clears whatever the current tab/search is showing -- same "acts on what's
+// filtered" rule the COD Records export uses -- so clearing from the
+// Payments tab only removes payment notifications, not everything.
+window.clearAllNotifications = async function() {
+  const toClear = filteredNotifications();
+  if (!toClear.length) return;
+  const scopeLabel = toClear.length === notifications.length ? 'all notifications' : `these ${toClear.length} notifications`;
+  if (!window.confirm(`Clear ${scopeLabel}? This cannot be undone.`)) return;
+  const ids = toClear.map(n => n.id);
+  notifications = notifications.filter(item => !ids.includes(item.id));
+  renderNotifications();
+  updateNotificationBadge();
+  const { error } = await supabase.from('notifications').delete().in('id', ids);
+  if (error) console.warn('Could not clear notifications:', error);
+};
 
 function renderSettings() {
-  setText('#settEmail', currentUser?.email || '');
   const first = el('#settFirstName');
   const last = el('#settLastName');
   const email = el('#settEmail');
@@ -2405,7 +3608,109 @@ function renderSettings() {
   if (first) first.value = profile?.first_name || '';
   if (last) last.value = profile?.last_name || '';
   if (email) email.value = currentUser?.email || '';
-  if (phone) phone.value = profile?.phone || '';
+  if (phone) phone.value = profile?.phone ? formatPhone(profile.phone) : '';
+
+  const businessName = el('#settBusinessName');
+  const businessType = el('#settBusinessType');
+  const contactName = el('#settContactName');
+  const contactPhone = el('#settContactPhone');
+  const contactEmail = el('#settContactEmail');
+  const pickupStreet = el('#settPickupStreet');
+  const pickupArea = el('#settPickupArea');
+  const pickupMapsLink = el('#settPickupMapsLink');
+  const pickupHours = el('#settPickupHours');
+  const remittanceFrequency = el('#settRemittanceFrequency');
+  if (businessName) businessName.value = business?.business_name || '';
+  if (businessType) businessType.value = business?.business_type || '';
+  if (contactName) contactName.value = business?.contact_name || '';
+  if (contactPhone) contactPhone.value = business?.phone ? formatPhone(business.phone) : '';
+  if (contactEmail) contactEmail.value = business?.email || '';
+  if (pickupStreet) pickupStreet.value = business?.default_pickup_street_name || '';
+  if (pickupArea) pickupArea.value = business?.default_pickup_area_name || '';
+  if (pickupMapsLink) pickupMapsLink.value = business?.default_pickup_maps_link || '';
+  if (pickupHours) pickupHours.value = business?.default_pickup_hours || '';
+  if (remittanceFrequency) remittanceFrequency.value = business?.remittance_frequency || '';
+
+  // Password fields are never pre-filled -- always start blank.
+  if (el('#settCurrentPass')) el('#settCurrentPass').value = '';
+  if (el('#settNewPass')) el('#settNewPass').value = '';
+  if (el('#settConfirmPass')) el('#settConfirmPass').value = '';
+}
+
+async function saveSettingsForm(event) {
+  event.preventDefault();
+  if (!business?.id) return window.vdNotify('Settings Not Ready', 'Business account is still loading.', 'warning');
+
+  const businessName = el('#settBusinessName')?.value.trim() || '';
+  if (!businessName) return window.vdNotify('Business Name Required', 'Enter your business name.', 'warning');
+
+  const saveBtn = el('#settSaveBtn');
+  if (saveBtn) saveBtn.disabled = true;
+
+  const { error } = await supabase.rpc('business_update_settings', {
+    p_business_name: businessName,
+    p_business_type: el('#settBusinessType')?.value || null,
+    p_contact_name: el('#settContactName')?.value.trim() || null,
+    p_contact_phone: formatPhone(el('#settContactPhone')?.value.trim() || '') || null,
+    p_contact_email: el('#settContactEmail')?.value.trim() || null,
+    p_pickup_street_name: el('#settPickupStreet')?.value.trim() || null,
+    p_pickup_area_name: el('#settPickupArea')?.value.trim() || null,
+    p_pickup_maps_link: el('#settPickupMapsLink')?.value.trim() || null,
+    p_pickup_hours: el('#settPickupHours')?.value.trim() || null,
+    p_remittance_frequency: el('#settRemittanceFrequency')?.value || null,
+    p_first_name: el('#settFirstName')?.value.trim() || null,
+    p_last_name: el('#settLastName')?.value.trim() || null,
+    p_personal_phone: formatPhone(el('#settPhone')?.value.trim() || '') || null
+  });
+
+  if (saveBtn) saveBtn.disabled = false;
+  if (error) {
+    window.vdNotify('Settings Not Saved', error.message || 'Could not save your settings.', 'error');
+    return;
+  }
+
+  await loadBusinessData();
+  window.switchPanel('settings');
+  window.vdNotify('Settings Saved', 'Your business profile was updated.', 'success');
+}
+
+async function saveSettingsPassword(event) {
+  event.preventDefault();
+  const currentPassword = el('#settCurrentPass')?.value || '';
+  const newPassword = el('#settNewPass')?.value || '';
+  const confirmPassword = el('#settConfirmPass')?.value || '';
+
+  if (!currentPassword || !newPassword) return window.vdNotify('Password Required', 'Enter your current password and a new password.', 'warning');
+  if (newPassword.length < 8) return window.vdNotify('Password Too Short', 'New password must be at least 8 characters.', 'warning');
+  if (newPassword !== confirmPassword) return window.vdNotify('Passwords Do Not Match', 'New password and confirmation must match.', 'warning');
+
+  const passwordBtn = el('#settPasswordBtn');
+  if (passwordBtn) passwordBtn.disabled = true;
+
+  // Re-verifies the current password before changing it, rather than
+  // trusting the open session alone -- signInWithPassword re-authenticates
+  // without disturbing the existing session if it succeeds.
+  const { error: reauthError } = await supabase.auth.signInWithPassword({
+    email: currentUser?.email || '',
+    password: currentPassword
+  });
+  if (reauthError) {
+    if (passwordBtn) passwordBtn.disabled = false;
+    window.vdNotify('Current Password Incorrect', 'That current password is not correct.', 'error');
+    return;
+  }
+
+  const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+  if (passwordBtn) passwordBtn.disabled = false;
+  if (updateError) {
+    window.vdNotify('Password Not Changed', updateError.message || 'Could not update your password.', 'error');
+    return;
+  }
+
+  if (el('#settCurrentPass')) el('#settCurrentPass').value = '';
+  if (el('#settNewPass')) el('#settNewPass').value = '';
+  if (el('#settConfirmPass')) el('#settConfirmPass').value = '';
+  window.vdNotify('Password Updated', 'Your password was changed successfully.', 'success');
 }
 
 function deliveryDraftLink(token) {
@@ -2525,6 +3830,43 @@ function resetDeliveryLinkDraftForm() {
 }
 window.resetDeliveryLinkDraftForm = resetDeliveryLinkDraftForm;
 
+// Shared by both the desktop table row and the mobile card below, so the
+// Copy/WhatsApp/Review/Cancel buttons for a delivery-link draft are built
+// in exactly one place.
+function deliveryLinkDraftActionsHtml(draft) {
+  const canCancel = draft.status === 'draft_created' || draft.status === 'customer_completed';
+  const canReview = draft.status === 'customer_completed';
+  return '<div style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-top:0.65rem;">'
+    + '<button type="button" class="btn btn-ghost" style="padding:0.45rem 0.7rem; font-size:0.82rem;" onclick="event.stopPropagation(); copyDraftDeliveryLink(\'' + draft.id + '\')">Copy</button>'
+    + (['draft_created', 'customer_completed'].includes(draft.status) ? '<button type="button" class="btn btn-primary" style="padding:0.45rem 0.7rem; font-size:0.82rem;" onclick="event.stopPropagation(); sendDraftDeliveryLinkWhatsApp(\'' + draft.id + '\')">WhatsApp</button>' : '')
+    + (canReview ? '<button type="button" class="btn btn-primary" style="padding:0.45rem 0.7rem; font-size:0.82rem;" onclick="event.stopPropagation(); openDeliveryLinkReview(\'' + draft.id + '\')">Review</button>' : '')
+    + (canCancel ? '<button type="button" class="btn btn-ghost" style="padding:0.45rem 0.7rem; font-size:0.82rem;" onclick="event.stopPropagation(); cancelDraftDeliveryLink(\'' + draft.id + '\')">Cancel</button>' : '')
+    + '</div>';
+}
+
+// Mobile-card twin of the Delivery Links table row below -- same fields
+// (item/link, amount, status, customer, actions) stacked for small screens,
+// reusing the .order-card markup/CSS already used elsewhere in the app.
+function deliveryLinkCardHtml(draft) {
+  const link = deliveryDraftLink(draft.link_token);
+  return `
+    <div class="order-card">
+      <div class="order-card-head">
+        <span class="order-card-num" style="font-size:0.84rem;">${escapeHtml(draft.item_name)}</span>
+        <div class="order-card-head-right">
+          <span class="order-card-cost" style="font-size:0.84rem;">${money(draft.package_amount)}</span>
+        </div>
+      </div>
+      <div class="order-card-line" style="word-break:break-all;">${escapeHtml(link)}</div>
+      <div class="order-card-name-row">
+        ${deliveryLinkStatusBadge(draft.status)}
+        ${draft.customer_name ? `<span class="order-card-line" style="margin:0;">${escapeHtml(draft.customer_name)}</span>` : ''}
+      </div>
+      ${deliveryLinkDraftActionsHtml(draft)}
+    </div>
+  `;
+}
+
 function renderDeliveryLink() {
   renderLinkCatalogSelector();
   const body = el('#deliveryLinkDraftsBody');
@@ -2536,52 +3878,73 @@ function renderDeliveryLink() {
     .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
   body.innerHTML = rows.map(draft => {
     const link = deliveryDraftLink(draft.link_token);
-    const canCancel = draft.status === 'draft_created' || draft.status === 'customer_completed';
-    const canReview = draft.status === 'customer_completed';
-    const actions = '<div style="display:flex; gap:0.45rem; flex-wrap:wrap; margin-top:0.65rem;">'
-      + '<button type="button" class="btn btn-ghost" style="padding:0.45rem 0.7rem; font-size:0.82rem;" onclick="copyDraftDeliveryLink(\'' + draft.id + '\')">Copy</button>'
-      + (['draft_created', 'customer_completed'].includes(draft.status) ? '<button type="button" class="btn btn-primary" style="padding:0.45rem 0.7rem; font-size:0.82rem;" onclick="sendDraftDeliveryLinkWhatsApp(\'' + draft.id + '\')">WhatsApp</button>' : '')
-      + (canReview ? '<button type="button" class="btn btn-primary" style="padding:0.45rem 0.7rem; font-size:0.82rem;" onclick="openDeliveryLinkReview(\'' + draft.id + '\')">Review</button>' : '')
-      + (canCancel ? '<button type="button" class="btn btn-ghost" style="padding:0.45rem 0.7rem; font-size:0.82rem;" onclick="cancelDraftDeliveryLink(\'' + draft.id + '\')">Cancel</button>' : '')
-      + '</div>';
+    const actions = deliveryLinkDraftActionsHtml(draft);
     return '<tr>'
       + '<td style="padding:0.9rem 1rem; border-bottom:1px solid #f0f0f0; vertical-align:top;"><div style="font-weight:700; color:#1a1a1a;">' + escapeHtml(draft.item_name) + '</div><div style="font-size:0.78rem; color:#6a6a6a; word-break:break-all; margin-top:0.2rem;">' + escapeHtml(link) + '</div>' + actions + '</td>'
       + '<td style="padding:0.9rem 1rem; border-bottom:1px solid #f0f0f0; text-align:right; vertical-align:top; font-weight:700;">' + money(draft.package_amount) + '</td>'
       + '<td style="padding:0.9rem 1rem; border-bottom:1px solid #f0f0f0; vertical-align:top;">' + deliveryLinkStatusBadge(draft.status) + (draft.customer_name ? '<div style="font-size:0.78rem; color:#6a6a6a; margin-top:0.25rem;">' + escapeHtml(draft.customer_name) + '</div>' : '') + '</td>'
       + '</tr>';
   }).join('') || '<tr><td colspan="3" style="padding:1rem; color:#6a6a6a;">No delivery links match this view.</td></tr>';
+  const cardsEl = el('#deliveryLinkDraftsCards');
+  if (cardsEl) cardsEl.innerHTML = rows.length ? rows.map(deliveryLinkCardHtml).join('') : '<p style="color:#6a6a6a;">No delivery links match this view.</p>';
 }
 
-function catalogStatusBadge(item) {
-  const cls = item.active ? 'delivered' : 'cancelled';
-  return '<span class="status-badge ' + cls + '">' + (item.active ? 'Active' : 'Inactive') + '</span>';
+// Kebab menu reuses the same .order-kebab/.order-kebab-menu markup and
+// toggleOrderKebabMenu()/closeOrderKebabMenus() JS as the order cards --
+// one open/close mechanism for every kebab menu in the app, not a second one.
+function catalogItemKebabMenu(item) {
+  return `
+    <div class="order-kebab">
+      <button type="button" class="order-kebab-btn" title="More actions" onclick="event.stopPropagation(); toggleOrderKebabMenu(this)">⋮</button>
+      <div class="order-kebab-menu">
+        <button type="button" class="kebab-menu-item" onclick="event.stopPropagation(); closeOrderKebabMenus(); editCatalogItem('${item.id}')">Edit Item</button>
+        <button type="button" class="kebab-menu-item" onclick="event.stopPropagation(); closeOrderKebabMenus(); toggleCatalogItem('${item.id}')">${item.active ? 'Deactivate' : 'Activate'}</button>
+        <button type="button" class="kebab-menu-item" onclick="event.stopPropagation(); closeOrderKebabMenus(); duplicateCatalogItem('${item.id}')">Duplicate</button>
+        <button type="button" class="kebab-menu-item danger" onclick="event.stopPropagation(); closeOrderKebabMenus(); deleteCatalogItem('${item.id}')">Delete</button>
+      </div>
+    </div>
+  `;
 }
+
+function catalogItemCardHtml(item) {
+  const notes = item.additional_notes ? `<div class="catalog-item-notes">${escapeHtml(item.additional_notes)}</div>` : '';
+  return `
+    <div class="catalog-item-card">
+      <div class="catalog-item-info">
+        <div class="catalog-item-name">${escapeHtml(item.item_name)}</div>
+        ${notes}
+        <div class="catalog-item-status"><span class="catalog-status-dot ${item.active ? 'active' : ''}"></span>${item.active ? 'Active' : 'Inactive'}</div>
+      </div>
+      <div class="catalog-item-price">${money(item.item_cost)}</div>
+      ${catalogItemKebabMenu(item)}
+    </div>
+  `;
+}
+
+const catalogSortComparators = {
+  name_asc: (a, b) => String(a.item_name || '').localeCompare(String(b.item_name || '')),
+  price_asc: (a, b) => Number(a.item_cost || 0) - Number(b.item_cost || 0),
+  price_desc: (a, b) => Number(b.item_cost || 0) - Number(a.item_cost || 0)
+};
 
 function renderCatalog() {
-  const body = el('#catalogItemsBody');
-  if (!body) return;
+  const list = el('#catalogItemsList');
+  if (!list) return;
   const search = String(el('#catalogSearch')?.value || '').trim().toLowerCase();
   const status = el('#catalogStatusFilter')?.value || 'active';
-  const rows = catalogItems
+  const sort = el('#catalogSortFilter')?.value || 'name_asc';
+  const items = catalogItems
     .filter(item => {
       if (status === 'active' && !item.active) return false;
       if (status === 'inactive' && item.active) return false;
       if (!search) return true;
       return [item.item_name, item.additional_notes].some(value => String(value || '').toLowerCase().includes(search));
     })
-    .sort((a, b) => String(a.item_name || '').localeCompare(String(b.item_name || '')));
+    .sort(catalogSortComparators[sort] || catalogSortComparators.name_asc);
 
-  body.innerHTML = rows.map(item => {
-    const notes = item.additional_notes ? '<div style="font-size:0.78rem; color:#6a6a6a; margin-top:0.2rem;">' + escapeHtml(item.additional_notes) + '</div>' : '';
-    return '<tr data-catalog-item-id="' + item.id + '">'
-      + '<td style="padding:0.9rem 1rem; border-bottom:1px solid #f0f0f0; vertical-align:top;"><div style="font-weight:700; color:#1a1a1a;">' + escapeHtml(item.item_name) + '</div>' + notes + '</td>'
-      + '<td style="padding:0.9rem 1rem; border-bottom:1px solid #f0f0f0; text-align:right; vertical-align:top; font-weight:700;">' + money(item.item_cost) + '</td>'
-      + '<td style="padding:0.9rem 1rem; border-bottom:1px solid #f0f0f0; vertical-align:top;">' + catalogStatusBadge(item) + '</td>'
-      + '<td style="padding:0.9rem 1rem; border-bottom:1px solid #f0f0f0; text-align:right; vertical-align:top; white-space:nowrap;">'
-      + '<button type="button" class="btn btn-ghost" style="padding:0.45rem 0.75rem; font-size:0.82rem;" onclick="editCatalogItem(\'' + item.id + '\')">Edit</button> '
-      + '<button type="button" class="btn btn-ghost" style="padding:0.45rem 0.75rem; font-size:0.82rem;" onclick="toggleCatalogItem(\'' + item.id + '\')">' + (item.active ? 'Deactivate' : 'Activate') + '</button>'
-      + '</td></tr>';
-  }).join('') || '<tr><td colspan="4" style="padding:1rem; color:#6a6a6a;">No catalog items match this view.</td></tr>';
+  list.innerHTML = items.length
+    ? items.map(catalogItemCardHtml).join('')
+    : '<p style="color:#6a6a6a;">No catalog items match this view.</p>';
 }
 
 window.renderCatalog = renderCatalog;
@@ -2688,6 +4051,285 @@ window.clearOrderCatalogSelection = function() {
   renderOrderCatalogSelector();
 };
 
+window.clearOrderCatalogSearchText = function() {
+  const field = el('#orderCatalogSearch');
+  if (field) field.value = '';
+  renderOrderCatalogSelector();
+  field?.focus();
+};
+
+// ── Repeat-customer autocomplete (New Order form) ──────────────────────
+// Orders don't have a separate "customers" table, so previous customers
+// are worked out from past orders: one entry per phone number (falling
+// back to name when a phone isn't on file), keeping the most recent
+// details on file for each.
+function previousCustomersList() {
+  const byKey = new Map();
+  orders.forEach(order => {
+    const name = String(order.customer_name || '').trim();
+    if (!name) return;
+    const digits = String(order.customer_phone || '').replace(/\D/g, '');
+    const key = digits || name.toLowerCase();
+    const existing = byKey.get(key);
+    const createdAt = order.created_at || '';
+    if (!existing || String(createdAt) > String(existing.created_at || '')) {
+      byKey.set(key, {
+        name,
+        phone: order.customer_phone || '',
+        house_number: order.house_number || '',
+        street_name: order.street_name || '',
+        area_name: order.area_name || '',
+        maps_link: order.maps_link || '',
+        created_at: createdAt
+      });
+    }
+  });
+  return [...byKey.values()].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+}
+
+window.renderCustomerSuggestions = function() {
+  const field = el('#recipientName');
+  const box = el('#recipientNameSuggestions');
+  if (!field || !box) return;
+  const search = field.value.trim().toLowerCase();
+  const searchDigits = search.replace(/\D/g, '');
+  const list = previousCustomersList();
+  const matches = (search
+    ? list.filter(customer => customer.name.toLowerCase().includes(search)
+      || (searchDigits && customer.phone.replace(/\D/g, '').includes(searchDigits)))
+    : list
+  ).slice(0, 6);
+
+  window.__previousCustomerMatches = matches;
+  if (!matches.length) {
+    box.classList.remove('open');
+    box.innerHTML = '';
+    return;
+  }
+
+  box.innerHTML = matches.map((customer, index) => {
+    const area = customer.area_name || customer.street_name || '';
+    return '<button type="button" class="customer-suggest-item" onclick="selectPreviousCustomer(' + index + ')">'
+      + '<span class="customer-suggest-name">' + escapeHtml(customer.name) + '</span>'
+      + '<span class="customer-suggest-meta">' + escapeHtml(formatPhone(customer.phone)) + (area ? ' · ' + escapeHtml(area) : '') + '</span>'
+      + '</button>';
+  }).join('');
+  box.classList.add('open');
+};
+
+window.hideCustomerSuggestionsSoon = function() {
+  // Short delay so a click on a suggestion (which blurs the name field
+  // first) still registers before the dropdown is hidden.
+  setTimeout(() => { el('#recipientNameSuggestions')?.classList.remove('open'); }, 150);
+};
+
+window.selectPreviousCustomer = function(index) {
+  const customer = (window.__previousCustomerMatches || [])[index];
+  if (!customer) return;
+
+  if (el('#recipientName')) el('#recipientName').value = customer.name;
+
+  if (el('#recipientPhone')) {
+    let digits = String(customer.phone || '').replace(/\D/g, '');
+    if (digits.length === 11 && digits.startsWith('1868')) digits = digits.slice(4);
+    else if (digits.length === 10 && digits.startsWith('868')) digits = digits.slice(3);
+    el('#recipientPhone').value = digits.length > 3 ? digits.slice(0, 3) + '-' + digits.slice(3, 7) : digits;
+  }
+
+  // Still fully editable afterwards -- this only prefills the fields.
+  if (customer.maps_link) {
+    if (el('#mapsLink')) el('#mapsLink').value = customer.maps_link;
+    const shareBtn = all('.loc-tab').find(button => button.getAttribute('onclick')?.includes("'share'"));
+    if (typeof window.switchLocTab === 'function') window.switchLocTab('share', shareBtn);
+  } else if (customer.street_name || customer.area_name) {
+    if (el('#houseNum')) el('#houseNum').value = customer.house_number || '';
+    if (el('#streetName')) el('#streetName').value = customer.street_name || '';
+    if (el('#areaName')) el('#areaName').value = customer.area_name || '';
+    const manualBtn = all('.loc-tab').find(button => button.getAttribute('onclick')?.includes("'manual'"));
+    if (typeof window.switchLocTab === 'function') window.switchLocTab('manual', manualBtn);
+  }
+
+  el('#recipientNameSuggestions')?.classList.remove('open');
+  updateBizEstimate();
+};
+
+// ── Catalog item editor for an already-submitted order (Edit Order form) ──
+// Mirrors the New Order form's catalog selector/quantity pattern above, but
+// scoped to its own state (editCatalogSelection / editCustomItems) so it
+// never touches the New Order form's selections.
+function selectedEditCatalogItems() {
+  return [...editCatalogSelection.entries()]
+    .map(([itemId, quantity]) => {
+      const item = catalogItems.find(row => row.id === itemId && row.active);
+      return item ? { item, quantity: Math.max(Number(quantity) || 1, 1) } : null;
+    })
+    .filter(Boolean);
+}
+
+function editCatalogItemsTotal() {
+  return selectedEditCatalogItems().reduce((sum, entry) => sum + Number(entry.item.item_cost || 0) * entry.quantity, 0);
+}
+
+// Rebuilds the single text line that gets saved (as "Package: ..." inside
+// customer_notes, same as the New Order form), from the current catalog
+// selections plus any "Other Items" entries.
+function editItemsDescriptionText() {
+  const catalogText = selectedEditCatalogItems()
+    .map(entry => entry.item.item_name + (entry.quantity > 1 ? ' x' + entry.quantity : ''));
+  const customText = editCustomItems
+    .filter(row => row.text.trim())
+    .map(row => row.text.trim() + (row.quantity > 1 ? ' x' + row.quantity : ''));
+  return [...catalogText, ...customText].join(', ');
+}
+
+// Best-effort only: a submitted order's items live as one text line, not a
+// linked list of catalog items, so re-opening it for edit can't always know
+// for certain which catalog items were originally picked. Each comma
+// -separated segment that matches an active catalog item's name (optionally
+// with a trailing "xN") is restored into the catalog selector; anything
+// left over becomes an editable "Other Item" line, so nothing already on
+// the order is ever lost or silently dropped.
+function seedEditItemsFromText(text) {
+  editCatalogSelection.clear();
+  editCustomItems = [];
+  const segments = String(text || '').split(',').map(part => part.trim()).filter(Boolean);
+  segments.forEach(segment => {
+    const match = segment.match(/^(.*)\sx(\d+)$/i);
+    const name = (match ? match[1] : segment).trim();
+    const quantity = match ? Math.max(parseInt(match[2], 10) || 1, 1) : 1;
+    const catalogMatch = catalogItems.find(row => row.active && String(row.item_name || '').toLowerCase() === name.toLowerCase());
+    if (catalogMatch) {
+      editCatalogSelection.set(catalogMatch.id, quantity);
+    } else {
+      editCustomItems.push({ uid: editCustomItemUidSeq++, text: segment, quantity: 1 });
+    }
+  });
+}
+
+function renderEditCatalogSelector() {
+  const target = el('#editCatalogSelector');
+  const selectedTarget = el('#editCatalogSelected');
+  const customTarget = el('#editCustomItemsList');
+  const totalEl = el('#editCatalogTotal');
+  if (!target || !selectedTarget) return;
+
+  const search = String(el('#editCatalogSearch')?.value || '').trim().toLowerCase();
+  const available = catalogItems
+    .filter(item => item.active)
+    .filter(item => !search || [item.item_name, item.additional_notes].some(value => String(value || '').toLowerCase().includes(search)))
+    .sort((a, b) => String(a.item_name || '').localeCompare(String(b.item_name || '')))
+    .slice(0, 18);
+
+  target.innerHTML = available.map(item => {
+    const selected = editCatalogSelection.has(item.id);
+    return '<button type="button" class="btn" style="justify-content:space-between; padding:0.75rem 0.85rem; border-color:' + (selected ? '#1F8F52' : '#dcecea') + '; background:' + (selected ? '#E8F3EC' : '#ffffff') + '; color:#122C2A; text-align:left;" onclick="toggleEditCatalogItem(\'' + item.id + '\')">'
+      + '<span style="min-width:0;"><span style="display:block; font-weight:700; overflow-wrap:anywhere;">' + escapeHtml(item.item_name) + '</span><span style="display:block; font-size:0.78rem; color:#6a6a6a;">' + money(item.item_cost) + '</span></span>'
+      + '<span style="font-weight:800; color:#1F8F52;">' + (selected ? '✓' : '+') + '</span>'
+      + '</button>';
+  }).join('') || '<div style="padding:0.8rem; color:#6a6a6a; background:#fff; border:1px solid #edf3f2; border-radius:8px;">No active catalog items found.</div>';
+
+  const selected = selectedEditCatalogItems();
+  selectedTarget.innerHTML = selected.map(entry => {
+    const item = entry.item;
+    return '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.65rem 0.75rem; background:#ffffff; border:1px solid #dcecea; border-radius:8px; flex-wrap:wrap;">'
+      + '<div style="font-weight:700; color:#1a1a1a;">' + escapeHtml(item.item_name) + '<div style="font-size:0.78rem; color:#6a6a6a; font-weight:500;">' + money(item.item_cost) + ' each</div></div>'
+      + '<div style="display:flex; align-items:center; gap:0.5rem;"><label style="font-size:0.78rem; color:#6a6a6a;">Qty</label><input class="input" type="number" min="1" step="1" value="' + entry.quantity + '" style="width:82px; padding:0.55rem 0.65rem;" onchange="setEditCatalogQuantity(\'' + item.id + '\', this.value, true)" oninput="setEditCatalogQuantity(\'' + item.id + '\', this.value, false)"><button type="button" class="btn btn-ghost" style="padding:0.45rem 0.65rem; font-size:0.82rem;" onclick="removeEditCatalogItem(\'' + item.id + '\')" aria-label="Remove item">&times;</button></div>'
+      + '</div>';
+  }).join('');
+
+  if (customTarget) {
+    customTarget.innerHTML = editCustomItems.length
+      ? editCustomItems.map(row => {
+        return '<div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">'
+          + '<input class="input" type="text" value="' + escapeHtml(row.text) + '" placeholder="Item name" style="flex:1; min-width:150px;" onchange="setEditCustomItemText(' + row.uid + ', this.value)">'
+          + '<label style="font-size:0.78rem; color:#6a6a6a;">Qty</label><input class="input" type="number" min="1" step="1" value="' + row.quantity + '" style="width:72px; padding:0.55rem 0.6rem;" onchange="setEditCustomItemQuantity(' + row.uid + ', this.value)">'
+          + '<button type="button" class="btn btn-ghost" style="padding:0.45rem 0.65rem; font-size:0.82rem;" onclick="removeEditCustomItem(' + row.uid + ')" aria-label="Remove item">&times;</button>'
+          + '</div>';
+      }).join('')
+      : '<div style="font-size:0.8rem; color:#9aa6a4;">No other items added.</div>';
+  }
+
+  const catalogTotal = editCatalogItemsTotal();
+  if (totalEl) {
+    totalEl.textContent = selected.length
+      ? 'Catalog items total: ' + money(catalogTotal) + (editCustomItems.length ? ' (Other Items are priced manually, via the Package Amount below)' : '')
+      : (editCustomItems.length ? 'Other Items are priced manually -- set the Package Amount below.' : 'No catalog items selected.');
+  }
+
+  // Keep Package Amount in step with catalog selections, same rule the New
+  // Order form uses for its own amount field -- still a plain number input,
+  // so it can always be adjusted by hand afterwards (e.g. to add the cost
+  // of any Other Items, which have no catalog price to total automatically).
+  if (selected.length && el('#editPackageValue')) {
+    el('#editPackageValue').value = catalogTotal.toFixed(2);
+  }
+  syncBusinessEditSummary();
+}
+window.renderEditCatalogSelector = renderEditCatalogSelector;
+
+window.toggleEditCatalogItem = function(itemId) {
+  if (editCatalogSelection.has(itemId)) editCatalogSelection.delete(itemId);
+  else editCatalogSelection.set(itemId, 1);
+  renderEditCatalogSelector();
+};
+
+window.setEditCatalogQuantity = function(itemId, value, commit) {
+  if (!editCatalogSelection.has(itemId)) return;
+  if (commit) {
+    const quantity = Math.max(parseInt(value, 10) || 1, 1);
+    editCatalogSelection.set(itemId, quantity);
+    renderEditCatalogSelector();
+    return;
+  }
+  // Still typing: only accept fully-typed positive numbers, and update the
+  // total/amount live without re-rendering the input itself -- same
+  // cursor-safety reasoning as the New Order form's quantity field.
+  const parsed = parseInt(value, 10);
+  if (Number.isFinite(parsed) && parsed > 0) {
+    editCatalogSelection.set(itemId, parsed);
+    const catalogTotal = editCatalogItemsTotal();
+    const totalEl = el('#editCatalogTotal');
+    if (totalEl) totalEl.textContent = 'Catalog items total: ' + money(catalogTotal) + (editCustomItems.length ? ' (Other Items are priced manually, via the Package Amount below)' : '');
+    if (el('#editPackageValue')) el('#editPackageValue').value = catalogTotal.toFixed(2);
+    syncBusinessEditSummary();
+  }
+};
+
+window.removeEditCatalogItem = function(itemId) {
+  editCatalogSelection.delete(itemId);
+  renderEditCatalogSelector();
+};
+
+window.clearEditCatalogSearchText = function() {
+  const field = el('#editCatalogSearch');
+  if (field) field.value = '';
+  renderEditCatalogSelector();
+  field?.focus();
+};
+
+window.addEditCustomItem = function() {
+  editCustomItems.push({ uid: editCustomItemUidSeq++, text: '', quantity: 1 });
+  renderEditCatalogSelector();
+  const inputs = document.querySelectorAll('#editCustomItemsList input[type="text"]');
+  inputs[inputs.length - 1]?.focus();
+};
+
+window.setEditCustomItemText = function(uid, value) {
+  const row = editCustomItems.find(item => item.uid === uid);
+  if (row) row.text = value;
+  syncBusinessEditSummary();
+};
+
+window.setEditCustomItemQuantity = function(uid, value) {
+  const row = editCustomItems.find(item => item.uid === uid);
+  if (row) row.quantity = Math.max(parseInt(value, 10) || 1, 1);
+};
+
+window.removeEditCustomItem = function(uid) {
+  editCustomItems = editCustomItems.filter(item => item.uid !== uid);
+  renderEditCatalogSelector();
+};
+
 function resetCatalogForm() {
   const form = el('#catalogItemForm');
   form?.reset();
@@ -2698,17 +4340,59 @@ function resetCatalogForm() {
 
 window.resetCatalogForm = resetCatalogForm;
 
+window.openCatalogAddModal = function() {
+  resetCatalogForm();
+  el('#catalogAddModal')?.classList.add('active');
+};
+
+window.closeCatalogAddModal = function() {
+  el('#catalogAddModal')?.classList.remove('active');
+  resetCatalogForm();
+};
+
 window.editCatalogItem = function(itemId) {
   const item = catalogItems.find(row => row.id === itemId);
-  if (!item) return;
-  if (el('#catalogItemId')) el('#catalogItemId').value = item.id;
-  if (el('#catalogItemName')) el('#catalogItemName').value = item.item_name || '';
-  if (el('#catalogItemCost')) el('#catalogItemCost').value = Number(item.item_cost || 0).toFixed(2);
-  if (el('#catalogItemNotes')) el('#catalogItemNotes').value = item.additional_notes || '';
-  if (el('#catalogItemActive')) el('#catalogItemActive').value = item.active ? 'true' : 'false';
-  setText('#catalogSaveBtn', 'Update Item');
-  window.switchPanel('catalog');
+  const modal = el('#catalogEditModal');
+  if (!item || !modal) return;
+  if (el('#catalogEditItemId')) el('#catalogEditItemId').value = item.id;
+  if (el('#catalogEditItemName')) el('#catalogEditItemName').value = item.item_name || '';
+  if (el('#catalogEditItemCost')) el('#catalogEditItemCost').value = Number(item.item_cost || 0).toFixed(2);
+  if (el('#catalogEditItemNotes')) el('#catalogEditItemNotes').value = item.additional_notes || '';
+  if (el('#catalogEditItemActive')) el('#catalogEditItemActive').value = item.active ? 'true' : 'false';
+  modal.classList.add('active');
 };
+
+window.closeCatalogEditModal = function() {
+  el('#catalogEditModal')?.classList.remove('active');
+};
+
+async function saveCatalogEditItem(event) {
+  event.preventDefault();
+  if (!business?.id) return window.vdNotify('Catalog Not Ready', 'Business account is still loading.', 'warning');
+  const itemId = el('#catalogEditItemId')?.value || '';
+  if (!itemId) return window.closeCatalogEditModal();
+  const itemName = el('#catalogEditItemName')?.value.trim() || '';
+  const itemCost = Number(el('#catalogEditItemCost')?.value || 0);
+  const additionalNotes = el('#catalogEditItemNotes')?.value.trim() || null;
+  const active = el('#catalogEditItemActive')?.value !== 'false';
+  if (!itemName) return window.vdNotify('Catalog Item Required', 'Enter an item name.', 'warning');
+  if (!Number.isFinite(itemCost) || itemCost < 0) return window.vdNotify('Catalog Cost Required', 'Enter a valid item cost.', 'warning');
+
+  const payload = { item_name: itemName, item_cost: itemCost, additional_notes: additionalNotes, active };
+  const { error } = await supabase
+    .from('business_catalog_items')
+    .update(payload)
+    .eq('id', itemId)
+    .eq('business_client_id', business.id);
+  if (error) {
+    window.vdNotify('Catalog Not Saved', error.message || 'Could not save catalog item.', 'error');
+    return;
+  }
+  window.closeCatalogEditModal();
+  await loadBusinessData();
+  window.switchPanel('catalog');
+  window.vdNotify('Catalog Saved', itemName + ' was updated.', 'success');
+}
 
 window.toggleCatalogItem = async function(itemId) {
   const item = catalogItems.find(row => row.id === itemId);
@@ -2724,6 +4408,47 @@ window.toggleCatalogItem = async function(itemId) {
   }
   await loadBusinessData();
   window.switchPanel('catalog');
+};
+
+window.duplicateCatalogItem = async function(itemId) {
+  const item = catalogItems.find(row => row.id === itemId);
+  if (!item || !business?.id) return;
+  const payload = {
+    business_client_id: business.id,
+    item_name: (item.item_name || 'Item') + ' (Copy)',
+    item_cost: item.item_cost,
+    additional_notes: item.additional_notes,
+    active: item.active
+  };
+  const { error } = await supabase.from('business_catalog_items').insert(payload);
+  if (error) {
+    window.vdNotify('Catalog Not Duplicated', error.message || 'Could not duplicate catalog item.', 'error');
+    return;
+  }
+  await loadBusinessData();
+  window.switchPanel('catalog');
+  window.vdNotify('Catalog Item Duplicated', (item.item_name || 'Item') + ' was duplicated.', 'success');
+};
+
+// A real, permanent delete -- gated by an explicit confirm() in the browser
+// (the same pattern used elsewhere for cancelling orders/links) so nothing
+// is removed from the business's live catalog without them confirming it.
+window.deleteCatalogItem = async function(itemId) {
+  const item = catalogItems.find(row => row.id === itemId);
+  if (!item || !business?.id) return;
+  if (!window.confirm(`Delete "${item.item_name}" from your catalog? This cannot be undone.`)) return;
+  const { error } = await supabase
+    .from('business_catalog_items')
+    .delete()
+    .eq('id', itemId)
+    .eq('business_client_id', business.id);
+  if (error) {
+    window.vdNotify('Catalog Not Deleted', error.message || 'Could not delete catalog item.', 'error');
+    return;
+  }
+  await loadBusinessData();
+  window.switchPanel('catalog');
+  window.vdNotify('Catalog Item Deleted', item.item_name + ' was removed from your catalog.', 'success');
 };
 
 async function saveCatalogItem(event) {
@@ -2752,7 +4477,7 @@ async function saveCatalogItem(event) {
     window.vdNotify('Catalog Not Saved', error.message || 'Could not save catalog item.', 'error');
     return;
   }
-  resetCatalogForm();
+  window.closeCatalogAddModal();
   await loadBusinessData();
   window.switchPanel('catalog');
   window.vdNotify('Catalog Saved', itemName + ' was saved.', 'success');
@@ -2850,22 +4575,41 @@ function validateCatalogImport(text) {
   return { validRows, issues };
 }
 
-window.downloadCatalogTemplate = function() {
-  const sampleRows = [
-    ['item_name', 'item_cost', 'additional_notes', 'active'],
-    ['Fruit basket', '150.00', 'Medium basket', 'active'],
-    ['Gift box', '225.00', 'Handle with care', 'true']
-  ];
-  const csv = sampleRows.map(row => row.map(csvEscape).join(',')).join('\n');
+// Shared by the sample template and the real catalog export below, so
+// there's one "turn these rows into a downloaded CSV" routine, not two.
+function downloadCsvRows(filename, rows) {
+  const csv = rows.map(row => row.map(csvEscape).join(',')).join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = 'VirtuDrop-Catalog-Template.csv';
+  anchor.download = filename;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
+}
+
+window.downloadCatalogTemplate = function() {
+  downloadCsvRows('VirtuDrop-Catalog-Template.csv', [
+    ['item_name', 'item_cost', 'additional_notes', 'active'],
+    ['Fruit basket', '150.00', 'Medium basket', 'active'],
+    ['Gift box', '225.00', 'Handle with care', 'true']
+  ]);
+};
+
+// Exports the business's actual current catalog (distinct from the sample
+// template above), in the same column order importCatalogCsv() expects.
+window.exportCatalogCsv = function() {
+  const rows = [['item_name', 'item_cost', 'additional_notes', 'active']].concat(
+    catalogItems.map(item => [
+      item.item_name || '',
+      Number(item.item_cost || 0).toFixed(2),
+      item.additional_notes || '',
+      item.active ? 'active' : 'inactive'
+    ])
+  );
+  downloadCsvRows('VirtuDrop-Catalog-Export.csv', rows);
 };
 
 window.openCatalogUpload = function() {
@@ -2904,47 +4648,381 @@ function normaliseBulkPaymentOption(value) {
   return '';
 }
 
-function validateBulkOrderImport(text) {
+// Validates one bulk-order row's CURRENT fields and returns a plain list of
+// problem strings (no CSV/row-number concerns here) -- used both right after
+// the CSV is parsed and again every time a row is edited in the Review step,
+// so a row's status always reflects what's actually in it.
+function bulkRowIssues(row) {
+  const issues = [];
+  const phoneDigits = String(row.phoneDigits || '').replace(/\D/g, '').replace(/^868/, '');
+  if (!row.customerName || row.customerName.trim().length < 2) issues.push('Customer name is required.');
+  if (phoneDigits.length !== 7) issues.push('Phone must be a valid 7-digit Trinidad number.');
+  if (!row.streetName && !row.areaName && !row.mapsLink) issues.push('Enter a street name/area or a maps link.');
+  if (!row.itemName) issues.push('Item name is required.');
+  const amount = Number(row.packageAmount);
+  if (!Number.isFinite(amount) || amount < 0) issues.push('Package amount must be zero or higher.');
+  if (!row.paymentOption) issues.push('Payment option is invalid.');
+  return issues;
+}
+
+// Parses the uploaded CSV into the editable bulkRows model. Distinct from
+// validateCatalogImport/parseCatalogCsv's "collect valid rows, drop the
+// rest" shape -- every row (valid or not) is kept here, since the Review
+// and Edit step needs to show and let the business fix error rows, not
+// silently skip them.
+function parseBulkOrderCsv(text) {
   const rows = parseCatalogCsv(text);
-  if (!rows.length) return { validRows: [], issues: ['The CSV file is empty.'] };
+  if (!rows.length) return { rows: [], headerIssue: 'The CSV file is empty.' };
   const headers = rows[0].map(value => String(value || '').trim().toLowerCase());
   const required = ['customer_name', 'customer_phone', 'item_name', 'package_amount', 'payment_option'];
   const missing = required.filter(header => !headers.includes(header));
-  if (missing.length) return { validRows: [], issues: ['Missing required column(s): ' + missing.join(', ')] };
+  if (missing.length) return { rows: [], headerIssue: 'Missing required column(s): ' + missing.join(', ') };
 
   const indexOf = name => headers.indexOf(name);
-  const issues = [];
-  const validRows = [];
+  const get = (row, name) => {
+    const index = indexOf(name);
+    return index >= 0 ? String(row[index] || '').trim() : '';
+  };
+
+  const parsed = [];
   rows.slice(1).forEach((row, offset) => {
-    const rowNumber = offset + 2;
     if (!row.some(value => String(value || '').trim())) return;
-    const get = name => {
-      const index = indexOf(name);
-      return index >= 0 ? String(row[index] || '').trim() : '';
+    const entry = {
+      rowNumber: offset + 2,
+      customerName: get(row, 'customer_name'),
+      phoneDigits: get(row, 'customer_phone').replace(/\D/g, '').replace(/^868/, ''),
+      streetName: get(row, 'street_name'),
+      areaName: get(row, 'area'),
+      mapsLink: get(row, 'maps_link'),
+      itemName: get(row, 'item_name'),
+      packageAmount: Number(get(row, 'package_amount').replace(/[$,]/g, '')),
+      paymentOption: normaliseBulkPaymentOption(get(row, 'payment_option')),
+      notes: get(row, 'notes'),
+      removed: false,
+      duplicate: false
     };
-    const customerName = get('customer_name');
-    const phoneDigits = get('customer_phone').replace(/\D/g, '').replace(/^868/, '');
-    const streetName = get('street_name');
-    const areaName = get('area');
-    const mapsLink = get('maps_link');
-    const itemName = get('item_name');
-    const packageAmount = Number(get('package_amount').replace(/[$,]/g, ''));
-    const paymentOption = normaliseBulkPaymentOption(get('payment_option'));
-    const notes = get('notes');
-
-    if (customerName.length < 2) issues.push('Row ' + rowNumber + ': customer_name is required.');
-    if (phoneDigits.length !== 7) issues.push('Row ' + rowNumber + ': customer_phone must be a valid 7-digit Trinidad number.');
-    if (!streetName && !areaName && !mapsLink) issues.push('Row ' + rowNumber + ': enter street_name/area or maps_link.');
-    if (!itemName) issues.push('Row ' + rowNumber + ': item_name is required.');
-    if (!Number.isFinite(packageAmount) || packageAmount < 0) issues.push('Row ' + rowNumber + ': package_amount must be zero or higher.');
-    if (!paymentOption) issues.push('Row ' + rowNumber + ': payment_option is invalid.');
-
-    if (customerName.length >= 2 && phoneDigits.length === 7 && (streetName || areaName || mapsLink) && itemName && Number.isFinite(packageAmount) && packageAmount >= 0 && paymentOption) {
-      validRows.push({ rowNumber, customerName, phoneDigits, streetName, areaName, mapsLink, itemName, packageAmount, paymentOption, notes });
-    }
+    entry.issues = bulkRowIssues(entry);
+    parsed.push(entry);
   });
-  return { validRows, issues };
+  return { rows: parsed, headerIssue: '' };
 }
+
+// Duplicate detection is scoped to THIS uploaded batch only (matched on
+// phone + item name) -- it does not check against orders already live in
+// the business's account. Flagged to the user in the completion report.
+function computeBulkDuplicates(rows) {
+  const groups = new Map();
+  rows.forEach(row => {
+    row.duplicate = false;
+    if (row.removed) return;
+    const key = (row.phoneDigits || '') + '|' + String(row.itemName || '').trim().toLowerCase();
+    if (!row.phoneDigits || !row.itemName) return;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  });
+  groups.forEach(group => {
+    if (group.length > 1) group.forEach(row => { row.duplicate = true; });
+  });
+}
+
+function bulkCounts() {
+  const activeRows = bulkRows.filter(row => !row.removed);
+  return {
+    total: activeRows.length,
+    valid: activeRows.filter(row => !row.issues.length).length,
+    errors: activeRows.filter(row => row.issues.length).length,
+    duplicates: activeRows.filter(row => row.duplicate).length
+  };
+}
+
+// Returns {row, i} pairs (i = index into the full bulkRows array) rather
+// than bare rows, so edit/remove actions on a filtered/searched view still
+// target the right row in the underlying model.
+function filteredBulkRows() {
+  const text = bulkSearchText.trim().toLowerCase();
+  return bulkRows
+    .map((row, i) => ({ row, i }))
+    .filter(({ row }) => {
+      if (row.removed) return false;
+      if (bulkTab === 'valid' && row.issues.length) return false;
+      if (bulkTab === 'errors' && !row.issues.length) return false;
+      if (!text) return true;
+      const haystack = [row.customerName, row.phoneDigits, row.streetName, row.areaName, row.itemName].join(' ').toLowerCase();
+      return haystack.includes(text);
+    });
+}
+
+function bulkRowAddress(row) {
+  return [row.streetName, row.areaName].filter(Boolean).join(', ') || (row.mapsLink ? 'Maps link provided' : '—');
+}
+
+function bulkRowItemText(row) {
+  return row.itemName + (Number.isFinite(row.packageAmount) ? ' (TTD ' + Number(row.packageAmount).toFixed(2) + ')' : '');
+}
+
+function bulkRowDupTag(row) {
+  return row.duplicate ? ' <span style="color:#c97c1f; font-size:0.75rem; font-weight:700;">(dup)</span>' : '';
+}
+
+// Kebab reuses the same .order-kebab/.order-kebab-menu markup and
+// toggleOrderKebabMenu()/closeOrderKebabMenus() JS as Orders/Catalog --
+// only the menu items change.
+function bulkRowKebabMenu(index) {
+  return `
+    <div class="order-kebab">
+      <button type="button" class="order-kebab-btn" title="More actions" onclick="event.stopPropagation(); toggleOrderKebabMenu(this)">⋮</button>
+      <div class="order-kebab-menu">
+        <button type="button" class="kebab-menu-item" onclick="event.stopPropagation(); closeOrderKebabMenus(); editBulkRow(${index})">Edit Row</button>
+        <button type="button" class="kebab-menu-item danger" onclick="event.stopPropagation(); closeOrderKebabMenus(); removeBulkRow(${index})">Remove Row</button>
+      </div>
+    </div>`;
+}
+
+function bulkRowTableRow(row, index) {
+  const statusCls = row.issues.length ? 'error-row' : 'valid-row';
+  const statusText = row.issues.length ? 'Error' : 'Valid';
+  return `
+    <tr>
+      <td>${row.rowNumber - 1}</td>
+      <td>${escapeHtml(row.customerName || '—')}${bulkRowDupTag(row)}</td>
+      <td>${escapeHtml(bulkRowAddress(row))}</td>
+      <td>${escapeHtml(bulkRowItemText(row))}</td>
+      <td><span class="status-badge ${statusCls}">${statusText}</span></td>
+      <td>${bulkRowKebabMenu(index)}</td>
+    </tr>`;
+}
+
+function bulkRowCardHtml(row, index) {
+  const statusCls = row.issues.length ? 'error-row' : 'valid-row';
+  const statusText = row.issues.length ? 'Error' : 'Valid';
+  return `
+    <div class="bulk-row-card">
+      <div class="bulk-row-card-top">
+        <div>
+          <div class="bulk-row-card-name">#${row.rowNumber - 1} ${escapeHtml(row.customerName || '—')}${bulkRowDupTag(row)}</div>
+          <div class="bulk-row-card-meta">${escapeHtml(bulkRowAddress(row))}<br>${escapeHtml(bulkRowItemText(row))}</div>
+        </div>
+        ${bulkRowKebabMenu(index)}
+      </div>
+      <div style="margin-top:0.6rem;"><span class="status-badge ${statusCls}">${statusText}</span></div>
+    </div>`;
+}
+
+window.renderBulkOrders = function() {
+  const counts = bulkCounts();
+  const hasRows = bulkRows.length > 0;
+  if (el('#bulkStep2Card')) el('#bulkStep2Card').style.display = hasRows ? 'block' : 'none';
+  if (el('#bulkStep3Card')) el('#bulkStep3Card').style.display = hasRows ? 'block' : 'none';
+  if (!hasRows) return;
+
+  setText('#bulkProcessedSub', counts.total + ' row' + (counts.total === 1 ? '' : 's') + ' found' + (bulkFileName ? ' in ' + bulkFileName : '') + '. Review the results below.');
+  setText('#bulkValidCount', counts.valid);
+  setText('#bulkErrorCount', counts.errors);
+  setText('#bulkDuplicateCount', counts.duplicates);
+  setText('#bulkTabAllCount', counts.total);
+  setText('#bulkTabValidCount', counts.valid);
+  setText('#bulkTabErrorsCount', counts.errors);
+  setText('#bulkCreateCount', counts.valid);
+
+  const errorBanner = el('#bulkErrorBanner');
+  if (errorBanner) errorBanner.style.display = counts.errors ? 'block' : 'none';
+  setText('#bulkErrorBannerText', counts.errors + (counts.errors === 1 ? ' row has errors.' : ' rows have errors.'));
+  const errorDetails = el('#bulkErrorDetails');
+  if (errorDetails) {
+    const showDetails = bulkErrorDetailsOpen && counts.errors > 0;
+    errorDetails.style.display = showDetails ? 'block' : 'none';
+    if (showDetails) {
+      const items = bulkRows.filter(row => !row.removed && row.issues.length).map(row =>
+        '<li>Row ' + (row.rowNumber - 1) + ' (' + escapeHtml(row.customerName || 'unnamed') + '): ' + escapeHtml(row.issues.join(' ')) + '</li>'
+      ).join('');
+      errorDetails.innerHTML = '<ul class="bulk-error-details-list">' + items + '</ul>';
+    }
+  }
+
+  const createBtn = el('#bulkCreateBtn');
+  if (createBtn) createBtn.disabled = counts.valid === 0;
+
+  const entries = filteredBulkRows();
+  const tbody = el('#bulkRowsTableBody');
+  if (tbody) tbody.innerHTML = entries.length ? entries.map(({ row, i }) => bulkRowTableRow(row, i)).join('') : emptyRow(6, 'No rows match your search.');
+  const cards = el('#bulkRowsCards');
+  if (cards) cards.innerHTML = entries.length ? entries.map(({ row, i }) => bulkRowCardHtml(row, i)).join('') : '<p style="color:#6a6a6a;">No rows match your search.</p>';
+};
+
+window.toggleBulkErrorDetails = function() {
+  bulkErrorDetailsOpen = !bulkErrorDetailsOpen;
+  window.renderBulkOrders();
+};
+
+window.editBulkRow = function(index) {
+  const row = bulkRows[index];
+  const modal = el('#bulkRowEditModal');
+  if (!row || !modal) return;
+  if (el('#bulkEditRowIndex')) el('#bulkEditRowIndex').value = String(index);
+  if (el('#bulkEditCustomerName')) el('#bulkEditCustomerName').value = row.customerName || '';
+  if (el('#bulkEditCustomerPhone')) el('#bulkEditCustomerPhone').value = row.phoneDigits || '';
+  if (el('#bulkEditStreetName')) el('#bulkEditStreetName').value = row.streetName || '';
+  if (el('#bulkEditArea')) el('#bulkEditArea').value = row.areaName || '';
+  if (el('#bulkEditMapsLink')) el('#bulkEditMapsLink').value = row.mapsLink || '';
+  if (el('#bulkEditItemName')) el('#bulkEditItemName').value = row.itemName || '';
+  if (el('#bulkEditPackageAmount')) el('#bulkEditPackageAmount').value = Number(row.packageAmount || 0).toFixed(2);
+  if (el('#bulkEditPaymentOption')) el('#bulkEditPaymentOption').value = row.paymentOption || 'cod';
+  if (el('#bulkEditNotes')) el('#bulkEditNotes').value = row.notes || '';
+  modal.classList.add('active');
+};
+
+window.closeBulkRowEditModal = function() {
+  el('#bulkRowEditModal')?.classList.remove('active');
+};
+
+function saveBulkRowEdit(event) {
+  event.preventDefault();
+  const index = Number(el('#bulkEditRowIndex')?.value);
+  const row = bulkRows[index];
+  if (!row) return window.closeBulkRowEditModal();
+  row.customerName = el('#bulkEditCustomerName')?.value.trim() || '';
+  row.phoneDigits = (el('#bulkEditCustomerPhone')?.value || '').replace(/\D/g, '').replace(/^868/, '');
+  row.streetName = el('#bulkEditStreetName')?.value.trim() || '';
+  row.areaName = el('#bulkEditArea')?.value.trim() || '';
+  row.mapsLink = el('#bulkEditMapsLink')?.value.trim() || '';
+  row.itemName = el('#bulkEditItemName')?.value.trim() || '';
+  row.packageAmount = Number(el('#bulkEditPackageAmount')?.value || 0);
+  row.paymentOption = el('#bulkEditPaymentOption')?.value || '';
+  row.notes = el('#bulkEditNotes')?.value.trim() || '';
+  row.issues = bulkRowIssues(row);
+  computeBulkDuplicates(bulkRows);
+  window.closeBulkRowEditModal();
+  window.renderBulkOrders();
+  window.vdNotify('Row Updated', 'Row ' + (row.rowNumber - 1) + ' was updated.', 'success');
+}
+
+window.removeBulkRow = function(index) {
+  const row = bulkRows[index];
+  if (!row) return;
+  row.removed = true;
+  computeBulkDuplicates(bulkRows);
+  window.renderBulkOrders();
+};
+
+async function handleBulkOrderFile(file) {
+  if (!file) return;
+  bulkFileName = file.name || '';
+  const text = await file.text();
+  const { rows, headerIssue } = parseBulkOrderCsv(text);
+  if (headerIssue) {
+    bulkRows = [];
+    window.vdNotify('Bulk Upload Failed', headerIssue, 'error');
+    window.renderBulkOrders();
+    return;
+  }
+  if (!rows.length) {
+    bulkRows = [];
+    window.vdNotify('Bulk Upload Empty', 'No order rows were found after the header.', 'warning');
+    window.renderBulkOrders();
+    return;
+  }
+  bulkRows = rows;
+  computeBulkDuplicates(bulkRows);
+  bulkTab = 'all';
+  bulkSearchText = '';
+  bulkErrorDetailsOpen = false;
+  if (el('#bulkSearch')) el('#bulkSearch').value = '';
+  all('.bulk-tab').forEach(button => button.classList.toggle('active', button.dataset.bulkTab === 'all'));
+  window.renderBulkOrders();
+}
+
+window.reuploadBulkOrders = function() {
+  bulkRows = [];
+  bulkFileName = '';
+  if (el('#bulkOrderUploadInput')) el('#bulkOrderUploadInput').value = '';
+  window.renderBulkOrders();
+};
+
+// The actual per-row submission call -- unchanged from the previous
+// one-shot import's logic, just extracted so Review and Edit's "Create N
+// Orders" button can call it once per valid row after the business has
+// had a chance to check (and fix) everything first.
+async function submitOneBulkOrder(row) {
+  const estimate = await estimateDeliveryZone({
+    supabase,
+    businessClientId: business.id,
+    businessName: business.business_name || '',
+    businessSlug: business.slug || '',
+    streetName: row.streetName,
+    areaName: row.areaName,
+    mapsLink: row.mapsLink
+  }).catch(error => {
+    console.warn('Bulk order estimate failed:', error);
+    return { fee: null, rateBand: null, status: 'unknown' };
+  });
+  const clientFeeSettlement = ['all-online', 'cod-client-delivery'].includes(row.paymentOption) ? 'pay_separately' : null;
+  const packageValue = ['cod', 'cod-client-delivery'].includes(row.paymentOption) ? row.packageAmount : 0;
+  const orderMoney = calculateOrderMoney({
+    paymentOption: row.paymentOption,
+    packageValue,
+    deliveryFee: estimate?.fee ?? null,
+    clientFeeSettlement,
+    pickupRequired: false,
+    pickupParcelCount: 1,
+    pickupFeeSettlement: null
+  });
+  const requestData = {
+    business_client_id: business.id,
+    customer_name: row.customerName,
+    customer_phone: '868-' + row.phoneDigits,
+    delivery_address: [row.streetName, row.areaName].filter(Boolean).join(', ') || row.mapsLink,
+    house_number: null,
+    street_name: row.streetName || null,
+    area_name: row.areaName || null,
+    maps_link: row.mapsLink || null,
+    latitude: null,
+    longitude: null,
+    payment_type: paymentMap[row.paymentOption],
+    cod_amount: orderMoney.packageValue,
+    package_value: orderMoney.packageValue,
+    estimated_fee: estimate?.fee ?? null,
+    pricing_rate_band: estimate?.rateBand || (estimate?.status === 'remote' ? 'remote' : null),
+    quote_status: estimate?.fee === null ? 'required' : 'not_required',
+    ...financialRequestFields(orderMoney),
+    customer_notes: ['Package: ' + row.itemName + (row.packageAmount ? ' - TTD ' + row.packageAmount.toFixed(2) : ''), row.notes].filter(Boolean).join('\n') || null
+  };
+  const { error } = await supabase.rpc('submit_delivery_request_v2', { request_data: requestData });
+  if (error) throw error;
+}
+
+window.createBulkOrders = async function() {
+  if (!business?.id) return window.vdNotify('Bulk Orders Not Ready', 'Business account is still loading.', 'warning');
+  const validRows = bulkRows.filter(row => !row.removed && !row.issues.length);
+  if (!validRows.length) return window.vdNotify('Nothing to Create', 'There are no valid rows to create orders from.', 'warning');
+
+  const createBtn = el('#bulkCreateBtn');
+  const originalLabel = createBtn?.innerHTML;
+  if (createBtn) { createBtn.disabled = true; createBtn.textContent = 'Creating orders...'; }
+
+  let submitted = 0;
+  const failures = [];
+  for (const row of validRows) {
+    try {
+      await submitOneBulkOrder(row);
+      submitted += 1;
+    } catch (error) {
+      failures.push('Row ' + (row.rowNumber - 1) + ': ' + (error.message || 'failed'));
+    }
+  }
+
+  if (failures.length) {
+    window.vdNotify('Some Bulk Orders Failed', submitted + ' created. ' + failures.slice(0, 3).join(' | ') + (failures.length > 3 ? ' | More errors omitted.' : ''), 'warning');
+  } else {
+    window.vdNotify('Bulk Orders Created', submitted + ' order' + (submitted === 1 ? '' : 's') + ' created.', 'success');
+  }
+
+  bulkRows = [];
+  bulkFileName = '';
+  if (el('#bulkOrderUploadInput')) el('#bulkOrderUploadInput').value = '';
+  if (createBtn && originalLabel) createBtn.innerHTML = originalLabel;
+  await loadBusinessData();
+  window.switchPanel('active');
+};
 
 window.downloadBulkOrderTemplate = function() {
   const rows = [
@@ -2964,88 +5042,9 @@ window.downloadBulkOrderTemplate = function() {
   URL.revokeObjectURL(url);
 };
 
-window.openBulkOrderUpload = function() {
+window.openBulkOrderFileUpload = function() {
   el('#bulkOrderUploadInput')?.click();
 };
-
-async function importBulkOrdersCsv(file) {
-  if (!business?.id) return window.vdNotify('Bulk Orders Not Ready', 'Business account is still loading.', 'warning');
-  if (!file) return;
-  const summary = el('#bulkOrderImportSummary');
-  const text = await file.text();
-  const { validRows, issues } = validateBulkOrderImport(text);
-  if (issues.length) {
-    if (summary) summary.textContent = issues.slice(0, 5).join(' | ') + (issues.length > 5 ? ' | More errors omitted.' : '');
-    window.vdNotify('Bulk Import Needs Fixes', issues.slice(0, 5).join(' | ') + (issues.length > 5 ? ' | More errors omitted.' : ''), 'error');
-    return;
-  }
-  if (!validRows.length) return window.vdNotify('Bulk Import Empty', 'No order rows were found after the header.', 'warning');
-
-  if (summary) summary.textContent = 'Submitting ' + validRows.length + ' bulk order' + (validRows.length === 1 ? '' : 's') + '...';
-  let submitted = 0;
-  const failures = [];
-  for (const row of validRows) {
-    try {
-      const estimate = await estimateDeliveryZone({
-        supabase,
-        businessClientId: business.id,
-        businessName: business.business_name || '',
-        businessSlug: business.slug || '',
-        streetName: row.streetName,
-        areaName: row.areaName,
-        mapsLink: row.mapsLink
-      }).catch(error => {
-        console.warn('Bulk order estimate failed:', error);
-        return { fee: null, rateBand: null, status: 'unknown' };
-      });
-      const clientFeeSettlement = ['all-online', 'cod-client-delivery'].includes(row.paymentOption) ? 'pay_separately' : null;
-      const packageValue = ['cod', 'cod-client-delivery'].includes(row.paymentOption) ? row.packageAmount : 0;
-      const orderMoney = calculateOrderMoney({
-        paymentOption: row.paymentOption,
-        packageValue,
-        deliveryFee: estimate?.fee ?? null,
-        clientFeeSettlement,
-        pickupRequired: false,
-        pickupParcelCount: 1,
-        pickupFeeSettlement: null
-      });
-      const requestData = {
-        business_client_id: business.id,
-        customer_name: row.customerName,
-        customer_phone: '868-' + row.phoneDigits,
-        delivery_address: [row.streetName, row.areaName].filter(Boolean).join(', ') || row.mapsLink,
-        house_number: null,
-        street_name: row.streetName || null,
-        area_name: row.areaName || null,
-        maps_link: row.mapsLink || null,
-        latitude: null,
-        longitude: null,
-        payment_type: paymentMap[row.paymentOption],
-        cod_amount: orderMoney.packageValue,
-        package_value: orderMoney.packageValue,
-        estimated_fee: estimate?.fee ?? null,
-        pricing_rate_band: estimate?.rateBand || (estimate?.status === 'remote' ? 'remote' : null),
-        quote_status: estimate?.fee === null ? 'required' : 'not_required',
-        ...financialRequestFields(orderMoney),
-        customer_notes: ['Package: ' + row.itemName + (row.packageAmount ? ' - TTD ' + row.packageAmount.toFixed(2) : ''), row.notes].filter(Boolean).join('\n') || null
-      };
-      const { error } = await supabase.rpc('submit_delivery_request_v2', { request_data: requestData });
-      if (error) throw error;
-      submitted += 1;
-    } catch (error) {
-      failures.push('Row ' + row.rowNumber + ': ' + (error.message || 'failed'));
-    }
-  }
-  if (failures.length) {
-    if (summary) summary.textContent = submitted + ' submitted. ' + failures.slice(0, 3).join(' | ') + (failures.length > 3 ? ' | More errors omitted.' : '');
-    window.vdNotify('Some Bulk Orders Failed', summary?.textContent || 'Some rows failed.', 'warning');
-  } else {
-    if (summary) summary.textContent = submitted + ' bulk order' + (submitted === 1 ? '' : 's') + ' submitted.';
-    window.vdNotify('Bulk Orders Submitted', submitted + ' order' + (submitted === 1 ? '' : 's') + ' submitted.', 'success');
-  }
-  await loadBusinessData();
-  window.switchPanel('new-order');
-}
 
 function activeReportControls() {
   const activePanel = el('.panel.active') || document;
@@ -3168,23 +5167,22 @@ window.applyBusinessReportFilters = function() {
   }
 };
 
-function reportSheetData(title, headers, rows) {
+function reportMeta(title) {
   const { period, start, end } = reportDateRange();
-  return [
-    [`VirtuDrop ${title}`],
-    ['Business', business?.business_name || 'Business Client'],
-    ['Period', period],
-    ['Date Range', period === 'all' ? 'All time' : `${start || 'Start'} to ${end || 'End'}`],
-    ['Exported', new Date().toLocaleString('en-TT')],
-    [],
-    headers,
-    ...rows
-  ];
+  return {
+    title: `VirtuDrop ${title}`,
+    rows: [
+      ['Business', business?.business_name || 'Business Client'],
+      ['Period', period],
+      ['Date Range', period === 'all' ? 'All time' : `${start || 'Start'} to ${end || 'End'}`],
+      ['Exported', new Date().toLocaleString('en-TT')]
+    ]
+  };
 }
 
 function ensureXlsxReady() {
-  if (window.XLSX) return true;
-  const message = 'The XLSX export library did not load. Make sure this page has internet access, then hard refresh and try again.';
+  if (window.ExcelJS) return true;
+  const message = 'The report export library did not load. Make sure this page has internet access, then hard refresh and try again.';
   const summary = activeReportControls().summary;
   if (summary) {
     summary.textContent = message;
@@ -3198,26 +5196,164 @@ function ensureXlsxReady() {
   return false;
 }
 
-function exportRowsToXlsx(title, sheetName, headers, rows) {
-  if (!ensureXlsxReady()) return;
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(reportSheetData(title, headers, rows));
-  ws['!cols'] = headers.map(() => ({ wch: 20 }));
-  XLSX.utils.book_append_sheet(wb, ws, sheetName);
-  XLSX.writeFile(wb, `VirtuDrop-${sheetName}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+// Report branding -- matches the VirtuDrop_Client_Order_Report.xlsx template
+// (dark-green hero title band, mint/white metadata block with the logo
+// floating top-right, brand-green column headers, zebra-striped data rows,
+// and colour-coded status badges) so every export the business downloads
+// looks like one consistent, branded document rather than a plain data dump.
+const REPORT_COLORS = {
+  dark: 'FF0F2420',
+  brandGreen: 'FF1E8F52',
+  mint: 'FFEAF5EF',
+  white: 'FFFFFFFF',
+  titleText: 'FFFFFFFF',
+  labelText: 'FF0F2420',
+  valueText: 'FF0F2420',
+  zebraText: 'FF1A3330'
+};
+
+const REPORT_STATUS_BADGES = {
+  blue: { bg: 'FFDBEAFE', text: 'FF1E40AF' },
+  amber: { bg: 'FFFEF3C7', text: 'FF92400E' },
+  green: { bg: 'FFDCFCE7', text: 'FF166534' },
+  red: { bg: 'FFFEE2E2', text: 'FF991B1B' }
+};
+
+function reportStatusFamily(label) {
+  const value = String(label || '').toLowerCase();
+  if (['out for delivery', 'assigned'].includes(value)) return 'blue';
+  if (['delivered', 'collected', 'paid'].includes(value)) return 'green';
+  if (['cancelled', 'failed', 'rejected', 'disputed', 'reversed'].includes(value)) return 'red';
+  // Pending / Pending Zone / Confirmed / Rescheduled / Pending Collection /
+  // Paid-but-unspecified and anything else not yet one of the three
+  // outcomes above all read as "in progress, nothing wrong" -- amber.
+  return 'amber';
 }
 
-function addReportSheet(wb, title, sheetName, headers, rows) {
-  const ws = XLSX.utils.aoa_to_sheet(reportSheetData(title, headers, rows));
-  ws['!cols'] = headers.map(() => ({ wch: 20 }));
-  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+const REPORT_COLUMN_WIDTHS = {
+  Order: 16, Date: 13, Created: 13, Batch: 15, Customer: 24, Phone: 15,
+  Route: 36, Reference: 26, 'Linked Orders': 30, Method: 16, Status: 16,
+  Payment: 17, 'Delivery Fee': 13, 'Collected Amount': 16,
+  'Driver Collected': 16, 'Client Payout': 15, 'Gross COD': 14,
+  Deductions: 13, 'Net Paid': 13
+};
+
+function reportSolidFill(argb) {
+  return { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+}
+
+// Cached after the first export so a business that downloads several
+// reports in one session only fetches the logo once.
+let cachedReportLogoImage = null;
+async function reportLogoImage() {
+  if (cachedReportLogoImage) return cachedReportLogoImage;
+  try {
+    const response = await fetch('/virtudrop/assets/logo.png');
+    if (!response.ok) return null;
+    cachedReportLogoImage = await response.arrayBuffer();
+  } catch (error) {
+    console.warn('Report logo could not be loaded (exports will omit it):', error);
+    cachedReportLogoImage = null;
+  }
+  return cachedReportLogoImage;
+}
+
+// Builds one branded worksheet -- title band, metadata block + logo, header
+// row, and zebra/status-coloured data rows -- inside the given workbook.
+// `columnTypes[i]` is 'currency', 'status', or omitted for plain text.
+async function addBrandedReportSheet(workbook, { sheetName, title, headers, rows, columnTypes = [] }) {
+  const { title: fullTitle, rows: metaRows } = reportMeta(title);
+  const colCount = headers.length;
+  const ws = workbook.addWorksheet(sheetName, { views: [{ state: 'frozen', ySplit: 6 }] });
+  ws.columns = headers.map(header => ({ width: REPORT_COLUMN_WIDTHS[header] || 16 }));
+
+  ws.getRow(1).height = 36;
+  ws.mergeCells(1, 1, 1, Math.min(4, colCount));
+  const titleCell = ws.getCell(1, 1);
+  titleCell.value = fullTitle;
+  titleCell.font = { name: 'Calibri', size: 22, bold: true, color: { argb: REPORT_COLORS.titleText } };
+  titleCell.alignment = { vertical: 'middle' };
+  for (let col = 1; col <= colCount; col++) {
+    ws.getCell(1, col).fill = reportSolidFill(REPORT_COLORS.dark);
+  }
+
+  metaRows.forEach(([label, value], index) => {
+    const rowNum = 2 + index;
+    ws.getRow(rowNum).height = 23;
+    for (let col = 1; col <= colCount; col++) {
+      ws.getCell(rowNum, col).fill = reportSolidFill(REPORT_COLORS.white);
+    }
+    const labelCell = ws.getCell(rowNum, 1);
+    labelCell.value = label;
+    labelCell.font = { bold: true, color: { argb: REPORT_COLORS.labelText } };
+    labelCell.fill = reportSolidFill(REPORT_COLORS.mint);
+    labelCell.alignment = { vertical: 'middle' };
+    if (colCount >= 2) {
+      ws.mergeCells(rowNum, 2, rowNum, Math.min(4, colCount));
+      const valueCell = ws.getCell(rowNum, 2);
+      valueCell.value = value;
+      valueCell.font = { color: { argb: REPORT_COLORS.valueText } };
+      valueCell.alignment = { vertical: 'middle' };
+    }
+  });
+
+  const headerRowNum = 6;
+  ws.getRow(headerRowNum).height = 34;
+  headers.forEach((header, index) => {
+    const cell = ws.getCell(headerRowNum, index + 1);
+    cell.value = header;
+    cell.font = { bold: true, color: { argb: REPORT_COLORS.titleText } };
+    cell.fill = reportSolidFill(REPORT_COLORS.brandGreen);
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  });
+
+  rows.forEach((rowValues, rowIndex) => {
+    const rowNum = headerRowNum + 1 + rowIndex;
+    const isZebra = rowIndex % 2 === 0;
+    ws.getRow(rowNum).height = 32;
+    rowValues.forEach((value, colIndex) => {
+      const cell = ws.getCell(rowNum, colIndex + 1);
+      cell.value = value;
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      if (columnTypes[colIndex] === 'status') {
+        const badge = REPORT_STATUS_BADGES[reportStatusFamily(value)];
+        cell.fill = reportSolidFill(badge.bg);
+        cell.font = { bold: true, color: { argb: badge.text } };
+      } else {
+        cell.fill = reportSolidFill(isZebra ? REPORT_COLORS.mint : REPORT_COLORS.white);
+        cell.font = { color: { argb: REPORT_COLORS.zebraText } };
+        if (columnTypes[colIndex] === 'currency') cell.numFmt = '"$"#,##0.00';
+      }
+    });
+  });
+
+  const logoBuffer = await reportLogoImage();
+  if (logoBuffer) {
+    const imageId = workbook.addImage({ buffer: logoBuffer, extension: 'png' });
+    ws.addImage(imageId, { tl: { col: Math.max(colCount - 2.45, 0.2), row: 1.05 }, ext: { width: 180, height: 90 } });
+  }
+
+  return ws;
+}
+
+async function downloadWorkbook(workbook, filename) {
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
 function orderExportRows() {
   return filteredReportOrders().map(order => [
     order.order_number,
     order.customer_name,
-    order.customer_phone,
+    order.customer_phone ? formatPhone(order.customer_phone) : '',
     routeText(order),
     paymentLabels[order.payment_type] || order.payment_type,
     Number(order.delivery_fee || 0),
@@ -3255,32 +5391,54 @@ function remittanceExportRows() {
   ]);
 }
 
-window.exportBusinessReport = function(type) {
+const ORDER_REPORT_HEADERS = ['Order', 'Customer', 'Phone', 'Route', 'Payment', 'Delivery Fee', 'Collected Amount', 'Status', 'Created'];
+const ORDER_REPORT_TYPES = ['text', 'text', 'text', 'text', 'text', 'currency', 'currency', 'status', 'text'];
+const COD_REPORT_HEADERS = ['Order', 'Customer', 'Payment', 'Collected Amount', 'Delivery Fee', 'Driver Collected', 'Client Payout', 'Status', 'Created'];
+const COD_REPORT_TYPES = ['text', 'text', 'text', 'currency', 'currency', 'currency', 'currency', 'status', 'text'];
+const REMIT_REPORT_HEADERS = ['Date', 'Batch', 'Gross COD', 'Deductions', 'Net Paid', 'Method', 'Reference', 'Status', 'Linked Orders'];
+const REMIT_REPORT_TYPES = ['text', 'text', 'currency', 'currency', 'currency', 'text', 'text', 'status', 'text'];
+
+window.exportBusinessReport = async function(type) {
   syncBusinessReportDateInputs();
   if (!validateReportFilters()) return;
-  const orderHeaders = ['Order', 'Customer', 'Phone', 'Route', 'Payment', 'Delivery Fee', 'Collected Amount', 'Status', 'Created'];
-  const codHeaders = ['Order', 'Customer', 'Payment', 'Collected Amount', 'Delivery Fee', 'Driver Collected', 'Client Payout', 'Status', 'Created'];
-  const remitHeaders = ['Date', 'Batch', 'Gross COD', 'Deductions', 'Net Paid', 'Method', 'Reference', 'Status', 'Linked Orders'];
-
-  if (type === 'orders') {
-    exportRowsToXlsx('Order Report', 'Orders', orderHeaders, orderExportRows());
-    return;
-  }
-  if (type === 'cod') {
-    exportRowsToXlsx('COD Report', 'COD', codHeaders, codExportRows());
-    return;
-  }
-  if (type === 'remittance') {
-    exportRowsToXlsx('Remittance Report', 'Remittance', remitHeaders, remittanceExportRows());
-    return;
-  }
-
   if (!ensureXlsxReady()) return;
-  const wb = XLSX.utils.book_new();
-  addReportSheet(wb, 'Order Report', 'Orders', orderHeaders, orderExportRows());
-  addReportSheet(wb, 'COD Report', 'COD', codHeaders, codExportRows());
-  addReportSheet(wb, 'Remittance Report', 'Remittance', remitHeaders, remittanceExportRows());
-  XLSX.writeFile(wb, `VirtuDrop-All-Data-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  const stamp = new Date().toISOString().slice(0, 10);
+
+  try {
+    if (type === 'orders') {
+      const workbook = new ExcelJS.Workbook();
+      await addBrandedReportSheet(workbook, { sheetName: 'Orders', title: 'Order Report', headers: ORDER_REPORT_HEADERS, rows: orderExportRows(), columnTypes: ORDER_REPORT_TYPES });
+      await downloadWorkbook(workbook, `VirtuDrop-Orders-${stamp}.xlsx`);
+      return;
+    }
+    if (type === 'cod') {
+      const workbook = new ExcelJS.Workbook();
+      await addBrandedReportSheet(workbook, { sheetName: 'COD', title: 'COD Report', headers: COD_REPORT_HEADERS, rows: codExportRows(), columnTypes: COD_REPORT_TYPES });
+      await downloadWorkbook(workbook, `VirtuDrop-COD-${stamp}.xlsx`);
+      return;
+    }
+    if (type === 'remittance') {
+      const workbook = new ExcelJS.Workbook();
+      await addBrandedReportSheet(workbook, { sheetName: 'Remittance', title: 'Remittance Report', headers: REMIT_REPORT_HEADERS, rows: remittanceExportRows(), columnTypes: REMIT_REPORT_TYPES });
+      await downloadWorkbook(workbook, `VirtuDrop-Remittance-${stamp}.xlsx`);
+      return;
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    await addBrandedReportSheet(workbook, { sheetName: 'Orders', title: 'Order Report', headers: ORDER_REPORT_HEADERS, rows: orderExportRows(), columnTypes: ORDER_REPORT_TYPES });
+    await addBrandedReportSheet(workbook, { sheetName: 'COD', title: 'COD Report', headers: COD_REPORT_HEADERS, rows: codExportRows(), columnTypes: COD_REPORT_TYPES });
+    await addBrandedReportSheet(workbook, { sheetName: 'Remittance', title: 'Remittance Report', headers: REMIT_REPORT_HEADERS, rows: remittanceExportRows(), columnTypes: REMIT_REPORT_TYPES });
+    await downloadWorkbook(workbook, `VirtuDrop-All-Data-${stamp}.xlsx`);
+  } catch (error) {
+    console.error('Report export failed:', error);
+    const message = 'This report could not be exported. Please try again.';
+    const summary = activeReportControls().summary;
+    if (summary) {
+      summary.textContent = message;
+      summary.style.color = '#8b2020';
+    }
+    window.vdNotify?.('Export Failed', message, 'error');
+  }
 };
 
 function renderDashboardSection(name, renderer) {
@@ -3296,16 +5454,15 @@ function renderAll() {
   renderDashboardSection('Active deliveries', renderActive);
   renderDashboardSection('History', renderHistory);
   renderDashboardSection('COD records', renderCod);
-  renderDashboardSection('Remittance', renderRemittance);
   renderDashboardSection('Failed deliveries', renderFailed);
   renderDashboardSection('Notifications', renderNotifications);
-  renderDashboardSection('Plan', renderPlan);
   renderDashboardSection('Settings', renderSettings);
   renderDashboardSection('Delivery links', renderDeliveryLink);
   renderDashboardSection('Catalog', renderCatalog);
   renderDashboardSection('Order catalog selector', renderOrderCatalogSelector);
   renderDashboardSection('Link catalog selector', renderLinkCatalogSelector);
-  loadNotificationBadge();
+  updateNotificationBadge();
+  updateNavBadges();
   window.vdUpdateScrollJumpVisibility?.();
 }
 
@@ -3367,7 +5524,7 @@ async function loadBusinessData() {
 
   const { data: businessData, error: businessError } = await supabase
     .from('business_clients')
-    .select('id, business_name, slug, status')
+    .select('id, business_name, business_type, slug, status, contact_name, phone, email, default_pickup_street_name, default_pickup_area_name, default_pickup_maps_link, default_pickup_hours, remittance_frequency')
     .eq('profile_id', currentUser.id)
     .single();
 
@@ -3416,14 +5573,14 @@ async function loadBusinessData() {
 
   const orderResult = await safeDataRequest('Business orders', supabase
     .from('orders')
-    .select('id, order_number, external_item_number, financial_model_version, customer_name, customer_phone, delivery_address, house_number, street_name, area_name, maps_link, latitude, longitude, payment_type, payment_arrangement, delivery_fee_payer, client_fee_settlement, cod_amount, package_value, estimated_fee, delivery_fee, pricing_rate_band, customer_amount_due, driver_amount_to_collect, client_amount_due, client_remittance_amount, remittance_gross_amount, remittance_deductions_amount, remittance_net_amount, remittance_paid_amount, remittance_batch_id, pickup_required, pickup_parcel_count, pickup_fee, pickup_fee_settlement, pickup_contact_name, pickup_contact_phone, pickup_business_name, pickup_street_name, pickup_area_name, pickup_maps_link, pickup_latitude, pickup_longitude, pickup_address, pickup_window, pickup_instructions, pickup_scheduled_date, pickup_scheduled_window, pickup_picked_up_at, pickup_arrived_hub_at, pickup_cancelled_at, pickup_cancellation_reason, parcel_status, parcel_received_at, checked_in_parcel_count, parcel_weight_lbs, parcel_condition, parcel_checkin_notes, pickup_status, payment_status, remittance_status, scheduled_delivery_date, delivery_outcome, delivery_attempt_count, last_delivery_attempt_at, delivery_outcome_notes, redelivery_requested_date, delivery_proof_confirmed_at, delivery_return_required, delivery_returned_hub_at, delivery_collection_method, delivery_collected_amount, redelivery_status, redelivery_fee, redelivery_fee_payer, redelivery_fee_settlement, redelivery_scheduled_at, redelivery_notes, return_disposition, holding_type, hold_until, return_to_client_status, return_to_client_fee, return_to_client_settlement, return_to_client_requested_at, return_to_client_completed_at, return_management_notes, zone_status, order_status, tracking_token, customer_notes, driver_notes, admin_notes, rejection_reason, payment_confirmed_at, created_at, updated_at')
+    .select('id, order_number, external_item_number, financial_model_version, customer_name, customer_phone, delivery_address, house_number, street_name, area_name, maps_link, latitude, longitude, payment_type, payment_arrangement, delivery_fee_payer, client_fee_settlement, cod_amount, package_value, estimated_fee, delivery_fee, pricing_rate_band, customer_amount_due, driver_amount_to_collect, client_amount_due, client_remittance_amount, remittance_gross_amount, remittance_deductions_amount, remittance_net_amount, remittance_paid_amount, remittance_batch_id, pickup_required, pickup_parcel_count, pickup_fee, pickup_fee_settlement, pickup_contact_name, pickup_contact_phone, pickup_business_name, pickup_street_name, pickup_area_name, pickup_maps_link, pickup_latitude, pickup_longitude, pickup_address, pickup_window, pickup_instructions, pickup_scheduled_date, pickup_scheduled_window, pickup_picked_up_at, pickup_arrived_hub_at, pickup_cancelled_at, pickup_cancellation_reason, label_print_requested, label_print_fee, parcel_status, parcel_received_at, checked_in_parcel_count, parcel_weight_lbs, parcel_condition, parcel_checkin_notes, pickup_status, payment_status, remittance_status, scheduled_delivery_date, delivery_outcome, delivery_attempt_count, last_delivery_attempt_at, delivery_outcome_notes, redelivery_requested_date, delivery_proof_confirmed_at, delivery_return_required, delivery_returned_hub_at, delivery_collection_method, delivery_collected_amount, redelivery_status, redelivery_fee, redelivery_fee_payer, redelivery_fee_settlement, redelivery_scheduled_at, redelivery_notes, return_disposition, holding_type, hold_until, return_to_client_status, return_to_client_fee, return_to_client_settlement, return_to_client_requested_at, return_to_client_completed_at, return_management_notes, zone_status, order_status, tracking_token, customer_notes, driver_notes, admin_notes, rejection_reason, payment_confirmed_at, created_at, updated_at')
     .eq('business_client_id', business.id)
     .order('created_at', { ascending: false }));
   orders = orderResult.data || [];
   if (orderResult.error) window.vdNotify?.('Orders Not Loaded', orderResult.error.message || 'Orders could not load, but catalog and delivery links will still display.', 'warning');
   renderAll();
 
-  const [remitResult, catalogResult, draftResult, draftItemResult] = await Promise.all([
+  const [remitResult, catalogResult, draftResult, draftItemResult, notifResult] = await Promise.all([
     safeDataRequest('Business remittance records', supabase.rpc('business_list_my_remittances')),
     safeDataRequest('Business catalog', supabase
       .from('business_catalog_items')
@@ -3433,13 +5590,20 @@ async function loadBusinessData() {
     safeDataRequest('Delivery link drafts', loadDeliveryLinkDraftRows()),
     safeDataRequest('Delivery link draft items', supabase
       .from('business_delivery_link_draft_items')
-      .select('id, draft_id, catalog_item_id, item_name_snapshot, item_cost_snapshot, quantity, additional_notes_snapshot, created_at'))
+      .select('id, draft_id, catalog_item_id, item_name_snapshot, item_cost_snapshot, quantity, additional_notes_snapshot, created_at')),
+    safeDataRequest('Notifications', supabase
+      .from('notifications')
+      .select('id, order_id, type, message, read, created_at')
+      .eq('profile_id', profile.id)
+      .order('created_at', { ascending: false })
+      .limit(100))
   ]);
 
   remittanceRecords = remitResult.data || [];
   catalogItems = catalogResult.data || [];
   deliveryLinkDrafts = draftResult.data || [];
   deliveryLinkDraftItems = draftItemResult.data || [];
+  notifications = notifResult.data || [];
   renderAll();
   syncBusinessReportDateInputs();
 }
@@ -3883,7 +6047,7 @@ window.refreshDeliveryLinkReviewEstimate = refreshDeliveryLinkReviewEstimate;
 function deliveryLinkReviewRows({ draft, estimate, money }) {
   const rows = [
     ['Customer', draft.customer_name || '-'],
-    ['Phone', draft.customer_phone || '-'],
+    ['Phone', draft.customer_phone ? formatPhone(draft.customer_phone) : '-'],
     ['Address', deliveryLinkLocationPayload(draft).delivery_address || '-'],
     ['Payment', deliveryLinkPaymentLabel(draft.payment_option)],
     ['Package Amount', moneyLabel(draft.package_amount)],
@@ -4094,7 +6258,7 @@ async function submitBusinessOrder(event) {
   }
 
   const submitBtn = el('#submitOrderBtn');
-  const originalText = submitBtn?.textContent || '✅ Submit Order';
+  const originalText = submitBtn?.textContent || 'Submit Order';
   const paymentValue = el('#paymentType')?.value || '';
   const phoneDigits = el('#recipientPhone')?.value.replace(/\D/g, '') || '';
   const locationPayload = getLocationPayload();
@@ -4105,6 +6269,7 @@ async function submitBusinessOrder(event) {
   const pickupParcelCount = Number(el('#pickupParcelCount')?.value || 1);
   const pickupFeeSettlement = el('#pickupFeeSettlement')?.value || null;
   const pickupHasGps = Boolean(el('#pickupLatitude')?.value && el('#pickupLongitude')?.value);
+  const labelPrintRequested = Boolean(el('#printLabelRequested')?.checked);
   const estimate = await estimateDeliveryZone(currentEstimateInput()).catch(error => {
     console.warn('Business submit estimate failed:', error);
     return latestBizEstimate;
@@ -4117,7 +6282,8 @@ async function submitBusinessOrder(event) {
     clientFeeSettlement,
     pickupRequired,
     pickupParcelCount,
-    pickupFeeSettlement
+    pickupFeeSettlement,
+    labelPrintRequested
   });
   const requestData = {
     business_client_id: business.id,
@@ -4167,6 +6333,28 @@ async function submitBusinessOrder(event) {
     return;
   }
 
+  // If a pickup is already outstanding (requested, but not yet picked up or
+  // cancelled) for this business, flag it before a second pickup fee gets
+  // charged for what may really be the same physical pickup.
+  if (pickupRequired) {
+    const existingPickup = (orders || []).find(order =>
+      order.pickup_required &&
+      !order.pickup_picked_up_at &&
+      !order.pickup_cancelled_at &&
+      !['cancelled', 'rejected'].includes(order.order_status)
+    );
+    if (existingPickup) {
+      const proceed = window.confirm(
+        `A pickup was already requested with order ${existingPickup.order_number} (${existingPickup.customer_name}), and it hasn't been picked up yet. ` +
+        `This could mean you get charged twice for the same pickup. Do you still want to place this second pickup request?`
+      );
+      if (!proceed) {
+        isSubmittingBusinessOrder = false;
+        return;
+      }
+    }
+  }
+
   if (submitBtn) {
     submitBtn.disabled = true;
     submitBtn.textContent = 'Submitting...';
@@ -4176,7 +6364,6 @@ async function submitBusinessOrder(event) {
     const { data, error } = await supabase.rpc('submit_delivery_request_v2', { request_data: requestData });
     if (error) throw error;
     const result = Array.isArray(data) ? data[0] : data;
-    el('#successModal .modal-icon').textContent = '✅';
     el('#successModal h3').textContent = 'Order Submitted!';
     el('#successModal p').innerHTML = `Order <strong>${escapeHtml(result?.order_number || 'Submitted')}</strong> has been received and is waiting for zone confirmation.`;
     el('#successModal').classList.add('active');
@@ -4204,13 +6391,13 @@ async function submitBusinessOrder(event) {
   }
 }
 
-window.switchPanel = function(id) {
+window.switchPanel = function(id, opts) {
   const target = document.getElementById('panel-' + id);
   if (!target) return;
   all('.panel').forEach(panel => panel.classList.remove('active'));
-  all('.nav-item').forEach(item => item.classList.remove('active'));
+  all('[data-panel]').forEach(item => item.classList.remove('active'));
   target.classList.add('active');
-  document.querySelector(`[data-panel="${id}"]`)?.classList.add('active');
+  all(`[data-panel="${id}"]`).forEach(item => item.classList.add('active'));
   setText('#pageTitle', panelTitles[id] || id);
   closeSidebar();
   window.scrollTo(0, 0);
@@ -4218,6 +6405,47 @@ window.switchPanel = function(id) {
     loadBusinessData().catch(error => console.warn('Business dashboard refresh failed:', error));
   }
   window.vdUpdateScrollJumpVisibility?.();
+  // Skip re-recording when this switch was itself driven by the in-app
+  // back/forward buttons or a native popstate event (see bindUi) -- those
+  // already moved panelNavPos to the right spot and must not push a new
+  // history entry on top of it.
+  if (!opts || !opts.skipHistory) recordPanelNav(id);
+  updateNavHistoryButtons();
+};
+
+// Records a real (non back/forward) panel switch: truncates any forward
+// history past the current position (same rule a normal browser follows
+// when you navigate after going back), pushes the new panel, and gives the
+// browser its own history entry to step through -- so a later back press or
+// swipe-back lands on the previous in-app panel instead of exiting to the
+// auth page.
+function recordPanelNav(id) {
+  if (panelNavStack[panelNavPos] === id) return;
+  panelNavStack = panelNavStack.slice(0, panelNavPos + 1);
+  panelNavStack.push(id);
+  panelNavPos = panelNavStack.length - 1;
+  try {
+    history.pushState({ vdNavPos: panelNavPos }, '', location.href);
+  } catch (error) { /* history API unavailable (e.g. sandboxed preview) -- buttons still work */ }
+}
+
+function updateNavHistoryButtons() {
+  const backBtn = el('#navBackBtn');
+  const forwardBtn = el('#navForwardBtn');
+  if (backBtn) backBtn.disabled = panelNavPos <= 0;
+  if (forwardBtn) forwardBtn.disabled = panelNavPos >= panelNavStack.length - 1;
+}
+
+// Both buttons delegate to the real history API rather than switching the
+// panel directly, so an in-app click and a native back/forward press are
+// handled by the exact same popstate path and can never drift out of sync.
+window.vdNavBack = function() {
+  if (panelNavPos <= 0) return;
+  history.back();
+};
+window.vdNavForward = function() {
+  if (panelNavPos >= panelNavStack.length - 1) return;
+  history.forward();
 };
 
 window.closeModal = function() {
@@ -4252,6 +6480,29 @@ window.resetOrderForm = function() {
   const area = el('#areaName');
   if (street) street.required = false;
   if (area) area.required = false;
+
+  // Belt-and-braces beyond the native form.reset() the caller already ran:
+  // explicitly blank every field by id, so a browser that offers to
+  // autofill these from what was typed on the last order (very common on
+  // name/phone/address-shaped fields) can't leave old customer details
+  // sitting in the form after it's been "cleared".
+  ['recipientName', 'recipientPhone', 'packageDesc', 'codAmount', 'specialNotes',
+   'mapsLink', 'houseNum', 'streetName', 'areaName',
+   'pickupContactName', 'pickupContactPhone', 'pickupBusinessName',
+   'pickupStreetName', 'pickupAreaName', 'pickupMapsLink', 'pickupWindow', 'pickupInstructions'
+  ].forEach(id => { const field = el('#' + id); if (field) field.value = ''; });
+  if (el('#pickupRequired')) el('#pickupRequired').checked = false;
+  if (el('#printLabelRequested')) el('#printLabelRequested').checked = false;
+  if (el('#paymentType')) el('#paymentType').value = '';
+  if (el('#pickupParcelCount')) el('#pickupParcelCount').value = '1';
+
+  // Reset the address tabs back to their default (Maps Link) and close the
+  // repeat-customer dropdown, so nothing from the submitted order is left
+  // showing on screen either.
+  const shareBtn = all('.loc-tab').find(button => button.getAttribute('onclick')?.includes("'share'"));
+  if (typeof window.switchLocTab === 'function') window.switchLocTab('share', shareBtn);
+  el('#recipientNameSuggestions')?.classList.remove('open');
+  window.__previousCustomerMatches = [];
 };
 
 window.switchLocTab = function(tab, btn) {
@@ -4279,93 +6530,32 @@ window.switchLocTab = function(tab, btn) {
 };
 
 
-window.useCurrentLocation = function() {
-  const result = el('#gpsResult');
-  if (!result) return;
-  activeLocTab = 'share';
-  manualLocationMode = false;
-  window.switchLocTab('share', document.querySelector('.loc-tab'));
-  if (el('#mapsLink')) el('#mapsLink').value = '';
-  if (!navigator.geolocation) {
-    result.style.display = 'block';
-    result.style.background = '#fff3f3';
-    result.textContent = '❌ Geolocation is not supported by this browser.';
-    return;
-  }
-  result.style.display = 'block';
-  result.style.background = '#E8F3EC';
-  result.textContent = '📍 Detecting your location...';
-  navigator.geolocation.getCurrentPosition(
-    async position => {
-      const accuracy = Number(position.coords.accuracy);
-      if (Number.isFinite(accuracy) && accuracy > 150) {
-        delete result.dataset.lat;
-        delete result.dataset.lng;
-        result.style.background = "#fff8f0";
-        result.textContent = "📍 Your browser returned an approximate location (" + Math.round(accuracy) + "m accuracy). For delivery, paste your Google Maps current-location link instead.";
-        return;
-      }
-      result.dataset.lat = position.coords.latitude.toFixed(6);
-      result.dataset.lng = position.coords.longitude.toFixed(6);
-      result.textContent = "📍 Location captured" + (Number.isFinite(accuracy) ? " (" + Math.round(accuracy) + "m accuracy)" : "") + ". Identifying address and zone...";
-      try {
-        const estimate = await estimateDeliveryZone(
-          currentEstimateInput()
-        );
-
-        latestBizEstimate = estimate;
-        applyBusinessResolvedAddress(estimate);
-        const addressText =
-          estimate.resolvedAddress?.formattedAddress ||
-          estimate.sourceText ||
-          estimate.label ||
-          'address detected';
-        result.textContent = estimate.zoneCode
-          ? `📍 Location captured: ${addressText} - ${estimate.zoneName} (${estimate.region}).`
-          : `📍 Location captured: ${addressText}. ${estimate.message}.`;
-      } catch (error) {
-        console.warn('GPS estimate failed:', error);
-        result.textContent = `📍 Location detected: ${result.dataset.lat}, ${result.dataset.lng}. Zone will be confirmed by VirtuDrop.`;
-      }
-      updateBizEstimate();
-    },
-    error => {
-      result.style.background = '#fff3f3';
-      const needsSecureOrigin = location.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(location.hostname);
-      result.textContent = needsSecureOrigin
-        ? '❌ Current location needs HTTPS in most browsers. Use the live secure site, paste a Google Maps link, or enter the address manually.'
-        : `❌ Could not access location${error?.message ? `: ${error.message}` : ''}. Allow location permission, then try again.`;
-    },
-    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-  );
-};
-
 function capturePickupLocation({ resultSelector, latSelector, lngSelector }) {
   const result = el(resultSelector);
   if (!result) return;
   if (!navigator.geolocation) {
     result.style.display = 'block';
     result.style.background = '#fff3f3';
-    result.textContent = '❌ Geolocation is not supported by this browser.';
+    result.textContent = 'Geolocation is not supported by this browser.';
     return;
   }
   result.style.display = 'block';
   result.style.background = '#E8F3EC';
-  result.textContent = '📍 Detecting pickup location...';
+  result.textContent = 'Detecting pickup location...';
   navigator.geolocation.getCurrentPosition(
     position => {
       const lat = position.coords.latitude.toFixed(6);
       const lng = position.coords.longitude.toFixed(6);
       if (el(latSelector)) el(latSelector).value = lat;
       if (el(lngSelector)) el(lngSelector).value = lng;
-      result.textContent = `📍 Pickup location captured: ${lat}, ${lng}.`;
+      result.textContent = `Pickup location captured: ${lat}, ${lng}.`;
     },
     error => {
       result.style.background = '#fff3f3';
       const needsSecureOrigin = location.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(location.hostname);
       result.textContent = needsSecureOrigin
-        ? '❌ Current location needs HTTPS in most browsers. Use the live secure site or paste a pickup Google Maps link.'
-        : `❌ Could not access pickup location${error?.message ? `: ${error.message}` : ''}. Allow location permission, then try again.`;
+        ? 'Current location needs HTTPS in most browsers. Use the live secure site or paste a pickup Google Maps link.'
+        : `Could not access pickup location${error?.message ? `: ${error.message}` : ''}. Allow location permission, then try again.`;
     },
     { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
   );
@@ -4396,19 +6586,16 @@ window.shareLink = function() {
   window.copyLink();
 };
 
-window.filterRemit = function(period, btn) {
-  remittancePeriod = ['week', 'month', 'all'].includes(period) ? period : 'week';
-  all('.remit-filter').forEach(button => {
-    button.style.background = '#fff';
-    button.style.color = '#4a4a4a';
-    button.style.borderColor = '#e0e0e0';
-  });
-  if (btn) {
-    btn.style.background = '#1F8F52';
-    btn.style.color = '#fff';
-    btn.style.borderColor = '#1F8F52';
-  }
-  renderRemittance();
+const EYE_OPEN_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.8 21.8 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 7 11 7a21.78 21.78 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
+
+window.togglePasswordVisibility = function(inputId, btn) {
+  const input = el('#' + inputId);
+  if (!input) return;
+  const nowShowing = input.type === 'password';
+  input.type = nowShowing ? 'text' : 'password';
+  btn.setAttribute('aria-label', nowShowing ? 'Hide password' : 'Show password');
+  btn.innerHTML = nowShowing ? EYE_OFF_SVG : EYE_OPEN_SVG;
 };
 
 function closeSidebar() {
@@ -4417,10 +6604,53 @@ function closeSidebar() {
 }
 
 function bindUi() {
+  // Plant our own history entry under the panel that's already showing
+  // (overview, on a fresh load) and listen for the browser to step back/
+  // forward through the ones recordPanelNav adds from here on. This is what
+  // stops a single back-press or edge-swipe from skipping straight past the
+  // dashboard to the VirtuForms auth page.
+  try {
+    history.replaceState({ vdNavPos: 0 }, '', location.href);
+    // A single guard entry on top of the real one above: landing back on
+    // this pad is what a back-press from the very first panel the user
+    // sees (before they've navigated anywhere) hits first, instead of
+    // leaving straight for the entry the browser had before the dashboard
+    // ever loaded (the auth page).
+    history.pushState({ vdNavPos: 0 }, '', location.href);
+  } catch (error) { /* history API unavailable (e.g. sandboxed preview) */ }
+  window.addEventListener('popstate', event => {
+    const state = event.state;
+    if (state && typeof state.vdNavPos === 'number' && panelNavStack[state.vdNavPos]) {
+      panelNavPos = state.vdNavPos;
+      window.switchPanel(panelNavStack[panelNavPos], { skipHistory: true });
+    } else {
+      // Landed on an entry from before the dashboard ever loaded (shouldn't
+      // normally be reachable -- see the re-pad below) -- replant on the
+      // root panel rather than letting the view go stale.
+      panelNavPos = 0;
+      window.switchPanel(panelNavStack[0] || 'overview', { skipHistory: true });
+    }
+    if (panelNavPos === 0) {
+      // Re-pad every time the user lands back on the root panel, so the
+      // *next* back/swipe lands on this fresh pad again rather than ever
+      // reaching the real entry before the dashboard -- this is what keeps
+      // back/swipe from the root from ever exiting to the auth page.
+      try { history.pushState({ vdNavPos: 0 }, '', location.href); } catch (error) { /* ignore */ }
+    }
+  });
+  updateNavHistoryButtons();
+
   all('[data-panel]').forEach(button => {
     button.addEventListener('click', () => window.switchPanel(button.dataset.panel));
   });
   el('#catalogItemForm')?.addEventListener('submit', saveCatalogItem);
+  el('#catalogEditForm')?.addEventListener('submit', saveCatalogEditItem);
+  el('#catalogEditModal')?.addEventListener('click', event => {
+    if (event.target.id === 'catalogEditModal') window.closeCatalogEditModal();
+  });
+  el('#catalogAddModal')?.addEventListener('click', event => {
+    if (event.target.id === 'catalogAddModal') window.closeCatalogAddModal();
+  });
   el('#catalogUploadInput')?.addEventListener('change', async event => {
     const file = event.target.files?.[0];
     try {
@@ -4431,19 +6661,248 @@ function bindUi() {
   });
   el('#bulkOrderUploadInput')?.addEventListener('change', async event => {
     const file = event.target.files?.[0];
-    try {
-      await importBulkOrdersCsv(file);
-    } finally {
-      event.target.value = '';
-    }
+    if (file) await handleBulkOrderFile(file);
   });
+  const bulkZone = el('#bulkUploadZone');
+  if (bulkZone) {
+    bulkZone.addEventListener('dragover', event => {
+      event.preventDefault();
+      bulkZone.classList.add('drag-over');
+    });
+    bulkZone.addEventListener('dragleave', () => bulkZone.classList.remove('drag-over'));
+    bulkZone.addEventListener('drop', async event => {
+      event.preventDefault();
+      bulkZone.classList.remove('drag-over');
+      const file = event.dataTransfer?.files?.[0];
+      if (file) await handleBulkOrderFile(file);
+    });
+  }
+  el('#bulkRowEditModal')?.addEventListener('click', event => {
+    if (event.target.id === 'bulkRowEditModal') window.closeBulkRowEditModal();
+  });
+  el('#settlementDetailModal')?.addEventListener('click', event => {
+    if (event.target.id === 'settlementDetailModal') window.closeSettlementDetails();
+  });
+  el('#bulkRowEditForm')?.addEventListener('submit', saveBulkRowEdit);
+  el('#settingsForm')?.addEventListener('submit', saveSettingsForm);
+  el('#settingsPasswordForm')?.addEventListener('submit', saveSettingsPassword);
   el('#deliveryLinkDraftForm')?.addEventListener('submit', createDeliveryLinkDraft);
+
+  // Esc closes whichever popup/modal is currently open.
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const vdOverlay = document.getElementById('vdNotifyOverlay');
+    if (vdOverlay?.classList.contains('show')) { window.vdNotifyClose?.(); return; }
+    const activeModals = [
+      ['#orderDetailModal', 'closeOrderDetails'],
+      ['#settlementDetailModal', 'closeSettlementDetails'],
+      ['#catalogAddModal', 'closeCatalogAddModal'],
+      ['#catalogEditModal', 'closeCatalogEditModal'],
+      ['#bulkRowEditModal', 'closeBulkRowEditModal'],
+      ['#successModal', 'closeModal']
+    ];
+    for (const [selector, closerName] of activeModals) {
+      const node = el(selector);
+      if (node?.classList.contains('active')) { window[closerName]?.(); return; }
+    }
+    const linkOverlay = el('#deliveryLinkReviewOverlay');
+    if (linkOverlay && linkOverlay.style.display && linkOverlay.style.display !== 'none') {
+      window.closeDeliveryLinkReview?.();
+      return;
+    }
+    closeOrderKebabMenus?.();
+  });
+
+  el('#overviewPeriod')?.addEventListener('change', event => {
+    overviewPeriod = event.target.value;
+    renderOverview();
+  });
+
+  all('.orders-tab').forEach(button => {
+    button.addEventListener('click', () => {
+      ordersTab = button.dataset.orderTab;
+      all('.orders-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton === button));
+      renderActive();
+    });
+  });
+  el('#ordersSearch')?.addEventListener('input', event => {
+    ordersSearchText = event.target.value;
+    renderActive();
+  });
+  el('#ordersFilterStatus')?.addEventListener('change', event => {
+    ordersFilterStatus = event.target.value;
+    renderActive();
+  });
+  el('#ordersFilterZone')?.addEventListener('change', event => {
+    ordersFilterZone = event.target.value;
+    renderActive();
+  });
+  el('#ordersFilterDate')?.addEventListener('change', event => {
+    ordersFilterDate = event.target.value;
+    renderActive();
+  });
+  el('#ordersFilterPayment')?.addEventListener('change', event => {
+    ordersFilterPayment = event.target.value;
+    renderActive();
+  });
+  el('#ordersFilterClear')?.addEventListener('click', () => {
+    ordersSearchText = '';
+    ordersFilterStatus = '';
+    ordersFilterZone = '';
+    ordersFilterDate = '';
+    ordersFilterPayment = '';
+    if (el('#ordersSearch')) el('#ordersSearch').value = '';
+    if (el('#ordersFilterStatus')) el('#ordersFilterStatus').value = '';
+    if (el('#ordersFilterZone')) el('#ordersFilterZone').value = '';
+    if (el('#ordersFilterDate')) el('#ordersFilterDate').value = '';
+    if (el('#ordersFilterPayment')) el('#ordersFilterPayment').value = '';
+    renderActive();
+  });
+
+  all('.history-tab').forEach(button => {
+    button.addEventListener('click', () => {
+      historyTab = button.dataset.historyTab;
+      historyVisibleCount = HISTORY_PAGE_SIZE;
+      all('.history-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton === button));
+      renderHistory();
+    });
+  });
+  el('#historySearch')?.addEventListener('input', event => {
+    historySearchText = event.target.value;
+    historyVisibleCount = HISTORY_PAGE_SIZE;
+    renderHistory();
+  });
+  el('#historyFilterDateFrom')?.addEventListener('change', event => {
+    historyFilterDateFrom = event.target.value;
+    historyVisibleCount = HISTORY_PAGE_SIZE;
+    renderHistory();
+  });
+  el('#historyFilterDateTo')?.addEventListener('change', event => {
+    historyFilterDateTo = event.target.value;
+    historyVisibleCount = HISTORY_PAGE_SIZE;
+    renderHistory();
+  });
+  el('#historyFilterClear')?.addEventListener('click', () => {
+    historyTab = 'all';
+    historySearchText = '';
+    historyFilterDateFrom = '';
+    historyFilterDateTo = '';
+    historyVisibleCount = HISTORY_PAGE_SIZE;
+    if (el('#historySearch')) el('#historySearch').value = '';
+    if (el('#historyFilterDateFrom')) el('#historyFilterDateFrom').value = '';
+    if (el('#historyFilterDateTo')) el('#historyFilterDateTo').value = '';
+    all('.history-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton.dataset.historyTab === 'all'));
+    renderHistory();
+  });
+
+  all('.cod-tab').forEach(button => {
+    button.addEventListener('click', () => {
+      codTab = button.dataset.codTab;
+      all('.cod-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton === button));
+      // Inline display:none on the non-overview panels (see dashboard.html)
+      // outranks a class-based CSS rule, so the shown/hidden state is set
+      // directly here rather than relying on .cod-tab-panel.active alone.
+      all('.cod-tab-panel').forEach(panel => {
+        const isActive = panel.dataset.codPanel === codTab;
+        panel.classList.toggle('active', isActive);
+        panel.style.display = isActive ? 'block' : 'none';
+      });
+      renderCod();
+    });
+  });
+  el('#codSearch')?.addEventListener('input', event => {
+    codSearchText = event.target.value;
+    renderCod();
+  });
+  el('#codFilterStatus')?.addEventListener('change', event => {
+    codFilterStatus = event.target.value;
+    renderCod();
+  });
+  el('#codFilterDate')?.addEventListener('change', event => {
+    codFilterDate = event.target.value;
+    renderCod();
+  });
+  el('#codFilterClear')?.addEventListener('click', () => {
+    codSearchText = '';
+    codFilterStatus = '';
+    codFilterDate = '';
+    if (el('#codSearch')) el('#codSearch').value = '';
+    if (el('#codFilterStatus')) el('#codFilterStatus').value = '';
+    if (el('#codFilterDate')) el('#codFilterDate').value = '';
+    renderCod();
+  });
+  el('#codStatementPeriod')?.addEventListener('change', event => {
+    codStatementPeriod = event.target.value;
+    renderCodStatement();
+  });
+
+  all('.exception-tab').forEach(button => {
+    button.addEventListener('click', () => {
+      exceptionTab = button.dataset.exceptionTab;
+      all('.exception-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton === button));
+      renderFailed();
+    });
+  });
+  el('#exceptionSearch')?.addEventListener('input', event => {
+    exceptionSearchText = event.target.value;
+    renderFailed();
+  });
+  el('#exceptionFilterDate')?.addEventListener('change', event => {
+    exceptionFilterDate = event.target.value;
+    renderFailed();
+  });
+  el('#exceptionFilterClear')?.addEventListener('click', () => {
+    exceptionSearchText = '';
+    exceptionFilterDate = '';
+    exceptionTab = 'all';
+    if (el('#exceptionSearch')) el('#exceptionSearch').value = '';
+    if (el('#exceptionFilterDate')) el('#exceptionFilterDate').value = '';
+    all('.exception-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton.dataset.exceptionTab === 'all'));
+    renderFailed();
+  });
+
+  all('.notif-tab').forEach(button => {
+    button.addEventListener('click', () => {
+      notifTab = button.dataset.notifTab || 'all';
+      all('.notif-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton === button));
+      renderNotifications();
+    });
+  });
+  el('#notifSearch')?.addEventListener('input', event => {
+    notifSearchText = event.target.value;
+    renderNotifications();
+  });
+
+  all('.bulk-tab').forEach(button => {
+    button.addEventListener('click', () => {
+      bulkTab = button.dataset.bulkTab || 'all';
+      all('.bulk-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton === button));
+      window.renderBulkOrders();
+    });
+  });
+  el('#bulkSearch')?.addEventListener('input', event => {
+    bulkSearchText = event.target.value || '';
+    window.renderBulkOrders();
+  });
 
   el('#mobileMenuBtn')?.addEventListener('click', () => {
     el('#sidebar')?.classList.add('open');
     el('#sidebarOverlay')?.classList.add('active');
   });
   el('#sidebarOverlay')?.addEventListener('click', closeSidebar);
+  el('#sidebarCloseBtn')?.addEventListener('click', closeSidebar);
+
+  // Order History: Export XLSX collapsed behind a small icon button.
+  const historyExportToggle = el('#historyExportToggle');
+  const historyExportPanel = el('#historyExportPanel');
+  if (historyExportToggle && historyExportPanel) {
+    historyExportToggle.addEventListener('click', () => {
+      const isOpen = historyExportPanel.style.display !== 'none';
+      historyExportPanel.style.display = isOpen ? 'none' : 'block';
+      historyExportToggle.classList.toggle('active', !isOpen);
+      historyExportToggle.setAttribute('aria-expanded', String(!isOpen));
+    });
+  }
 
   setText('#topbarDate', new Date().toLocaleDateString('en-TT', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }));
 
@@ -4486,6 +6945,7 @@ function bindUi() {
     updateBizEstimate();
   });
   el('#pickupFeeSettlement')?.addEventListener('change', updateBizEstimate);
+  el('#printLabelRequested')?.addEventListener('change', updateBizEstimate);
   syncAmountField();
 
   const darkToggle = el('#darkModeToggle');
@@ -4558,59 +7018,52 @@ function bindUi() {
 }
 
 // ── Notification badge ────────────────────────────────────────────
-async function loadNotificationBadge() {
-  if (!profile?.id) return;
-  try {
-    const { data, error } = await supabase
-      .from('notifications')
-      .select('id', { count: 'exact' })
-      .eq('profile_id', profile.id)
-      .eq('read', false);
-    if (error) return;
-    const count = data?.length || 0;
-    const badge = el('[data-panel="notifications"] .nav-badge');
-    if (badge) {
-      badge.textContent = count > 0 ? count : '';
-      badge.style.display = count > 0 ? '' : 'none';
-    }
-    // Also update notification panel content
-    const card = el('#panel-notifications .card');
-    if (card && count > 0) {
-      const { data: notifs } = await supabase
-        .from('notifications')
-        .select('id, message, type, read, created_at, order_id')
-        .eq('profile_id', profile.id)
-        .order('created_at', { ascending: false })
-        .limit(20);
-      if (notifs?.length) {
-        card.innerHTML = notifs.map(n => `
-          <div style="display:flex; gap:0.8rem; align-items:flex-start; padding:0.9rem; border-radius:10px; background:${n.read ? '#f8f9fa' : '#F1F7F3'}; margin-bottom:0.6rem; border-left:3px solid ${n.read ? '#e0e0e0' : '#1F8F52'};">
-            <span style="font-size:1.1rem; flex-shrink:0;">${n.type === 'error' ? '❌' : n.type === 'warning' ? '⚠️' : '📬'}</span>
-            <div style="flex:1;">
-              <div style="font-size:0.88rem; color:#1a1a1a; font-weight:${n.read ? '400' : '600'}; line-height:1.5;">${escapeHtml(n.message)}</div>
-              <div style="font-size:0.75rem; color:#aaa; margin-top:0.2rem;">${formatDateTime(n.created_at)}</div>
-            </div>
-            ${!n.read ? `<button onclick="markNotifRead('${n.id}')" style="font-size:0.75rem; color:#1F8F52; background:none; border:none; cursor:pointer; white-space:nowrap; padding:0;">Mark read</button>` : ''}
-          </div>
-        `).join('');
-      }
-    }
-  } catch (err) {
-    console.warn('Notification badge load error:', err);
-  }
+// Reads straight off the already-loaded `notifications` state (no separate
+// query) -- it's refreshed whenever loadBusinessData() runs, and kept in
+// sync in between by openNotification() flipping `read` locally as items
+// are viewed.
+// Live counts shown on the Orders / COD Records / Delivery Exceptions nav
+// items (sidebar menu and, where one exists, the bottom nav) -- each reuses
+// the exact same counting logic as that page's own "needs attention" number,
+// so the nav badge never disagrees with what the page itself shows.
+function setNavBadge(panelId, count) {
+  all(`[data-panel="${panelId}"] .nav-badge`).forEach(badge => {
+    badge.textContent = count > 9 ? '9+' : (count > 0 ? count : '');
+    badge.style.display = count > 0 ? '' : 'none';
+  });
 }
 
-window.markNotifRead = async function(notifId) {
-  await supabase.from('notifications').update({ read: true }).eq('id', notifId);
-  loadNotificationBadge();
-};
+function updateNavBadges() {
+  const activeCount = orders.filter(order => activeStatuses.includes(order.order_status)).length;
+  const codAttentionCount = codOrders().filter(order => ['awaiting', 'disputed'].includes(codOrderStatusKey(order))).length;
+  const exceptionsCount = baseExceptionOrders().length;
+  setNavBadge('active', activeCount);
+  setNavBadge('cod-records', codAttentionCount);
+  setNavBadge('failed', exceptionsCount);
+}
+
+function updateNotificationBadge() {
+  const count = notifications.filter(n => !n.read).length;
+  const badge = el('[data-panel="notifications"] .nav-badge');
+  if (badge) {
+    badge.textContent = count > 0 ? count : '';
+    badge.style.display = count > 0 ? '' : 'none';
+  }
+  const topbarCount = el('#topbarNotifCount');
+  if (topbarCount) {
+    topbarCount.textContent = count > 9 ? '9+' : (count > 0 ? count : '');
+    topbarCount.classList.toggle('show', count > 0);
+  }
+}
 
 bindUi();
 loadBusinessData().catch(error => {
   console.error('Business dashboard load error:', error);
   showDashboardLoadError(error?.message || undefined);
-  const catalogBody = el('#catalogItemsBody');
-  if (catalogBody) catalogBody.innerHTML = '<tr><td colspan="4" style="padding:1rem; color:#e05555;">Catalog could not load. Check that the catalog database migration has been applied.</td></tr>';
+  const catalogList = el('#catalogItemsList');
+  if (catalogList) catalogList.innerHTML = '<p style="color:#e05555;">Catalog could not load. Check that the catalog database migration has been applied.</p>';
   const linkBody = el('#deliveryLinkDraftsBody');
   if (linkBody) linkBody.innerHTML = '<tr><td colspan="3" style="padding:1rem; color:#e05555;">Delivery links could not load. Check that the delivery-link database migration has been applied.</td></tr>';
+  const linkCards = el('#deliveryLinkDraftsCards');
+  if (linkCards) linkCards.innerHTML = '<p style="color:#e05555;">Delivery links could not load. Check that the delivery-link database migration has been applied.</p>';
 });

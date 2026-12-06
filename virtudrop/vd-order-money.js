@@ -76,12 +76,18 @@ export function calculateOrderMoney({
   pickupRequired = false,
   pickupParcelCount = 1,
   pickupFeeSettlement = null,
-  clientFeeSettlement = null
+  clientFeeSettlement = null,
+  labelPrintRequested = false
 }) {
   const arrangement = PAYMENT_ARRANGEMENTS[paymentOption] || paymentOption || '';
   const packageAmount = Math.max(Number(packageValue) || 0, 0);
   const fee = deliveryFee === null || deliveryFee === undefined ? null : Math.max(Number(deliveryFee) || 0, 0);
   const pickupFee = pickupRequired && Number(pickupParcelCount || 1) < 5 ? 20 : 0;
+  // Flat $2 convenience fee for a business that ticks "print and stick on a
+  // label for me" on the New Order form, instead of handwriting/printing
+  // their own -- always billed to the business (deducted from remittance),
+  // same as the pickup fee above.
+  const labelPrintFee = labelPrintRequested ? 2 : 0;
   const clientPaysDelivery = arrangement === 'client_pays_delivery' || arrangement === 'cod_client_pays_delivery';
 
   let customerAmountDue = null;
@@ -105,9 +111,11 @@ export function calculateOrderMoney({
     pickupRequired: Boolean(pickupRequired),
     pickupParcelCount: pickupRequired ? Math.max(Number(pickupParcelCount) || 1, 1) : null,
     pickupFeeSettlement: pickupFee > 0 ? (pickupFeeSettlement || 'pay_separately') : null,
+    labelPrintRequested: Boolean(labelPrintRequested),
+    labelPrintFee,
     customerAmountDue,
     driverAmountToCollect,
-    clientAmountDue: pickupFee + (clientPaysDelivery ? (fee || 0) : 0),
+    clientAmountDue: pickupFee + labelPrintFee + (clientPaysDelivery ? (fee || 0) : 0),
     clientRemittanceAmount: ['cod_customer_pays', 'cod_client_pays_delivery'].includes(arrangement) ? packageAmount : 0
   };
 }
@@ -126,7 +134,9 @@ export function financialRequestFields(money) {
     pickup_fee: money.pickupFee,
     pickup_required: money.pickupRequired,
     pickup_parcel_count: money.pickupParcelCount,
-    pickup_fee_settlement: money.pickupFeeSettlement
+    pickup_fee_settlement: money.pickupFeeSettlement,
+    label_print_requested: money.labelPrintRequested,
+    label_print_fee: money.labelPrintFee
   };
 }
 

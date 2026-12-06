@@ -1704,6 +1704,7 @@
              <div class="detail-location-actions">
                <button class="action-btn btn-maps" type="button" onclick="openMaps('${maps.replaceAll("'", "\\'")}')">Open in Maps</button>
                ${reorderable ? `<button class="action-btn btn-unavailable" type="button" onclick="promptLocationLink('${order.id}')">Update Location Link</button>` : ''}
+               <button class="action-btn btn-unavailable" type="button" onclick="requestCustomerLocation('${order.id}')">Request Location</button>
              </div>
              ${manualAddressRow}
            </div>`
