@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VirtuDrop Scanner</title>
+<style>
+  :root { --teal:#006b69; --green:#1F8F52; --ink:#14201f; --muted:#5d6b6a; --line:#d9e2e1; --bg:#f4f8f7; --card:#ffffff; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; padding:0; background:var(--bg); color:var(--ink); font-family:Inter, Arial, sans-serif; font-size:16px; }
+  body { padding:0.9rem; max-width:980px; margin:0 auto; }
+  h2 { margin:0 0 0.2rem; font-size:1.35rem; } h3 { margin:0 0 0.5rem; font-size:1.05rem; }
+  p { margin:0.2rem 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:1rem; margin-bottom:1rem; }
+  .btn { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:10px; padding:0.55rem 0.9rem; font:inherit; font-weight:600; cursor:pointer; }
+  .btn:hover { border-color:var(--teal); }
+  .btn-primary { background:var(--green); color:#fff; border-color:var(--green); }
+  .btn-sm { padding:0.3rem 0.6rem; font-size:0.85rem; }
+  .btn:disabled { opacity:.55; cursor:default; }
+  .filter-select, input[type=text], input[type=number] { border:1px solid var(--line); border-radius:10px; padding:0.6rem 0.7rem; font:inherit; background:#fff; color:var(--ink); }
+  .td-sub { color:var(--muted); font-size:0.88rem; }
+  .badge { display:inline-block; padding:0.1rem 0.5rem; border-radius:999px; font-size:0.75rem; background:#fff3cd; border:1px solid #e0b100; }
+  .topbar { display:flex; justify-content:space-between; align-items:flex-start; gap:0.75rem; margin-bottom:0.9rem; flex-wrap:wrap; }
+  table { border-collapse:collapse; } td { vertical-align:top; }
+  details > summary { cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div>
+    <h2>Scanner mode</h2>
+    <p class="td-sub" id="scanBizLine">Scan or type an order number or customer name. Works on a phone.</p>
+  </div>
+  <button class="btn" id="backBtn" onclick="goBackToDashboard()">Back to dashboard</button>
+</div>
+
+<div class="card" style="padding:0.7rem 1rem; margin-bottom:1rem; display:flex; gap:1rem; flex-wrap:wrap; align-items:center;">
+          <label style="display:flex; gap:0.4rem; align-items:center;"><input type="checkbox" id="scanSoundOn" onchange="setScanAudio('sound', this.checked)"> Sounds</label>
+          <label style="display:flex; gap:0.4rem; align-items:center;"><input type="checkbox" id="scanVoiceOn" onchange="setScanAudio('voice', this.checked)"> Spoken words</label>
+          <span class="td-sub">Hear:</span>
+          <button class="btn btn-sm" onclick="scanSound('first')">First scan</button>
+          <button class="btn btn-sm" onclick="scanSound('again')">Already scanned</button>
+          <button class="btn btn-sm" onclick="scanSound('rescheduled')">Rescheduled</button>
+          <button class="btn btn-sm" onclick="scanSound('warning')">Check this</button>
+          <button class="btn btn-sm" onclick="scanSound('claim')">Claim</button>
+          <button class="btn btn-sm" onclick="scanSound('error')">Not found</button>
+        </div>
+        <div class="card" style="padding:1rem; margin-bottom:1rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.75rem; flex-wrap:wrap;">
+            <button class="btn" id="scanNaBtn" style="border-color:#d38b00; color:#8a5a00;" onclick="toggleDriverNaForm()">Driver not available</button>
+            <div id="scanNaList" class="td-sub"></div>
+          </div>
+          <div id="scanNaForm" style="display:none; background:#fff4dd; border-radius:10px; padding:0.8rem; margin-bottom:0.75rem;">
+            <div style="font-weight:700; margin-bottom:0.4rem;">Which driver is off today, and who covers?</div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+              <select class="filter-select" id="scanNaDriver" style="flex:1; min-width:150px;"></select>
+              <select class="filter-select" id="scanNaCover" style="flex:1; min-width:150px;"></select>
+            </div>
+            <div style="margin-top:0.5rem; display:flex; gap:0.5rem;">
+              <button class="btn btn-primary" onclick="saveDriverNa()">Mark not available today</button>
+              <button class="btn" onclick="toggleDriverNaForm()">Close</button>
+            </div>
+          </div>
+          <div style="display:flex; gap:0.5rem; margin-bottom:0.75rem;">
+            <button class="btn btn-primary" id="scanModeIn" style="flex:1; padding:0.9rem; font-size:1rem;" onclick="setScanMode('check_in')">Check In</button>
+            <button class="btn" id="scanModeOut" style="flex:1; padding:0.9rem; font-size:1rem;" onclick="setScanMode('check_out')">Check Out</button>
+            <button class="btn" id="scanModeRet" style="flex:1; padding:0.9rem; font-size:1rem;" onclick="setScanMode('driver_in')">Driver Return</button>
+          </div>
+          <div id="scanDriverRow" style="display:none; margin-bottom:0.75rem;">
+            <label class="form-label" style="display:block; margin-bottom:0.25rem; font-weight:600;">Driver taking these parcels</label>
+            <select class="filter-select" id="scanDriverSelect" style="width:100%;" onchange="scanDriverChanged()"></select>
+            <div id="scanDriverCount" class="td-sub" style="margin-top:0.35rem;"></div>
+            <div id="scanDriverAreas" class="td-sub" style="margin-top:0.25rem;"></div>
+            <details id="scanWaitingBox" style="margin-top:0.5rem; display:none;">
+              <summary style="cursor:pointer; font-weight:600;" id="scanWaitingSummary">Waiting for this driver</summary>
+              <div id="scanWaitingBody" style="margin-top:0.4rem; max-height:18rem; overflow:auto;"></div>
+            </details>
+          </div>
+          <div style="display:flex; gap:0.5rem;">
+            <input type="text" id="scanInput" class="filter-select" style="flex:1; font-size:1.1rem; padding:0.8rem;" placeholder="Scan, or type order number or customer name, then Enter" autocomplete="off" inputmode="text" onkeydown="if(event.key==='Enter'){event.preventDefault();submitScanCode();}">
+            <button class="btn btn-primary" onclick="submitScanCode()">Go</button>
+            <button class="btn" id="scanCameraBtn" onclick="toggleScanCamera()">Camera</button>
+          </div>
+          <div id="scanCameraBox" style="display:none; margin-top:0.75rem;">
+            <video id="scanVideo" playsinline muted style="width:100%; max-height:260px; border-radius:10px; background:#000;"></video>
+            <div class="td-sub" id="scanCameraNote"></div>
+          </div>
+          <div id="scanResult" style="margin-top:0.9rem;"></div>
+        </div>
+
+        <div class="card" id="scanReturnCard" style="padding:1rem; margin-bottom:1rem; display:none;">
+          <h3 style="margin:0 0 0.5rem;">Driver return</h3>
+          <div id="scanReturnBody"></div>
+        </div>
+
+        <div class="card" id="scanManualCard" style="padding:1rem; margin-bottom:1rem;">
+          <h3 style="margin:0 0 0.25rem;">Handwritten labels (no barcode)</h3>
+          <p class="td-sub" style="margin-top:0;">Pick the business, then tick the orders you can see in front of you. They use the mode and driver chosen above.</p>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.5rem;">
+            <select class="filter-select" id="scanManualBusiness" onchange="renderScanManualList()" style="flex:1; min-width:180px;"></select>
+            <input type="text" class="filter-select" id="scanManualSearch" placeholder="Search name or number" oninput="renderScanManualList()" style="flex:1; min-width:160px;">
+          </div>
+          <div id="scanManualList"></div>
+          <button class="btn btn-primary" id="scanManualApply" style="margin-top:0.5rem; display:none;" onclick="applyScanManual()">Apply to ticked orders</button>
+        </div>
+
+        <div class="card" style="padding:1rem; margin-bottom:1rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <h3 style="margin:0;">Cross-check</h3>
+            <button class="btn btn-sm" onclick="refreshScanSummary(true)">Refresh</button>
+          </div>
+          <p class="td-sub" style="margin-top:0.25rem;">What the system expects but the scanner has not seen yet (last 7 days).</p>
+          <div id="scanCrossCheck"></div>
+        </div>
+
+        <div class="card" style="padding:1rem;">
+          <h3 style="margin:0 0 0.5rem;">This session</h3>
+          <div id="scanSessionLog" class="td-sub">Nothing scanned yet.</div>
+        </div>
+<div id="toast" style="position:fixed; left:50%; bottom:1.2rem; transform:translateX(-50%); background:#14201f; color:#fff; padding:0.6rem 1rem; border-radius:10px; display:none; z-index:10;"></div>
+
+<script type="module">
+  const SUPABASE_URL = 'https://vgmzzavxhuarlacnvnoz.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_riDvZH96FeYGnF0bLYQErg_tlRv71CX';
+
+  // Inside the dashboard we reuse its signed-in connection. Opened on its own, we make one.
+  let supabase = null;
+  try { if (window.parent !== window && window.parent.supabase) supabase = window.parent.supabase; } catch (e) { supabase = null; }
+  if (!supabase) {
+    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+    supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+
+  // Small helpers the admin scanner code expects
+  const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.style.display = ''; clearTimeout(showToast.t); showToast.t = setTimeout(() => { t.style.display = 'none'; }, 3500); }
+  let orders = [];
+  const clientsById = new Map();
+  const drivers = { find(fn) { return [...scanState.loads.values()].map(l => ({ id: l.driver_id, name: l.name })).find(fn); } };
+  async function loadScannerOrders() {
+    const { data, error } = await supabase.rpc('scanner_recent_orders', {});
+    if (error) { console.warn('Order list failed:', error); return; }
+    orders = Array.isArray(data) ? data : [];
+    clientsById.clear();
+    orders.forEach(o => { if (o.business_client_id && !clientsById.has(o.business_client_id)) clientsById.set(o.business_client_id, { business_name: o.business_name }); });
+  }
+
+  window.goBackToDashboard = function() {
+    try { if (window.parent !== window && window.parent.vdScannerBack) { window.parent.vdScannerBack(); return; } } catch (e) { /* fall through */ }
+    window.location.href = 'dashboard.html';
+  };
+
+  // ───────── The admin scanner, unchanged ─────────
+    // ── Scanner (check-in / check-out) ───────────────────────────────────────
+    const scanState = { mode: 'check_in', driverId: '', summary: new Map(), log: [], pending: null, manualTicks: new Set(), cameraStream: null, cameraTimer: null, loaded: false };
+
+    function scanFmtTime(iso) {
+      if (!iso) return '';
+      return new Date(iso).toLocaleString('en-TT', { timeZone: 'America/Port_of_Spain', day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' });
+    }
+    function scanBusinessName(order) { return clientsById.get(order.business_client_id)?.business_name || 'Unknown business'; }
+    function scanDriverName(id) { return drivers.find(d => d.id === id)?.name || 'a driver'; }
+
+    window.setScanMode = function(mode) {
+      scanState.mode = mode;
+      document.getElementById('scanModeIn').className = 'btn ' + (mode === 'check_in' ? 'btn-primary' : '');
+      document.getElementById('scanModeOut').className = 'btn ' + (mode === 'check_out' ? 'btn-primary' : '');
+      document.getElementById('scanModeRet').className = 'btn ' + (mode === 'driver_in' ? 'btn-primary' : '');
+      document.getElementById('scanDriverRow').style.display = (mode === 'check_out' || mode === 'driver_in') ? '' : 'none';
+      document.getElementById('scanReturnCard').style.display = mode === 'driver_in' ? '' : 'none';
+      document.getElementById('scanManualCard').style.display = mode === 'driver_in' ? 'none' : '';
+      if (mode === 'driver_in') renderDriverCheckin();
+      try { renderScanWaiting(); } catch (e) { /* optional */ }
+      scanState.manualTicks.clear();
+      scanState.pending = null;
+      document.getElementById('scanResult').innerHTML = '';
+      renderScanManualList();
+      document.getElementById('scanInput')?.focus();
+    };
+
+    // Parcels already checked in whose region this driver covers: their own (primary) areas first, then backup areas.
+    async function renderScanWaiting() {
+      const box = document.getElementById('scanWaitingBox'), body = document.getElementById('scanWaitingBody'), sum = document.getElementById('scanWaitingSummary'), areas = document.getElementById('scanDriverAreas');
+      if (!box || !body) return;
+      const id = scanState.driverId;
+      if (!id || scanState.mode !== 'check_out') { box.style.display = 'none'; if (areas) areas.textContent = ''; return; }
+      const [cov, wait] = await Promise.all([
+        supabase.rpc('admin_driver_coverage', { p_driver_id: id }),
+        supabase.rpc('admin_driver_waiting', { p_driver_id: id })
+      ]);
+      if (scanState.driverId !== id) return;
+      const mine = (cov.data || []).filter(r => r.role);
+      const prim = mine.filter(r => r.role === 'primary').map(r => r.name), back = mine.filter(r => r.role === 'backup').map(r => r.name);
+      if (areas) areas.innerHTML = mine.length ? `Primary: <strong>${escapeHtml(prim.join(', ') || 'none')}</strong> · Backup: <strong>${escapeHtml(back.join(', ') || 'none')}</strong>` : 'No areas set for this driver yet. Set them in Drivers &gt; this driver &gt; Areas covered.';
+      const rows = Array.isArray(wait.data) ? wait.data : [];
+      box.style.display = '';
+      const np = rows.filter(r => r.role === 'primary').length;
+      sum.textContent = `Waiting for this driver: ${np} in their own areas, ${rows.length - np} in backup areas`;
+      body.innerHTML = rows.length ? `<table style="width:100%; font-size:0.9rem;"><tbody>${rows.map(r => `<tr>
+        <td style="padding:0.25rem 0.4rem;"><strong>${escapeHtml(r.number || '')}</strong></td>
+        <td>${escapeHtml(r.customer || '')}</td><td>${escapeHtml(r.region || '')} <span class="td-sub">(${escapeHtml(r.role)})</span></td>
+        <td>${escapeHtml(r.business || '')}${r.assigned_to ? ` <span class="td-sub">· assigned to ${escapeHtml(r.assigned_to)}</span>` : ''}</td>
+        <td><button class="btn btn-sm" onclick="sendWaitingParcel('${r.id}')">Send</button></td></tr>`).join('')}</tbody></table>` : '<div class="td-sub">Nothing checked in for this driver\'s areas right now.</div>';
+    }
+    window.renderScanWaiting = renderScanWaiting;
+    window.sendWaitingParcel = async function(orderId) {
+      const match = { id: orderId, order_number: '', external_order_number: '', customer_name: '', area_name: '', business_name: '' };
+      const row = (document.querySelector(`#scanWaitingBody button[onclick*="${orderId}"]`)?.closest('tr'));
+      if (row) { const t = row.querySelectorAll('td'); match.external_order_number = t[0]?.textContent.trim() || ''; match.customer_name = t[1]?.textContent.trim() || ''; match.business_name = t[3]?.childNodes[0]?.textContent.trim() || ''; }
+      const data = await scanApply(match, false, match.external_order_number);
+      if (data) showScanOutcome(match, data, match.external_order_number);
+    };
+
+    window.scanDriverChanged = function() {
+      scanState.driverId = document.getElementById('scanDriverSelect').value;
+      renderScanWaiting();
+      if (scanState.mode === 'driver_in') { ciState.data = null; ciState.ticks.clear(); renderDriverCheckin(); }
+      renderScanDriverCount();
+      document.getElementById('scanInput')?.focus();
+    };
+
+    function renderScanDriverCount() {
+      const el = document.getElementById('scanDriverCount');
+      if (!el) return;
+      const l = scanState.loads.get(scanState.driverId);
+      if (!scanState.driverId || !l) { el.textContent = ''; return; }
+      const lim = l.exempt ? 'no limit' : (l.max_parcels ? 'limit ' + l.max_parcels : 'no limit set');
+      el.innerHTML = `<strong>${l.out_count}</strong> parcel${l.out_count === 1 ? '' : 's'} out with ${escapeHtml(l.name)} now (${lim}).${l.unavailable ? ' <strong style="color:#dc3c3d;">Marked NOT available today.</strong>' : ''}`;
+    }
+
+        function scanResultCard(kind, title, body, extra) {
+      const colours = { ok: ['#e7f5ec', '#1f8a4c'], warn: ['#fff4dd', '#d38b00'], bad: ['#fdeaea', '#dc3c3d'] }[kind];
+      return `<div style="background:${colours[0]}; border-left:6px solid ${colours[1]}; border-radius:10px; padding:0.9rem 1rem;">
+        <div style="font-size:1.15rem; font-weight:700;">${title}</div>
+        <div style="margin-top:0.25rem;">${body}</div>${extra || ''}</div>`;
+    }
+    function scanOrderLine(m) {
+      return `<strong>${escapeHtml(m.external_order_number || m.order_number)}</strong> · ${escapeHtml(m.customer_name || '')} · ${escapeHtml(m.area_name || '')} · ${escapeHtml(m.business_name || '')}`;
+    }
+    function addScanLog(kind, text) {
+      scanState.log.unshift({ kind, text, at: new Date().toISOString() });
+      scanState.log = scanState.log.slice(0, 40);
+      const el = document.getElementById('scanSessionLog');
+      if (el) el.innerHTML = scanState.log.map(l => `<div style="padding:0.3rem 0; border-bottom:1px solid #0001;"><span style="color:${l.kind === 'ok' ? '#1f8a4c' : l.kind === 'warn' ? '#d38b00' : '#dc3c3d'}; font-weight:700;">${l.kind === 'ok' ? '✓' : '!'}</span> ${l.text} <span style="opacity:.55;">${scanFmtTime(l.at)}</span></div>`).join('');
+    }
+    // Sounds (and optional spoken words) so you can tell what happened without looking.
+    const scanAudio = { ctx: null, sound: true, voice: false };
+    try {
+      const sv = localStorage.getItem('vdScanSound'); if (sv !== null) scanAudio.sound = sv === '1';
+      const vv = localStorage.getItem('vdScanVoice'); if (vv !== null) scanAudio.voice = vv === '1';
+    } catch (e) { /* settings just reset */ }
+    const SCAN_SOUNDS = {
+      first:       { say: 'First scan',      buzz: 0,   notes: [[660, 0, 0.11, 'sine'], [990, 0.12, 0.16, 'sine']] },
+      again:       { say: 'Already scanned', buzz: 150, notes: [[440, 0, 0.14, 'square'], [440, 0.22, 0.14, 'square']] },
+      rescheduled: { say: 'Rescheduled',     buzz: 0,   notes: [[784, 0, 0.1, 'triangle'], [587, 0.12, 0.1, 'triangle'], [784, 0.24, 0.16, 'triangle']] },
+      warning:     { say: 'Check this one',  buzz: 200, notes: [[620, 0, 0.16, 'sawtooth'], [420, 0.18, 0.22, 'sawtooth']] },
+      claim:       { say: 'Claim sent in',   buzz: 300, notes: [[900, 0, 0.12, 'square'], [600, 0.14, 0.12, 'square'], [900, 0.28, 0.12, 'square'], [600, 0.42, 0.12, 'square']] },
+      error:       { say: 'Not found',       buzz: 300, notes: [[170, 0, 0.45, 'square']] },
+      cover:       { say: 'Covering',        buzz: 120, notes: [[523, 0, 0.1, 'triangle'], [392, 0.12, 0.1, 'triangle'], [523, 0.24, 0.1, 'triangle'], [392, 0.36, 0.16, 'triangle']] },
+      wrongarea:   { say: 'Wrong area',      buzz: 350, notes: [[300, 0, 0.14, 'sawtooth'], [220, 0.16, 0.14, 'sawtooth'], [300, 0.32, 0.14, 'sawtooth'], [220, 0.48, 0.22, 'sawtooth']] },
+      done:        { say: 'Done',            buzz: 0,   notes: [[523, 0, 0.12, 'sine'], [659, 0.13, 0.12, 'sine'], [784, 0.26, 0.2, 'sine']] }
+    };
+    function scanSound(kind) {
+      const def = SCAN_SOUNDS[kind]; if (!def) return;
+      if (scanAudio.sound) {
+        try {
+          if (!scanAudio.ctx) scanAudio.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const ctx = scanAudio.ctx; if (ctx.state === 'suspended') ctx.resume();
+          const t0 = ctx.currentTime;
+          def.notes.forEach(([freq, start, dur, type]) => {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = type; o.frequency.value = freq;
+            g.gain.setValueAtTime(0.0001, t0 + start);
+            g.gain.exponentialRampToValueAtTime(0.18, t0 + start + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + start + dur);
+            o.connect(g); g.connect(ctx.destination); o.start(t0 + start); o.stop(t0 + start + dur + 0.02);
+          });
+        } catch (e) { /* sound is optional */ }
+        try { if (def.buzz && navigator.vibrate) navigator.vibrate(def.buzz); } catch (e) { /* optional */ }
+      }
+      if (scanAudio.voice && 'speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(def.say); u.rate = 1.1; window.speechSynthesis.speak(u); } catch (e) { /* optional */ }
+      }
+    }
+    function scanBeep(ok) { scanSound(ok ? 'first' : 'error'); }
+    window.scanSound = scanSound;
+    window.setScanAudio = function(which, on) {
+      scanAudio[which] = !!on;
+      try { localStorage.setItem(which === 'sound' ? 'vdScanSound' : 'vdScanVoice', on ? '1' : '0'); } catch (e) { /* optional */ }
+    };
+
+    async function scanApply(match, force, code) {
+      if (scanState.mode === 'check_out' && !scanState.driverId) {
+        document.getElementById('scanResult').innerHTML = scanResultCard('bad', 'Choose a driver first', 'Pick who is taking the parcels, then scan again.');
+        scanBeep(false);
+        return null;
+      }
+      const { data, error } = await supabase.rpc('admin_scan_apply', {
+        p_order_id: match.id, p_mode: scanState.mode, p_driver_id: scanState.mode === 'check_out' ? scanState.driverId : null,
+        p_force: !!force, p_code: code || null, p_note: null
+      });
+      if (error) {
+        document.getElementById('scanResult').innerHTML = scanResultCard('bad', 'Could not save', escapeHtml(error.message || 'Something went wrong.'));
+        scanBeep(false);
+        return null;
+      }
+      return data;
+    }
+
+    // "East · Suggested: Nicholas (primary), Kyle (backup)" shown under a scanned parcel.
+    function scanRegionLine(region, suggested) {
+      const list = Array.isArray(suggested) ? suggested : [];
+      const names = list.map(d => `${escapeHtml(d.name)} (${d.role}${d.unavailable ? ', off today' : d.full ? ', full' : ''})`).join(', ');
+      if (!region) return '<div class="td-sub" style="margin-top:0.35rem;">Region: <strong>none found</strong> (no map location for this parcel).</div>';
+      return `<div style="margin-top:0.35rem;">Region: <strong>${escapeHtml(region)}</strong>${names ? ` · Suggested: ${names}` : ' · <em>no driver set for this region yet</em>'}</div>`;
+    }
+    const SCAN_AREA_CODES = ['wrong_area', 'backup_primary_available', 'no_region', 'zone_not_confirmed'];
+
+    function showScanOutcome(match, data, code) {
+      const box = document.getElementById('scanResult');
+      if (data.status === 'done') {
+        const covering = data.code === 'checked_out_covering';
+        const regionLine = scanState.mode === 'check_in' ? scanRegionLine(data.region, data.suggested)
+          : (data.region ? `<div style="margin-top:0.35rem;">Region: <strong>${escapeHtml(data.region)}</strong>${data.role ? ` · ${escapeHtml(data.role)} area` : ''}</div>` : '');
+        box.innerHTML = scanResultCard(covering ? 'warn' : 'ok', covering ? 'Covering — ' + escapeHtml(data.message) : escapeHtml(data.message), scanOrderLine(match) + regionLine);
+        addScanLog(covering ? 'warn' : 'ok', `${escapeHtml(match.external_order_number || match.order_number)} · ${escapeHtml(data.message)}`);
+        scanSound(covering ? 'cover' : match.order_status === 'rescheduled' ? 'rescheduled' : 'first');
+        try { renderScanWaiting(); } catch (e) { /* optional */ }
+        const now = new Date().toISOString();
+        const cur = scanState.summary.get(match.id) || { order_id: match.id };
+        if (scanState.mode === 'check_in') cur.checked_in_at = now; else { cur.checked_out_at = now; cur.driver_id = scanState.driverId; }
+        scanState.summary.set(match.id, cur);
+        renderScanDriverCount();
+        renderScanCrossCheck();
+        scanState.pending = null;
+        refreshDriverLoads();
+      } else {
+        scanState.pending = data.can_force ? { match, code } : null;
+        const extra = data.can_force
+          ? `<div style="margin-top:0.6rem; display:flex; gap:0.5rem;"><button class="btn btn-primary" onclick="confirmScanForce()">Yes, do it</button><button class="btn" onclick="cancelScanForce()">No, leave it</button></div>`
+          : '';
+        const areaTitles = { wrong_area: 'Wrong driver for this area', backup_primary_available: 'This belongs to another driver', no_region: 'No region found', zone_not_confirmed: 'Zone not confirmed' };
+        const isArea = SCAN_AREA_CODES.includes(data.code);
+        const title = data.code === 'rescan' || data.code === 'already_out_same' ? 'Already scanned' : (areaTitles[data.code] || 'Check this one');
+        const sugg = (data.code === 'wrong_area' || data.code === 'backup_primary_available') ? scanRegionLine(data.region, data.suggested) : '';
+        box.innerHTML = scanResultCard(isArea && data.code !== 'zone_not_confirmed' && data.code !== 'no_region' ? 'bad' : 'warn', title, `${escapeHtml(data.message)}<div style="margin-top:0.35rem;">${scanOrderLine(match)}</div>${sugg}`, extra);
+        addScanLog('warn', `${escapeHtml(match.external_order_number || match.order_number)} · ${escapeHtml(data.message)}`);
+        scanSound(data.code === 'rescan' || data.code === 'already_out_same' ? 'again' : (data.code === 'wrong_area' || data.code === 'backup_primary_available') ? 'wrongarea' : 'warning');
+      }
+    }
+
+    window.confirmScanForce = async function() {
+      const p = scanState.pending; if (!p) return;
+      const data = await scanApply(p.match, true, p.code);
+      if (data) showScanOutcome(p.match, data, p.code);
+    };
+    window.cancelScanForce = function() {
+      scanState.pending = null;
+      document.getElementById('scanResult').innerHTML = '';
+      document.getElementById('scanInput')?.focus();
+    };
+
+    window.pickScanMatch = async function(idx) {
+      const m = (scanState.matches || [])[idx]; if (!m) return;
+      if (scanState.mode === 'driver_in') { const r = await ciReturn(m, false, scanState.lastCode); if (r) await showReturnOutcome(m, r, scanState.lastCode); return; }
+      const data = await scanApply(m, false, scanState.lastCode);
+      if (data) showScanOutcome(m, data, scanState.lastCode);
+    };
+
+    function scanLooksLikeName(code) {
+      const c = String(code || '').trim();
+      return c.length >= 3 && !/^[A-Za-z]{0,3}[-:]?[0-9][0-9A-Za-z-]*$/.test(c);
+    }
+
+    window.submitScanCode = async function() {
+      const input = document.getElementById('scanInput');
+      const code = (input.value || '').trim();
+      if (!code) return;
+      input.value = '';
+      if (scanState.mode === 'driver_in') { await submitReturnScan(code); input.focus(); return; }
+      const box = document.getElementById('scanResult');
+      box.innerHTML = '<div class="td-sub">Looking up…</div>';
+      const { data, error } = await supabase.rpc('admin_scan_lookup', { p_code: code });
+      if (error) { box.innerHTML = scanResultCard('bad', 'Lookup failed', escapeHtml(error.message || '')); scanBeep(false); return; }
+      const matches = Array.isArray(data) ? data : [];
+      if (!matches.length) {
+        box.innerHTML = scanResultCard('bad', 'Not found', `No order matches <strong>${escapeHtml(code)}</strong>. Check the number or spelling (names only find orders not yet delivered or cancelled), or use the handwritten-label list below.`);
+        addScanLog('bad', `${escapeHtml(code)} · not found`);
+        scanBeep(false);
+        input.focus();
+        return;
+      }
+      scanState.lastCode = code;
+      scanState.matches = matches;
+      const live = matches.filter(m => !['delivered', 'cancelled'].includes(m.order_status));
+      const byName = scanLooksLikeName(code);
+      if (!byName && (matches.length === 1 || live.length === 1)) {
+        const m = live.length === 1 ? live[0] : matches[0];
+        const res = await scanApply(m, false, code);
+        if (res) showScanOutcome(m, res, code);
+      } else {
+        box.innerHTML = scanResultCard('warn', byName ? `${matches.length} order${matches.length === 1 ? '' : 's'} found for this name` : 'More than one order has this number', 'Tap the right one:',
+          `<div style="margin-top:0.5rem;">${matches.map((m, i) => `<button class="btn" style="display:block; width:100%; text-align:left; margin-bottom:0.4rem;" onclick="pickScanMatch(${i})">${scanOrderLine(m)} · <em>${escapeHtml(m.order_status)}</em></button>`).join('')}</div>`);
+      }
+      input.focus();
+    };
+
+
+    // ── Driver limits and "Driver not available" ─────────────────────────────
+    scanState.loads = new Map();
+    async function refreshDriverLoads() {
+      const { data, error } = await supabase.rpc('admin_driver_loads', {});
+      if (error) { console.warn('Driver loads failed:', error); return; }
+      scanState.loads = new Map((data || []).map(l => [l.driver_id, l]));
+      renderScanDriverOptions();
+      renderScanDriverCount();
+      renderScanNaList();
+    }
+    function scanLoadLabel(l) {
+      const limit = l.exempt ? 'no limit' : (l.max_parcels ? 'limit ' + l.max_parcels : 'no limit set');
+      return `${l.name} — ${l.out_count} out (${limit})${l.unavailable ? ' — NOT AVAILABLE' : ''}`;
+    }
+    function renderScanDriverOptions() {
+      const dsel = document.getElementById('scanDriverSelect'); if (!dsel) return;
+      const keep = dsel.value;
+      const rows = [...scanState.loads.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      dsel.innerHTML = '<option value="">Choose driver…</option>' + rows.map(l => `<option value="${l.driver_id}">${escapeHtml(scanLoadLabel(l))}</option>`).join('');
+      dsel.value = keep;
+      const na = document.getElementById('scanNaDriver'), cov = document.getElementById('scanNaCover');
+      if (na && cov) {
+        const k1 = na.value, k2 = cov.value;
+        const opts = rows.map(l => `<option value="${l.driver_id}">${escapeHtml(l.name)}</option>`).join('');
+        na.innerHTML = '<option value="">Driver who is off…</option>' + opts;
+        cov.innerHTML = '<option value="">Cover driver…</option>' + opts;
+        na.value = k1; cov.value = k2;
+      }
+    }
+    function renderScanNaList() {
+      const el = document.getElementById('scanNaList'); if (!el) return;
+      const off = [...scanState.loads.values()].filter(l => l.unavailable);
+      el.innerHTML = off.length ? off.map(l => `<div style="margin-bottom:0.3rem;"><strong>${escapeHtml(l.name)}</strong> off today, covered by <strong>${escapeHtml(l.cover_name || '?')}</strong>${l.waiting_count ? ` · <button class="btn btn-sm" onclick="moveNaParcels('${l.driver_id}','${l.cover_driver_id}')">Move ${l.waiting_count} waiting parcel${l.waiting_count === 1 ? '' : 's'} to ${escapeHtml(l.cover_name || 'cover')}</button>` : ''} <button class="btn btn-sm" onclick="cancelDriverNa('${l.driver_id}')">Back on</button></div>`).join('') : '';
+    }
+    window.toggleDriverNaForm = function() {
+      const f = document.getElementById('scanNaForm');
+      f.style.display = f.style.display === 'none' ? '' : 'none';
+    };
+    window.saveDriverNa = async function() {
+      const off = document.getElementById('scanNaDriver').value, cover = document.getElementById('scanNaCover').value;
+      if (!off || !cover) { showToast('Choose the driver who is off and the cover driver.'); return; }
+      const { error } = await supabase.rpc('admin_set_driver_unavailable', { p_driver_id: off, p_cover_driver_id: cover, p_cancel: false });
+      if (error) { showToast(error.message || 'Could not save.'); return; }
+      document.getElementById('scanNaForm').style.display = 'none';
+      addScanLog('warn', `${escapeHtml(scanDriverName(off))} marked not available today, covered by ${escapeHtml(scanDriverName(cover))}`);
+      await refreshDriverLoads();
+    };
+    window.cancelDriverNa = async function(id) {
+      const { error } = await supabase.rpc('admin_set_driver_unavailable', { p_driver_id: id, p_cover_driver_id: null, p_cancel: true });
+      if (error) { showToast(error.message || 'Could not save.'); return; }
+      await refreshDriverLoads();
+    };
+    window.moveNaParcels = async function(fromId, toId) {
+      const l = scanState.loads.get(fromId);
+      if (!confirm(`Move ${l ? l.waiting_count : 'the'} waiting parcel(s) from ${scanDriverName(fromId)} to ${scanDriverName(toId)}? Driver pay on those parcels follows ${scanDriverName(toId)}'s pay rules.`)) return;
+      const { data, error } = await supabase.rpc('admin_move_waiting_parcels', { p_from_driver: fromId, p_to_driver: toId });
+      if (error) { showToast(error.message || 'Could not move.'); return; }
+      addScanLog('ok', `${data.moved} parcel(s) moved to ${escapeHtml(scanDriverName(toId))}`);
+      showToast(`${data.moved} parcel(s) moved. Refresh All Orders to see them.`);
+      await refreshDriverLoads();
+      if (typeof softRefresh === 'function') { try { softRefresh(); } catch (e) { /* optional */ } }
+    };
+
+    // ── Driver check-in (parcels coming back, accounting, cash) ──────────────
+    const ciState = { data: null, status: null, ticks: new Set(), pending: null };
+
+    function ciMoney(n) { return '$' + Number(n || 0).toLocaleString('en-TT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+    window.openDriverCheckin = async function(takeOver) {
+      const body = document.getElementById('scanReturnBody');
+      if (!scanState.driverId) { body.innerHTML = scanResultCard('bad', 'Choose a driver first', 'Pick the driver who is coming in, then press Open driver.'); return; }
+      body.innerHTML = '<div class="td-sub">Opening…</div>';
+      const { data, error } = await supabase.rpc('admin_checkin_open', { p_driver_id: scanState.driverId, p_take_over: !!takeOver });
+      if (error) { body.innerHTML = scanResultCard('bad', 'Could not open', escapeHtml(error.message || '')); return; }
+      if (data.locked) {
+        body.innerHTML = scanResultCard('warn', 'Being checked in by ' + escapeHtml(data.locked_by || 'someone else'),
+          `Since ${scanFmtTime(data.since)}. Two people cannot check in the same driver at once.`,
+          `<div style="margin-top:0.6rem;"><button class="btn" onclick="openDriverCheckin(true)">Take over this check-in</button></div>`);
+        return;
+      }
+      ciState.data = data; ciState.ticks.clear(); ciState.pending = null;
+      renderDriverCheckin();
+      document.getElementById('scanInput')?.focus();
+    };
+
+    async function ciRefresh() {
+      if (!ciState.data) return;
+      const { data, error } = await supabase.rpc('admin_checkin_state', { p_session_id: ciState.data.session.id });
+      if (error) { showToast('Could not refresh: ' + (error.message || '')); return; }
+      ciState.data = data;
+      renderDriverCheckin();
+    }
+
+    window.setCheckinStatus = function(st) { ciState.status = st; renderDriverCheckin(); document.getElementById('scanInput')?.focus(); };
+
+    function renderDriverCheckin(resultHtml) {
+      const body = document.getElementById('scanReturnBody');
+      const d = ciState.data;
+      if (!body) return;
+      if (!d) { body.innerHTML = `<button class="btn btn-primary" onclick="openDriverCheckin(false)">Open driver</button><div class="td-sub" style="margin-top:0.4rem;">Pick the driver above, then open them. Nobody else can check them in while you are working.</div>`; return; }
+      const out = d.out_parcels || [];
+      const back = (d.returned || []);
+      const stillOutBack = back.filter(b => b.type === 'return_in' && b.status === 'still out for delivery');
+      const stBtn = (k, label) => `<button class="btn ${ciState.status === k ? 'btn-primary' : ''}" style="flex:1;" onclick="setCheckinStatus('${k}')">${label}</button>`;
+      const outRows = out.map(o => `<label style="display:flex; gap:0.6rem; align-items:center; padding:0.5rem 0.2rem; border-bottom:1px solid #0001;"><input type="checkbox" ${ciState.ticks.has(o.id) ? 'checked' : ''} onchange="toggleCheckinTick('${o.id}', this.checked)" style="width:1.2rem; height:1.2rem;"><span><strong>${escapeHtml(o.external_order_number || o.order_number)}</strong> · ${escapeHtml(o.customer_name || '')} · ${escapeHtml(o.area_name || '')}${o.collect > 0 ? ' · collect ' + ciMoney(o.collect) : ''}${o.claim ? ' <span class="badge badge-pending">claim sent in</span>' : ''}<br><span class="td-sub">${escapeHtml(o.business_name || '')}</span></span></label>`).join('');
+      body.innerHTML = `
+        <div style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+          <div><strong style="font-size:1.1rem;">${escapeHtml(d.driver_name || 'Driver')}</strong> <span class="td-sub">· locked to you</span></div>
+          <button class="btn btn-sm" onclick="releaseCheckin()">Let go (nothing saved)</button>
+        </div>
+        <div style="display:flex; gap:1rem; margin:0.6rem 0; flex-wrap:wrap;">
+          <div><div class="td-sub">Still out</div><div style="font-size:1.6rem; font-weight:700;">${out.length}</div></div>
+          <div><div class="td-sub">Scanned back / lost</div><div style="font-size:1.6rem; font-weight:700;">${back.length}</div></div>
+        </div>
+        <div style="font-weight:700; margin-bottom:0.3rem;">Scan each parcel the driver hands back</div>
+        <div class="td-sub">Each scan marks the parcel as returned and keeps the status the driver set. If the app still shows it as Out for delivery, you will be told so you can ask the driver to change it. Scan above, or tick parcels below.</div>
+        ${stillOutBack.length ? `<div style="margin-top:0.6rem; padding:0.6rem 0.8rem; border-radius:10px; background:#fff3cd; border:1px solid #e0b100;"><strong>Tell ${escapeHtml(d.driver_name || 'the driver')} to change the status of these (still showing Out for delivery):</strong><br>${stillOutBack.map(b => escapeHtml(b.external_order_number || b.order_number) + (b.customer_name ? ' · ' + escapeHtml(b.customer_name) : '')).join('<br>')}</div>` : ''}
+        <div id="scanReturnResult" style="margin-top:0.7rem;">${resultHtml || ''}</div>
+
+        <div style="font-weight:700; margin-top:1rem;">Still marked out with this driver (${out.length})</div>
+        ${out.length ? `<div>${outRows}</div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.5rem;">
+          <button class="btn btn-primary" onclick="applyCheckinTicked()">Mark ticked as returned</button>
+          <button class="btn" onclick="markCheckinLost()">Mark ticked as lost</button>
+        </div>` : '<div class="td-sub">Everything is accounted for.</div>'}
+
+        ${back.length ? `<div style="font-weight:700; margin-top:1rem;">Scanned back this visit</div><div class="td-sub">${back.map(b => `${escapeHtml(b.external_order_number || b.order_number)} (${escapeHtml(b.status || b.type)})`).join(', ')}</div>` : ''}
+
+        <div style="font-weight:700; margin-top:1rem;">Cash</div>
+        <div class="td-sub">Should be handed over from ${d.cash_orders} delivered cash order${d.cash_orders === 1 ? '' : 's'} (LINX left out):</div>
+        <div style="font-size:1.4rem; font-weight:700; margin:0.2rem 0;">${ciMoney(d.cash_expected)}</div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+          <input type="number" step="0.01" min="0" id="checkinCashInput" class="filter-select" placeholder="Cash you counted" style="flex:1; min-width:160px; font-size:1.1rem; padding:0.7rem;">
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.8rem;">
+          <button class="btn btn-primary" onclick="finishCheckin()">${out.length ? 'Finish this visit (parcels still out)' : 'Finish check-in'}</button>
+        </div>
+        <div class="td-sub" style="margin-top:0.35rem;">Finishing marks the counted cash orders as reconciled. If the cash is short, you will be asked to add the shortfall to what the driver owes (taken off their pay).</div>`;
+    }
+
+    window.renderDriverCheckin = renderDriverCheckin;
+    window.refreshDriverLoads = refreshDriverLoads;
+    window.ciShowResult = ciShowResult;
+    window.toggleCheckinTick = function(id, on) { if (on) ciState.ticks.add(id); else ciState.ticks.delete(id); };
+
+    function ciShowResult(html) { const el = document.getElementById('scanReturnResult'); if (el) el.innerHTML = html; }
+
+    async function ciReturn(match, force, code) {
+      if (!ciState.data) { ciShowResult(scanResultCard('bad', 'Open the driver first', 'Press Open driver, then scan.')); scanBeep(false); return null; }
+      const { data, error } = await supabase.rpc('admin_checkin_return', { p_session_id: ciState.data.session.id, p_order_id: match.id, p_status: 'auto', p_force: !!force, p_code: code || null });
+      if (error) { ciShowResult(scanResultCard('bad', 'Could not save', escapeHtml(error.message || ''))); scanBeep(false); return null; }
+      return data;
+    }
+
+    async function showReturnOutcome(match, data, code) {
+      const label = escapeHtml(match.external_order_number || match.order_number || '');
+      if (data.status === 'done') {
+        scanSound(data.claim_alert ? 'claim' : (data.still_out ? 'warning' : 'first'));
+        addScanLog(data.still_out ? 'warn' : 'ok', `${label} · ${escapeHtml(data.message)}`);
+        ciState.pending = null;
+        const alert = data.claim_alert ? scanResultCard('warn', 'Failed-delivery claim', escapeHtml(data.claim_alert)) : '';
+        await ciRefresh();
+        ciShowResult(scanResultCard(data.still_out ? 'warn' : 'ok', data.still_out ? 'Tell the driver to change its status' : 'Returned', escapeHtml(data.message) + '<div style="margin-top:0.35rem;">' + scanOrderLine(match) + '</div>') + (alert ? `<div style="margin-top:0.5rem;">${alert}</div>` : ''));
+      } else {
+        ciState.pending = data.can_force ? { match, code } : null;
+        const extra = data.can_force ? `<div style="margin-top:0.6rem; display:flex; gap:0.5rem;"><button class="btn btn-primary" onclick="confirmReturnForce()">Yes, do it</button><button class="btn" onclick="ciShowResult('')">No, leave it</button></div>` : '';
+        ciShowResult(scanResultCard('warn', 'Check this one', `${escapeHtml(data.message)}<div style="margin-top:0.35rem;">${scanOrderLine(match)}</div>`, extra));
+        addScanLog('warn', `${label} · ${escapeHtml(data.message)}`);
+        scanSound(data.code === 'already_returned' ? 'again' : 'warning');
+      }
+    }
+    window.confirmReturnForce = async function() {
+      const p = ciState.pending; if (!p) return;
+      const data = await ciReturn(p.match, true, p.code);
+      if (data) await showReturnOutcome(p.match, data, p.code);
+    };
+
+    async function submitReturnScan(code) {
+      const { data, error } = await supabase.rpc('admin_scan_lookup', { p_code: code });
+      if (error) { ciShowResult(scanResultCard('bad', 'Lookup failed', escapeHtml(error.message || ''))); return; }
+      const matches = Array.isArray(data) ? data : [];
+      if (!matches.length) { ciShowResult(scanResultCard('bad', 'Not found', `No order matches <strong>${escapeHtml(code)}</strong>.`)); addScanLog('bad', `${escapeHtml(code)} · not found`); scanBeep(false); return; }
+      scanState.lastCode = code; scanState.matches = matches;
+      const mine = matches.filter(m => m.parcel_status === 'handed_to_driver' && m.assigned_driver_id === scanState.driverId);
+      const pool = mine.length ? mine : matches.filter(m => !['delivered', 'cancelled'].includes(m.order_status));
+      if (!scanLooksLikeName(code) && (matches.length === 1 || pool.length === 1)) {
+        const m = pool.length === 1 ? pool[0] : matches[0];
+        const res = await ciReturn(m, false, code);
+        if (res) await showReturnOutcome(m, res, code);
+      } else {
+        ciShowResult(scanResultCard('warn', scanLooksLikeName(code) ? 'Orders found for this name' : 'More than one order has this number', 'Tap the right one:',
+          `<div style="margin-top:0.5rem;">${matches.map((m, i) => `<button class="btn" style="display:block; width:100%; text-align:left; margin-bottom:0.4rem;" onclick="pickScanMatch(${i})">${scanOrderLine(m)} · <em>${escapeHtml(m.order_status)}</em></button>`).join('')}</div>`));
+      }
+    }
+
+    window.applyCheckinTicked = async function() {
+      const ids = [...ciState.ticks];
+      if (!ids.length) { showToast('Tick at least one parcel first.'); return; }
+      let done = 0; const notes = []; const stillOut = [];
+      for (const id of ids) {
+        const o = (ciState.data.out_parcels || []).find(x => x.id === id);
+        const data = await ciReturn({ id, external_order_number: o?.external_order_number, order_number: o?.order_number }, false, 'manual');
+        if (data && data.status === 'done') { done++; if (data.still_out) stillOut.push(o?.external_order_number || o?.order_number); if (data.claim_alert) notes.push((o?.external_order_number || o?.order_number) + ': ' + data.claim_alert); }
+        else if (data) notes.push((o?.external_order_number || o?.order_number) + ': ' + data.message);
+      }
+      ciState.ticks.clear();
+      if (stillOut.length) notes.push('Still showing Out for delivery, tell the driver to change: ' + stillOut.join(', '));
+      addScanLog(notes.length ? 'warn' : 'ok', `Driver return list: ${done} marked returned`);
+      await ciRefresh();
+      ciShowResult(scanResultCard(notes.length ? 'warn' : 'ok', `${done} marked returned`, notes.length ? escapeHtml(notes.join(' | ')) : 'All ticked parcels saved.'));
+    };
+
+    window.markCheckinLost = function() {
+      const ids = [...ciState.ticks];
+      if (!ids.length) { showToast('Tick the parcels that are lost first.'); return; }
+      const rows = ids.map(id => (ciState.data.out_parcels || []).find(x => x.id === id)).filter(Boolean);
+      ciShowResult(scanResultCard('warn', `Mark ${rows.length} parcel${rows.length === 1 ? '' : 's'} as lost by ${escapeHtml(ciState.data.driver_name)}`,
+        `The amount below is added to what the driver owes (it comes off their pay). It starts at the parcel's value. Change it if needed.
+        <div style="margin-top:0.5rem;">${rows.map(o => `<div style="display:flex; gap:0.5rem; align-items:center; margin-bottom:0.4rem;"><span style="flex:1;"><strong>${escapeHtml(o.external_order_number || o.order_number)}</strong> · ${escapeHtml(o.customer_name || '')}</span><input type="number" step="0.01" min="0" class="filter-select lost-amt" data-id="${o.id}" value="${Number(o.package_value || 0).toFixed(2)}" style="width:110px;"></div>`).join('')}</div>`,
+        `<div style="margin-top:0.6rem; display:flex; gap:0.5rem;"><button class="btn btn-primary" onclick="confirmCheckinLost()">Confirm lost and charge driver</button><button class="btn" onclick="ciShowResult('')">Cancel</button></div>`));
+    };
+    window.confirmCheckinLost = async function() {
+      const amounts = {}; const ids = [];
+      document.querySelectorAll('#scanReturnResult .lost-amt').forEach(i => { ids.push(i.dataset.id); amounts[i.dataset.id] = i.value === '' ? 0 : Number(i.value); });
+      if (!ids.length) return;
+      const { data, error } = await supabase.rpc('admin_checkin_lost_v2', { p_session_id: ciState.data.session.id, p_order_ids: ids, p_note: null, p_amounts: amounts });
+      if (error) { ciShowResult(scanResultCard('bad', 'Could not save', escapeHtml(error.message || ''))); return; }
+      ciState.ticks.clear();
+      addScanLog('warn', `${data.marked_lost} parcel(s) marked lost, ${ciMoney(data.charged_total)} added to what the driver owes`);
+      await ciRefresh();
+      ciShowResult(scanResultCard('warn', `${data.marked_lost} marked lost`, `${ciMoney(data.charged_total)} added to what ${escapeHtml(ciState.data.driver_name)} owes.`));
+    };
+
+    window.finishCheckin = async function() {
+      const d = ciState.data; if (!d) return;
+      const raw = document.getElementById('checkinCashInput').value;
+      if (raw === '') { showToast('Enter the cash you counted (0 if none).'); return; }
+      const received = Number(raw);
+      const expected = Number(d.cash_expected || 0);
+      const diff = Math.round((received - expected) * 100) / 100;
+      const out = (d.out_parcels || []).length;
+      let charge = false;
+      if (diff < 0) {
+        if (!confirm(`Cash is SHORT by ${ciMoney(-diff)} (expected ${ciMoney(expected)}, counted ${ciMoney(received)}).\n\nPress OK to add ${ciMoney(-diff)} to what ${d.driver_name} owes (it comes off their pay). Press Cancel to stay on this screen and talk to them first.`)) return;
+        charge = true;
+      } else if (diff > 0) {
+        if (!confirm(`Cash is OVER by ${ciMoney(diff)} (expected ${ciMoney(expected)}, counted ${ciMoney(received)}). Continue?`)) return;
+      }
+      if (out > 0 && !confirm(`${out} parcel(s) are still out with ${d.driver_name}. Finish this visit anyway? They stay on the driver's list for next time.`)) return;
+      const { data, error } = await supabase.rpc('admin_checkin_close', { p_session_id: d.session.id, p_cash_received: received, p_charge_shortfall: charge, p_partial: out > 0, p_notes: null });
+      if (error) { ciShowResult(scanResultCard('bad', 'Could not finish', escapeHtml(error.message || ''))); return; }
+      scanSound('done');
+      addScanLog('ok', `${escapeHtml(data.driver)} checked in · cash ${ciMoney(data.received)}${data.shortfall_charged ? ' (short ' + ciMoney(-data.difference) + ' added to owed)' : ''}`);
+      ciState.data = null; ciState.ticks.clear();
+      const msg = `Cash expected ${ciMoney(data.expected)}, counted ${ciMoney(data.received)}. ${data.orders_reconciled} cash order(s) reconciled.${data.shortfall_charged ? ' Shortfall of ' + ciMoney(-data.difference) + ' added to what the driver owes.' : ''}${data.still_out ? ' ' + data.still_out + ' parcel(s) still out.' : ''}`;
+      document.getElementById('scanReturnBody').innerHTML = scanResultCard('ok', `${escapeHtml(data.driver)} checked in`, escapeHtml(msg), `<div style="margin-top:0.6rem;"><button class="btn" onclick="renderDriverCheckin()">Done</button></div>`);
+      if (typeof softRefresh === 'function') { try { softRefresh(); } catch (e) { /* refresh is optional */ } }
+    };
+
+    window.releaseCheckin = async function() {
+      const d = ciState.data; if (!d) return;
+      if (!confirm('Let go of this driver without saving a finish? Anything already scanned back stays saved.')) return;
+      await supabase.rpc('admin_checkin_release', { p_session_id: d.session.id });
+      ciState.data = null; ciState.ticks.clear();
+      renderDriverCheckin();
+    };
+
+    // Camera scanning (works where the browser supports BarcodeDetector; otherwise type or use a Bluetooth scanner)
+    window.toggleScanCamera = async function() {
+      const box = document.getElementById('scanCameraBox');
+      const note = document.getElementById('scanCameraNote');
+      if (scanState.cameraStream || scanState.zxingReader) { stopScanCamera(); return; }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        box.style.display = '';
+        note.textContent = "This browser can't use the camera here. Type the number, or use a Bluetooth/USB scanner.";
+        return;
+      }
+      box.style.display = '';
+      note.textContent = 'Asking to use the camera… tap Allow when your browser asks.';
+      const video = document.getElementById('scanVideo');
+      let lastSeen = '', lastAt = 0;
+      const handle = async (v) => {
+        if (!v || (v === lastSeen && Date.now() - lastAt < 4000)) return;
+        lastSeen = v; lastAt = Date.now();
+        document.getElementById('scanInput').value = v;
+        await submitScanCode();
+      };
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        document.getElementById('scanCameraBtn').textContent = 'Stop camera';
+        if ('BarcodeDetector' in window) {
+          scanState.cameraStream = stream;
+          video.srcObject = stream; await video.play();
+          note.textContent = 'Point at the barcode or QR code.';
+          const detector = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'itf'] });
+          let busy = false;
+          scanState.cameraTimer = setInterval(async () => {
+            if (busy) return; busy = true;
+            try { const found = await detector.detect(video); if (found.length) await handle(found[0].rawValue); } catch (e) { /* keep trying */ }
+            busy = false;
+          }, 500);
+        } else {
+          // Browsers without built-in barcode reading (iPhone Safari, Firefox, desktop Chrome): use a small reader library.
+          stream.getTracks().forEach(t => t.stop());
+          note.textContent = 'Loading the barcode reader…';
+          if (!window.ZXing) {
+            await new Promise((resolve, reject) => {
+              const sc = document.createElement('script');
+              sc.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+              sc.onload = resolve; sc.onerror = () => reject(new Error('reader failed to load'));
+              document.head.appendChild(sc);
+            });
+          }
+          const reader = new ZXing.BrowserMultiFormatReader();
+          scanState.zxingReader = reader;
+          note.textContent = 'Point at the barcode or QR code.';
+          reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, video, (result) => { if (result) handle(result.getText()); });
+        }
+      } catch (e) {
+        stopScanCamera();
+        box.style.display = '';
+        note.textContent = (e && e.name === 'NotAllowedError')
+          ? 'Camera access was blocked. Tap the lock icon next to the web address, allow the camera for this site, then try again.'
+          : 'Camera could not start. You can type the number instead.';
+      }
+    };
+    function stopScanCamera() {
+      if (scanState.cameraTimer) clearInterval(scanState.cameraTimer);
+      scanState.cameraTimer = null;
+      if (scanState.cameraStream) scanState.cameraStream.getTracks().forEach(t => t.stop());
+      scanState.cameraStream = null;
+      if (scanState.zxingReader) { try { scanState.zxingReader.reset(); } catch (e) { /* already stopped */ } scanState.zxingReader = null; }
+      const box = document.getElementById('scanCameraBox'); if (box) box.style.display = 'none';
+      const btn = document.getElementById('scanCameraBtn'); if (btn) btn.textContent = 'Camera';
+    }
+
+    // Handwritten labels: pick the business, tick the orders in front of you
+    function scanRecentOrders() {
+      const cutoff = Date.now() - 14 * 86400000;
+      return orders.filter(o => o.external_order_number !== undefined || o.order_number)
+        .filter(o => new Date(o.created_at || 0).getTime() >= cutoff)
+        .filter(o => !['delivered', 'cancelled', 'rejected'].includes(o.order_status) && !['delivered', 'returned_to_client'].includes(o.parcel_status));
+    }
+    window.renderScanManualList = function() {
+      const sel = document.getElementById('scanManualBusiness');
+      const list = document.getElementById('scanManualList');
+      if (!sel || !list) return;
+      if (!sel.options.length || sel.dataset.built !== String(clientsById.size)) {
+        const keep = sel.value;
+        const names = [...clientsById.entries()].sort((a, b) => String(a[1].business_name || '').localeCompare(String(b[1].business_name || '')));
+        sel.innerHTML = '<option value="">Choose the business…</option>' + names.map(([id, c]) => `<option value="${id}">${escapeHtml(c.business_name || id)}</option>`).join('');
+        sel.value = keep; sel.dataset.built = String(clientsById.size);
+      }
+      const apply = document.getElementById('scanManualApply');
+      if (!sel.value) { list.innerHTML = '<div class="td-sub">Choose a business to see its orders.</div>'; apply.style.display = 'none'; return; }
+      const q = (document.getElementById('scanManualSearch').value || '').trim().toLowerCase();
+      const wantOut = scanState.mode === 'check_out';
+      const rows = scanRecentOrders().filter(o => o.business_client_id === sel.value)
+        .filter(o => !q || `${o.external_order_number || ''} ${o.order_number || ''} ${o.customer_name || ''}`.toLowerCase().includes(q))
+        .filter(o => { const s = scanState.summary.get(o.id); return wantOut ? !(s && s.checked_out_at) && o.parcel_status !== 'handed_to_driver' : !(s && s.checked_in_at); })
+        .sort((a, b) => String(a.external_order_number || a.order_number).localeCompare(String(b.external_order_number || b.order_number), undefined, { numeric: true }));
+      if (!rows.length) { list.innerHTML = `<div class="td-sub">Nothing left to ${wantOut ? 'send out' : 'check in'} for this business.</div>`; apply.style.display = 'none'; return; }
+      list.innerHTML = rows.slice(0, 150).map(o => `<label style="display:flex; gap:0.6rem; align-items:center; padding:0.55rem 0.2rem; border-bottom:1px solid #0001;"><input type="checkbox" ${scanState.manualTicks.has(o.id) ? 'checked' : ''} onchange="toggleScanManual('${o.id}', this.checked)" style="width:1.2rem; height:1.2rem;"><span><strong>${escapeHtml(o.external_order_number || o.order_number)}</strong> · ${escapeHtml(o.customer_name || '')} · ${escapeHtml(o.area_name || '')}</span></label>`).join('');
+      apply.style.display = '';
+      apply.textContent = `${wantOut ? 'Send out' : 'Check in'} ticked orders (${scanState.manualTicks.size})`;
+    };
+    window.toggleScanManual = function(id, on) {
+      if (on) scanState.manualTicks.add(id); else scanState.manualTicks.delete(id);
+      const apply = document.getElementById('scanManualApply');
+      apply.textContent = `${scanState.mode === 'check_out' ? 'Send out' : 'Check in'} ticked orders (${scanState.manualTicks.size})`;
+    };
+    window.applyScanManual = async function() {
+      const ids = [...scanState.manualTicks];
+      if (!ids.length) { showToast('Tick at least one order first.'); return; }
+      if (scanState.mode === 'check_out' && !scanState.driverId) { showToast('Choose the driver first.'); return; }
+      const btn = document.getElementById('scanManualApply'); btn.disabled = true;
+      let done = 0; const warnings = [];
+      for (const id of ids) {
+        const o = orders.find(x => x.id === id); if (!o) continue;
+        const data = await scanApply({ id, external_order_number: o.external_order_number, order_number: o.order_number }, false, 'manual');
+        if (data && data.status === 'done') {
+          done++;
+          const cur = scanState.summary.get(id) || { order_id: id };
+          const now = new Date().toISOString();
+          if (scanState.mode === 'check_in') cur.checked_in_at = now; else { cur.checked_out_at = now; cur.driver_id = scanState.driverId; }
+          scanState.summary.set(id, cur);
+        } else if (data) warnings.push(`${o.external_order_number || o.order_number}: ${data.message}`);
+      }
+      btn.disabled = false;
+      scanState.manualTicks.clear();
+      addScanLog(warnings.length ? 'warn' : 'ok', `Handwritten list: ${done} done${warnings.length ? ', ' + warnings.length + ' not changed' : ''}`);
+      scanSound(done ? (warnings.length ? 'warning' : 'done') : 'warning');
+      document.getElementById('scanResult').innerHTML = scanResultCard(warnings.length ? 'warn' : 'ok', `${done} done`, warnings.length ? escapeHtml(warnings.join(' | ')) : 'All ticked orders saved.');
+      renderScanDriverCount(); renderScanManualList(); renderScanCrossCheck(); refreshDriverLoads();
+    };
+
+    // Cross-check lists
+    function renderScanCrossCheck() {
+      const el = document.getElementById('scanCrossCheck'); if (!el) return;
+      const recent = scanRecentOrders().filter(o => new Date(o.created_at || 0).getTime() >= Date.now() - 7 * 86400000);
+      const notIn = recent.filter(o => { const s = scanState.summary.get(o.id); return !(s && s.checked_in_at) && o.parcel_status !== 'handed_to_driver'; });
+      const byBiz = new Map();
+      notIn.forEach(o => { const n = scanBusinessName(o); if (!byBiz.has(n)) byBiz.set(n, []); byBiz.get(n).push(o); });
+      const assignedNotOut = recent.filter(o => o.assigned_driver_id && !(scanState.summary.get(o.id)?.checked_out_at) && ['assigned', 'out_for_delivery'].includes(o.order_status));
+      const byDrv = new Map();
+      assignedNotOut.forEach(o => { const n = scanDriverName(o.assigned_driver_id); if (!byDrv.has(n)) byDrv.set(n, []); byDrv.get(n).push(o); });
+      const block = (title, map, empty) => `<div style="margin-top:0.75rem;"><div style="font-weight:700;">${title}</div>${map.size ? [...map.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, arr]) => `<details style="margin:0.25rem 0;"><summary>${escapeHtml(k)} — <strong>${arr.length}</strong></summary><div class="td-sub" style="padding:0.3rem 0 0.3rem 1rem;">${arr.slice(0, 80).map(o => escapeHtml(o.external_order_number || o.order_number)).join(', ')}${arr.length > 80 ? ' …' : ''}</div></details>`).join('') : `<div class="td-sub">${empty}</div>`}</div>`;
+      el.innerHTML = block('In the system but not scanned in yet', byBiz, 'Everything has been scanned in.')
+        + block('Given to a driver in the system but not scanned out', byDrv, 'Nothing waiting.');
+    }
+    window.refreshScanSummary = async function(showMsg) {
+      const { data, error } = await supabase.rpc('admin_scan_summary', {});
+      if (error) { console.warn('Scan summary failed:', error); if (showMsg) showToast('Could not refresh the scan lists.'); return; }
+      scanState.summary = new Map((data || []).map(s => [s.order_id, s]));
+      scanState.loaded = true;
+      renderScanDriverCount(); renderScanManualList(); renderScanCrossCheck();
+    };
+    window.initScannerPanel = function() {
+      refreshScanSummary(false);
+      refreshDriverLoads();
+      const so = document.getElementById('scanSoundOn'); if (so) so.checked = scanAudio.sound;
+      const vo = document.getElementById('scanVoiceOn'); if (vo) vo.checked = scanAudio.voice;
+      document.getElementById('scanInput')?.focus();
+    };
+
+
+  // ───────── end of admin scanner ─────────
+
+  window.stopScannerCamera = stopScanCamera;
+  const _refreshScanSummary = window.refreshScanSummary;
+  window.refreshScanSummary = async function(showMsg) { await loadScannerOrders(); return _refreshScanSummary(showMsg); };
+
+  async function init() {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u?.user) { try { window.top.location.href = 'auth.html'; } catch (e) { window.location.href = 'auth.html'; } return; }
+    const { data: ok } = await supabase.rpc('business_scanner_access', {});
+    if (!ok) { document.body.innerHTML = '<div class="card" style="margin:1rem;"><h3>Scanner is not switched on for this account</h3><p class="td-sub">Please contact VirtuDrop.</p></div>'; return; }
+    await loadScannerOrders();
+    window.initScannerPanel();
+  }
+  init().catch(e => { console.error(e); showToast(e.message || 'Scanner did not start'); });
+</script>
+</body>
+</html>

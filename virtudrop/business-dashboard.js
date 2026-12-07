@@ -1196,6 +1196,7 @@ const panelTitles = {
   failed: 'Delivery Exceptions',
   notifications: 'Notifications',
   reports: 'Reports',
+  scanner: 'Scanner',
   settings: 'Business Profile / Settings'
 };
 
@@ -5560,6 +5561,35 @@ async function loadBusinessData() {
       .catch(error => console.warn('Driver tab visibility check failed:', error));
   }
 
+  // Scanner mode: only accounts with the scanner switched on (currently YD Harvest)
+  // get the toggle. It swaps the main area between the dashboard and the scanner page.
+  window.vdScannerBack = function() { window.switchPanel('overview'); };
+  window.vdToggleScannerMode = function() {
+    const onScanner = document.getElementById('panel-scanner')?.classList.contains('active');
+    window.switchPanel(onScanner ? 'overview' : 'scanner');
+  };
+  window.vdOnPanelChange = function(id) {
+    const item = document.getElementById('scannerNavItem');
+    const label = document.getElementById('scannerNavLabel');
+    const frame = document.getElementById('scannerFrame');
+    const on = id === 'scanner';
+    if (item) item.classList.toggle('active', on);
+    if (label) label.textContent = on ? 'Back to dashboard' : 'Scanner mode';
+    if (!frame) return;
+    if (on) {
+      if (!frame.getAttribute('src')) frame.setAttribute('src', 'business-scanner.html');
+      else { try { frame.contentWindow?.refreshScanSummary?.(false); } catch (error) { /* page still loading */ } }
+    } else {
+      try { frame.contentWindow?.stopScannerCamera?.(); } catch (error) { /* page not loaded */ }
+    }
+  };
+  supabase.rpc('business_scanner_access')
+    .then(({ data }) => {
+      const item = document.getElementById('scannerNavItem');
+      if (item) item.style.display = data === true ? '' : 'none';
+    })
+    .catch(error => console.warn('Scanner access check failed:', error));
+
   window.vdSwitchToDriverView = async function() {
     try {
       await supabase.rpc('set_dashboard_view_preference', { p_view: 'driver' });
@@ -6399,6 +6429,7 @@ window.switchPanel = function(id, opts) {
   target.classList.add('active');
   all(`[data-panel="${id}"]`).forEach(item => item.classList.add('active'));
   setText('#pageTitle', panelTitles[id] || id);
+  try { window.vdOnPanelChange?.(id); } catch (error) { console.warn('Panel change hook failed:', error); }
   closeSidebar();
   window.scrollTo(0, 0);
   if (currentUser && business && ['active', 'history', 'delivery-link'].includes(id)) {

@@ -1667,6 +1667,9 @@
     <button class="nav-item" data-panel="reports">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"></path><rect x="6" y="10" width="3" height="7"></rect><rect x="10.5" y="6" width="3" height="11"></rect><rect x="15" y="13" width="3" height="4"></rect></svg></span> Reports
     </button>
+    <button class="nav-item" id="scannerNavItem" type="button" style="display:none;" onclick="window.vdToggleScannerMode && window.vdToggleScannerMode()">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3"></path><path d="M16 4h3a1 1 0 0 1 1 1v3"></path><path d="M20 16v3a1 1 0 0 1-1 1h-3"></path><path d="M8 20H5a1 1 0 0 1-1-1v-3"></path><path d="M7 12h10"></path></svg></span> <span id="scannerNavLabel">Scanner mode</span>
+    </button>
     <button class="nav-item" id="driverTabNavItem" type="button" style="display:none;" onclick="window.vdSwitchToDriverView && window.vdSwitchToDriverView()">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h1a3 3 0 0 0 6 0h4a3 3 0 0 0 6 0h1v-6l-3-5H8L5 11z"></path><circle cx="7.5" cy="17" r="1.8"></circle><circle cx="17.5" cy="17" r="1.8"></circle></svg></span> Switch to Driver View
     </button>
@@ -2783,6 +2786,11 @@
          vdSwitchToDriverView below) -- dual-role accounts (currently just
          YD Harvest, who covers deliveries themselves) now get the real
          driver dashboard instead of a cramped embedded copy of it. -->
+
+    <!-- SCANNER (only for accounts with the scanner switched on) -->
+    <div class="panel" id="panel-scanner">
+      <iframe id="scannerFrame" title="Scanner" style="width:100%; height:calc(100vh - 150px); min-height:640px; border:0; border-radius:12px; background:transparent;" allow="camera; autoplay"></iframe>
+    </div>
 
     <!-- SETTINGS -->
     <div class="panel" id="panel-settings">
