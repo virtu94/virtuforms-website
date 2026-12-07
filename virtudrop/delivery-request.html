@@ -457,8 +457,9 @@
   </div>
 
   <script src="vd-modal.js"></script>
+  <script src="vendor/supabase.umd.js"></script>
   <script type="module">
-    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+    const { createClient } = window.supabase;
     import { estimateDeliveryZone, formatEstimateRows } from './vd-zone-estimator.js?v=20260714-manual-validation-1';
     import { calculateOrderMoney, financialRequestFields, validateManualAddress, validatePickupLocation } from './vd-order-money.js?v=20260624-split-cod-1';
 

@@ -10,10 +10,10 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.65; color: #17211f; background: #f5f8f7; min-height: 100vh; }
-    .header { background: linear-gradient(135deg, #122C2A 0%, #1A1A2A 100%); color: #fff; padding: 1.5rem; text-align: center; }
-    .logo { width: 44px; height: 44px; margin: 0 auto 0.5rem; border-radius: 50%; background: #1F8F52; display: flex; align-items: center; justify-content: center; font-weight: 800; }
-    .header h1 { font-size: 1.35rem; line-height: 1.25; }
-    .header p { color: rgba(255,255,255,0.62); font-size: 0.9rem; margin-top: 0.2rem; }
+    .header { background: #ffffff; border-bottom: 1px solid #e4eeec; padding: 1.5rem 1.2rem; text-align: center; }
+    .logo { height: 42px; margin: 0 auto 0.7rem; }
+    .header h1 { font-size: 1.2rem; line-height: 1.25; color: #122C2A; font-weight: 800; }
+    .header p { color: #5c6b68; font-size: 0.9rem; margin-top: 0.3rem; }
     .page { max-width: 680px; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
     .card { background: #fff; border: 1px solid #e4eeec; border-radius: 12px; padding: 1.35rem; box-shadow: 0 8px 24px rgba(13,43,40,0.06); margin-bottom: 1rem; }
     .label { color: #1F8F52; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 1rem; }
@@ -41,10 +41,10 @@
     .phone-row .input { border-radius: 0 10px 10px 0; }
     .loc-tabs { display: flex; background: #edf7f5; border-radius: 10px; padding: 4px; margin-bottom: 1rem; }
     .loc-tab { flex: 1; border: 0; border-radius: 8px; padding: 0.68rem; background: transparent; color: #43504d; font: inherit; font-weight: 800; cursor: pointer; }
-    .loc-tab.active { background: linear-gradient(135deg, #122C2A 0%, #1A1A2A 100%); color: #fff; }
+    .loc-tab.active { background: #122C2A; color: #fff; }
     .loc-panel { display: none; }
     .loc-panel.active { display: block; }
-    .gps-btn { width: 100%; border: 2px solid #1F8F52; border-radius: 10px; padding: 0.9rem; background: #edf7f5; color: #207d73; font: inherit; font-weight: 800; cursor: pointer; margin-bottom: 0.85rem; }
+    .gps-btn { width: 100%; border: 2px solid #1F8F52; border-radius: 10px; padding: 0.9rem; background: #edf7f5; color: #1F8F52; font: inherit; font-weight: 800; cursor: pointer; margin-bottom: 0.85rem; }
     .gps-result { display: none; border-radius: 8px; padding: 0.75rem 0.9rem; margin-bottom: 0.8rem; font-size: 0.88rem; }
     .gps-result.success { display: block; background: #e6f4f1; color: #122C2A; }
     .gps-result.error { display: block; background: #fff1ef; color: #8d2d24; }
@@ -53,6 +53,12 @@
     .btn { width: 100%; border: 0; border-radius: 10px; padding: 1rem; background: #1F8F52; color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
     .btn:disabled { opacity: 0.62; cursor: wait; }
     .note { color: #66736f; font-size: 0.84rem; margin-top: 0.75rem; text-align: center; }
+    .trust-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 1.1rem; text-align: center; }
+    .trust-row div { font-size: 0.78rem; font-weight: 700; color: #122C2A; }
+    .trust-row div span { display: block; font-size: 1.25rem; margin-bottom: 0.25rem; }
+    .trust-row small { display: block; font-weight: 500; color: #8a9693; margin-top: 0.1rem; }
+    .page-footer { text-align: center; color: #8a9693; font-size: 0.78rem; margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid #e4eeec; }
+    .page-footer strong { color: #5c6b68; }
     .state { text-align: center; padding: 2rem 1.2rem; }
     .state h2 { color: #122C2A; font-size: 1.55rem; margin-bottom: 0.5rem; }
     .state p { color: #5c6b68; }
@@ -67,7 +73,7 @@
 </head>
 <body>
   <header class="header">
-    <div class="logo">VD</div>
+    <img class="logo" src="/virtudrop/assets/logo.png" alt="VirtuDrop" />
     <h1>Complete Delivery Details</h1>
     <p id="headerSub">Loading delivery link...</p>
   </header>
@@ -160,12 +166,23 @@
         </div>
         <button class="btn" id="submitButton" type="submit">Submit Delivery Details</button>
         <div class="note">Submitting this does not create the final order. The business must review and submit it.</div>
+        <div class="trust-row">
+          <div><span>🛡️</span>Secure &amp; Reliable<small>Your information is safe</small></div>
+          <div><span>🚚</span>On-Time Delivery<small>Across Trinidad &amp; Tobago</small></div>
+          <div><span>🎧</span>Need Help?<small>Contact the business</small></div>
+        </div>
       </section>
     </form>
+
+    <div class="page-footer">
+      <strong>A service by VirtuForms Ltd.</strong><br>
+      More than deliveries. A stronger tomorrow.
+    </div>
   </main>
 
+  <script src="vendor/supabase.umd.js"></script>
   <script type="module">
-    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+    const { createClient } = window.supabase;
 
     const SUPABASE_URL = 'https://vgmzzavxhuarlacnvnoz.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_riDvZH96FeYGnF0bLYQErg_tlRv71CX';

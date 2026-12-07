@@ -13635,6 +13635,7 @@
       if (!d) { body.innerHTML = `<button class="btn btn-primary" onclick="openDriverCheckin(false)">Open driver</button><div class="td-sub" style="margin-top:0.4rem;">Pick the driver above, then open them. Nobody else can check them in while you are working.</div>`; return; }
       const out = d.out_parcels || [];
       const back = (d.returned || []);
+      const stillOutBack = back.filter(b => b.type === 'return_in' && b.status === 'still out for delivery');
       const stBtn = (k, label) => `<button class="btn ${ciState.status === k ? 'btn-primary' : ''}" style="flex:1;" onclick="setCheckinStatus('${k}')">${label}</button>`;
       const outRows = out.map(o => `<label style="display:flex; gap:0.6rem; align-items:center; padding:0.5rem 0.2rem; border-bottom:1px solid #0001;"><input type="checkbox" ${ciState.ticks.has(o.id) ? 'checked' : ''} onchange="toggleCheckinTick('${o.id}', this.checked)" style="width:1.2rem; height:1.2rem;"><span><strong>${escapeHtml(o.external_order_number || o.order_number)}</strong> · ${escapeHtml(o.customer_name || '')} · ${escapeHtml(o.area_name || '')}${o.collect > 0 ? ' · collect ' + ciMoney(o.collect) : ''}${o.claim ? ' <span class="badge badge-pending">claim sent in</span>' : ''}<br><span class="td-sub">${escapeHtml(o.business_name || '')}</span></span></label>`).join('');
       body.innerHTML = `
@@ -13646,15 +13647,15 @@
           <div><div class="td-sub">Still out</div><div style="font-size:1.6rem; font-weight:700;">${out.length}</div></div>
           <div><div class="td-sub">Scanned back / lost</div><div style="font-size:1.6rem; font-weight:700;">${back.length}</div></div>
         </div>
-        <div style="font-weight:700; margin-bottom:0.3rem;">What happened to the parcels you scan next?</div>
-        <div style="display:flex; gap:0.5rem; margin-bottom:0.5rem;">${stBtn('rescheduled', 'Rescheduled')}${stBtn('refused', 'Refused')}${stBtn('cancelled', 'Cancelled')}</div>
-        <div class="td-sub">Rescheduled goes back to the bay to go out again. Refused and cancelled are held at the store. Scan above, or tick parcels below.</div>
+        <div style="font-weight:700; margin-bottom:0.3rem;">Scan each parcel the driver hands back</div>
+        <div class="td-sub">Each scan marks the parcel as returned and keeps the status the driver set. If the app still shows it as Out for delivery, you will be told so you can ask the driver to change it. Scan above, or tick parcels below.</div>
+        ${stillOutBack.length ? `<div style="margin-top:0.6rem; padding:0.6rem 0.8rem; border-radius:10px; background:#fff3cd; border:1px solid #e0b100;"><strong>Tell ${escapeHtml(d.driver_name || 'the driver')} to change the status of these (still showing Out for delivery):</strong><br>${stillOutBack.map(b => escapeHtml(b.external_order_number || b.order_number) + (b.customer_name ? ' · ' + escapeHtml(b.customer_name) : '')).join('<br>')}</div>` : ''}
         <div id="scanReturnResult" style="margin-top:0.7rem;">${resultHtml || ''}</div>
 
         <div style="font-weight:700; margin-top:1rem;">Still marked out with this driver (${out.length})</div>
         ${out.length ? `<div>${outRows}</div>
         <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.5rem;">
-          <button class="btn btn-primary" onclick="applyCheckinTicked()">Mark ticked as ${ciState.status || '…'}</button>
+          <button class="btn btn-primary" onclick="applyCheckinTicked()">Mark ticked as returned</button>
           <button class="btn" onclick="markCheckinLost()">Mark ticked as lost</button>
         </div>` : '<div class="td-sub">Everything is accounted for.</div>'}
 
@@ -13681,8 +13682,7 @@
 
     async function ciReturn(match, force, code) {
       if (!ciState.data) { ciShowResult(scanResultCard('bad', 'Open the driver first', 'Press Open driver, then scan.')); scanBeep(false); return null; }
-      if (!ciState.status) { ciShowResult(scanResultCard('bad', 'Choose what happened first', 'Tap Rescheduled, Refused or Cancelled, then scan again.')); scanBeep(false); return null; }
-      const { data, error } = await supabase.rpc('admin_checkin_return', { p_session_id: ciState.data.session.id, p_order_id: match.id, p_status: ciState.status, p_force: !!force, p_code: code || null });
+      const { data, error } = await supabase.rpc('admin_checkin_return', { p_session_id: ciState.data.session.id, p_order_id: match.id, p_status: 'auto', p_force: !!force, p_code: code || null });
       if (error) { ciShowResult(scanResultCard('bad', 'Could not save', escapeHtml(error.message || ''))); scanBeep(false); return null; }
       return data;
     }
@@ -13690,12 +13690,12 @@
     async function showReturnOutcome(match, data, code) {
       const label = escapeHtml(match.external_order_number || match.order_number || '');
       if (data.status === 'done') {
-        scanSound(data.claim_alert ? 'claim' : (ciState.status === 'rescheduled' ? 'rescheduled' : 'first'));
-        addScanLog('ok', `${label} · ${escapeHtml(data.message)}`);
+        scanSound(data.claim_alert ? 'claim' : (data.still_out ? 'warning' : 'first'));
+        addScanLog(data.still_out ? 'warn' : 'ok', `${label} · ${escapeHtml(data.message)}`);
         ciState.pending = null;
         const alert = data.claim_alert ? scanResultCard('warn', 'Failed-delivery claim', escapeHtml(data.claim_alert)) : '';
         await ciRefresh();
-        ciShowResult(scanResultCard('ok', data.message, scanOrderLine(match)) + (alert ? `<div style="margin-top:0.5rem;">${alert}</div>` : ''));
+        ciShowResult(scanResultCard(data.still_out ? 'warn' : 'ok', data.still_out ? 'Tell the driver to change its status' : 'Returned', escapeHtml(data.message) + '<div style="margin-top:0.35rem;">' + scanOrderLine(match) + '</div>') + (alert ? `<div style="margin-top:0.5rem;">${alert}</div>` : ''));
       } else {
         ciState.pending = data.can_force ? { match, code } : null;
         const extra = data.can_force ? `<div style="margin-top:0.6rem; display:flex; gap:0.5rem;"><button class="btn btn-primary" onclick="confirmReturnForce()">Yes, do it</button><button class="btn" onclick="ciShowResult('')">No, leave it</button></div>` : '';
@@ -13731,18 +13731,18 @@
     window.applyCheckinTicked = async function() {
       const ids = [...ciState.ticks];
       if (!ids.length) { showToast('Tick at least one parcel first.'); return; }
-      if (!ciState.status) { showToast('Choose Rescheduled, Refused or Cancelled first.'); return; }
-      let done = 0; const notes = [];
+      let done = 0; const notes = []; const stillOut = [];
       for (const id of ids) {
         const o = (ciState.data.out_parcels || []).find(x => x.id === id);
         const data = await ciReturn({ id, external_order_number: o?.external_order_number, order_number: o?.order_number }, false, 'manual');
-        if (data && data.status === 'done') { done++; if (data.claim_alert) notes.push((o?.external_order_number || o?.order_number) + ': ' + data.claim_alert); }
+        if (data && data.status === 'done') { done++; if (data.still_out) stillOut.push(o?.external_order_number || o?.order_number); if (data.claim_alert) notes.push((o?.external_order_number || o?.order_number) + ': ' + data.claim_alert); }
         else if (data) notes.push((o?.external_order_number || o?.order_number) + ': ' + data.message);
       }
       ciState.ticks.clear();
-      addScanLog(notes.length ? 'warn' : 'ok', `Driver return list: ${done} marked ${ciState.status}`);
+      if (stillOut.length) notes.push('Still showing Out for delivery, tell the driver to change: ' + stillOut.join(', '));
+      addScanLog(notes.length ? 'warn' : 'ok', `Driver return list: ${done} marked returned`);
       await ciRefresh();
-      ciShowResult(scanResultCard(notes.length ? 'warn' : 'ok', `${done} marked ${ciState.status}`, notes.length ? escapeHtml(notes.join(' | ')) : 'All ticked parcels saved.'));
+      ciShowResult(scanResultCard(notes.length ? 'warn' : 'ok', `${done} marked returned`, notes.length ? escapeHtml(notes.join(' | ')) : 'All ticked parcels saved.'));
     };
 
     window.markCheckinLost = function() {
