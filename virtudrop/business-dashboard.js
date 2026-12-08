@@ -1608,6 +1608,26 @@ function orderDetailAmountRowsHtml(order) {
     `).join('')}</div>`;
 }
 
+// Flat (unboxed) version of the rows above for the redesigned Order Details
+// card: Delivery Cost / Order Total as plain lines, then whichever "pays"
+// figure(s) apply in a highlighted bar -- the one thing on the card that's
+// meant to visually stand out, per the agreed mock-up.
+function orderDetailAmountFlatHtml(order) {
+  const amounts = orderAmountSummary(order);
+  const plainRows = [
+    ['Delivery Cost', orderDeliveryCost(order)],
+    ['Order Total', amounts.total]
+  ];
+  const payRows = [['Customer Pays', amounts.customerPays]];
+  if (amounts.businessPays > 0) payRows.push(['Business Pays', amounts.businessPays]);
+  return `
+    <div class="order-amount-rows-flat">${plainRows.map(([label, amount]) => `
+      <div class="order-amount-row"><span>${escapeHtml(label)}</span><span class="order-amount-value">${escapeHtml(money(amount))}</span></div>
+    `).join('')}</div>
+    ${payRows.map(([label, amount]) => `<div class="order-pays-highlight"><span>${escapeHtml(label)}</span><span>${escapeHtml(money(amount))}</span></div>`).join('')}
+  `;
+}
+
 function labelAddress(order) {
   return [order.house_number, order.street_name, order.area_name].filter(Boolean).join(', ')
     || order.delivery_address
@@ -2211,6 +2231,12 @@ function detailItem(label, value, full = false) {
 
 const orderItemIconSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10l2 4v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7z"></path><path d="M9 7V5h6v2"></path><path d="M12 11v5"></path><path d="M10 13h4"></path></svg>';
 
+// Small icon prefixes for the flat phone/address rows on the redesigned
+// Order Details card -- stroke="currentColor" so they pick up whatever
+// text color .order-detail-line-row sets (including the dark-mode variant).
+const orderPhoneIconSvg = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>';
+const orderPinIconSvg = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>';
+
 // Shared by the Order Details item card and the Delivery Exceptions cards,
 // so "what's in this order" is worked out the same way in both places.
 function orderItemSummary(order) {
@@ -2286,12 +2312,15 @@ function businessTrackingBubble(order) {
     return `<div class="business-track-step"><div class="business-track-dot ${done ? 'done' : current ? 'current' : ''}">${done ? '✓' : index + 1}</div><div class="business-track-label ${done ? 'done' : current ? 'current' : ''}">${stepLabel}</div></div>`;
   }).join('');
   const width = Math.max(0, Math.min(step, 3)) / 3 * 75;
+  // Flat style to match the redesigned Order Details card: a small status
+  // dot + bold label (the status badge up in the header already covers the
+  // pill treatment, so this isn't repeated here) and the timeline tucked
+  // behind the same tap-to-expand toggle as before.
   return `
-    <div class="business-track-bubble">
-      <div class="business-track-top">
-        <div><div class="business-track-title">Order Tracking</div><div class="business-track-message">${escapeHtml(message)}</div></div>
-        <span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(label)}</span>
-      </div>
+    <div class="order-detail-tracking">
+      <div class="business-track-title">Tracking</div>
+      <div class="order-track-status"><span class="order-track-dot"></span><span class="order-track-status-label">${escapeHtml(label)}</span></div>
+      <div class="business-track-message">${escapeHtml(message)}</div>
       <details class="business-track-details">
         <summary>Tracking Timeline <span class="business-track-chevron">▾</span></summary>
         <div class="business-track-steps"><div class="business-track-fill" style="width:${width}%"></div>${steps}</div>
@@ -2443,34 +2472,58 @@ window.openOrderDetails = function(orderId) {
   const payment = paymentLabels[order.payment_type] || order.payment_type || 'Delivery';
   const status = deliveryOutcomeLabel(order);
   const { extraNotes } = customerNotesParts(order);
+  const pickupOn = Boolean(order.pickup_required);
+
+  // Everything that isn't core to the at-a-glance card (notes and pickup
+  // details -- both things the business can always get to again via Edit
+  // Order) is tucked behind a "More Details" toggle instead of taking up
+  // room on the main card. Anything the business can't fix themselves
+  // (tracking/redelivery status) stays directly on the card instead, via
+  // businessTrackingBubble() below.
+  const moreDetailsRows = [];
+  if (extraNotes) moreDetailsRows.push(detailItem('Notes', escapeHtml(extraNotes).replaceAll('\n', '<br>'), true));
+  if (pickupOn) {
+    moreDetailsRows.push(detailItem('Pickup Contact', escapeHtml(order.pickup_contact_name || '—')));
+    moreDetailsRows.push(detailItem('Pickup Phone', escapeHtml(order.pickup_contact_phone ? formatPhone(order.pickup_contact_phone) : '—')));
+    moreDetailsRows.push(detailItem('Pickup Location', escapeHtml([order.pickup_street_name, order.pickup_area_name].filter(Boolean).join(', ') || 'Not set')));
+    if (order.pickup_window) moreDetailsRows.push(detailItem('Pickup Window', escapeHtml(order.pickup_window)));
+    if (order.pickup_instructions) moreDetailsRows.push(detailItem('Pickup Instructions', escapeHtml(order.pickup_instructions), true));
+  }
 
   content.innerHTML = `
-    <div class="order-detail-head">
-      <div>
-        <div class="order-detail-title">${escapeHtml(order.customer_name || 'Customer')}</div>
-        <div class="order-detail-ordernum">${escapeHtml(order.order_number)}</div>
-        <div class="order-detail-sub">${escapeHtml(status)} · ${escapeHtml(formatDate(order.created_at))}</div>
+    <div class="order-detail-logo"><img src="/virtudrop/assets/logo.png" alt="VirtuDrop"></div>
+    <div class="order-detail-head2">
+      <div style="min-width:0;">
+        <div class="order-detail-name-row">
+          <span class="order-detail-name">${escapeHtml(order.customer_name || 'Customer')}</span>
+          <span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(status)}</span>
+        </div>
+        <div class="order-detail-ordernum2">${escapeHtml(order.order_number)} · ${escapeHtml(formatDate(order.created_at))}</div>
       </div>
-      <span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(status)}</span>
+      <button type="button" class="order-detail-close" onclick="closeOrderDetails()" aria-label="Close">&times;</button>
     </div>
+    <hr class="order-detail-divider">
+    <div class="order-detail-line-row">${orderPhoneIconSvg}<span>${order.customer_phone ? escapeHtml(formatPhone(order.customer_phone)) : '—'}</span></div>
+    <div class="order-detail-line-row">${orderPinIconSvg}<span>${escapeHtml(labelAddress(order))}</span>${map ? ` <a class="order-detail-link" href="${escapeHtml(map)}" target="_blank" rel="noopener">Open Location</a>` : ''}</div>
+    <hr class="order-detail-divider">
     ${orderItemsCardHtml(order)}
-    <div class="order-detail-grid">
-      ${detailItem('Customer Phone', escapeHtml(order.customer_phone ? formatPhone(order.customer_phone) : '—'))}
-      ${detailItem('Street Name', escapeHtml(order.street_name || ''))}
-      ${detailItem('Area', escapeHtml(order.area_name || ''))}
-      ${order.maps_link || (order.latitude && order.longitude) ? detailItem('Google Pin Location', map ? `<a class="order-detail-link" href="${escapeHtml(map)}" target="_blank" rel="noopener">Open location</a>` : escapeHtml(`${order.latitude}, ${order.longitude}`)) : ''}
-      ${detailItem('Order Summary', orderDetailAmountRowsHtml(order), true)}
-      ${detailItem('Payment Type', escapeHtml(payment))}
-      ${order.delivery_fee_payer ? detailItem('Delivery Paid By', escapeHtml(order.delivery_fee_payer === 'client' ? 'Business client' : 'Customer')) : ''}
-      ${extraNotes ? detailItem('Notes', escapeHtml(extraNotes).replaceAll('\n', '<br>'), true) : ''}
-    </div>
-    <div class="order-detail-actions">
-      ${map ? `<a class="btn btn-primary" href="${escapeHtml(map)}" target="_blank">Open Location</a>` : ''}
-      <button type="button" class="btn btn-ghost" onclick="printDeliveryLabel('${order.id}')">Print Label</button>
-      ${canBusinessEditOrder(order) ? `<button type="button" class="btn btn-ghost" onclick="openBusinessOrderEdit('${order.id}')">Edit Order</button>` : ''}
-      ${canBusinessCancelOrder(order) ? `<button type="button" class="btn btn-danger" onclick="cancelBusinessOrder('${order.id}')">Cancel Order</button>` : ''}
+    ${orderDetailAmountFlatHtml(order)}
+    <div class="order-detail-twocol">
+      <div><div class="order-detail-label">Payment Type</div><div class="order-detail-value">${escapeHtml(payment)}</div></div>
+      ${order.delivery_fee_payer ? `<div><div class="order-detail-label">Delivery Paid By</div><div class="order-detail-value">${escapeHtml(order.delivery_fee_payer === 'client' ? 'Business client' : 'Customer')}</div></div>` : ''}
     </div>
     ${businessTrackingBubble(order)}
+    ${moreDetailsRows.length ? `
+      <details class="business-track-details order-more-details">
+        <summary>More Details <span class="business-track-chevron">▾</span></summary>
+        <div class="order-detail-grid" style="margin-top:0.75rem;">${moreDetailsRows.join('')}</div>
+      </details>
+    ` : ''}
+    <div class="order-detail-actions">
+      ${canBusinessEditOrder(order) ? `<button type="button" class="btn btn-primary" onclick="openBusinessOrderEdit('${order.id}')">Edit Order</button>` : ''}
+      <button type="button" class="btn btn-outline" onclick="printDeliveryLabel('${order.id}')">Print Label</button>
+      ${canBusinessCancelOrder(order) ? `<button type="button" class="btn btn-danger" onclick="cancelBusinessOrder('${order.id}')">Cancel Order</button>` : ''}
+    </div>
   `;
 
   modal.classList.add('active');
@@ -2638,15 +2691,20 @@ window.openBusinessOrderEdit = function(orderId) {
   const tabBtnStyle = 'flex:1; padding:0.6rem 1rem; border-radius:8px; border:none; font-family:\'Inter\',sans-serif; font-size:0.85rem; font-weight:600; cursor:pointer; transition:all 0.25s;';
 
   content.innerHTML = `
-    <div class="order-detail-head">
+    <div class="order-detail-logo"><img src="/virtudrop/assets/logo.png" alt="VirtuDrop"></div>
+    <div class="order-detail-head2">
       <div style="flex:1; min-width:0;">
-        <div class="order-detail-ordernum">${escapeHtml(order.order_number)}</div>
+        <div class="order-detail-ordernum2">${escapeHtml(order.order_number)}</div>
         <input class="order-detail-title-input" id="editCustomerName" value="${escapeHtml(order.customer_name || '')}" placeholder="Customer name" aria-label="Customer name">
         <input class="order-detail-phone-input" id="editCustomerPhone" type="tel" inputmode="tel" placeholder="Customer phone" aria-label="Customer phone" value="${escapeHtml(formatPhone(order.customer_phone || ''))}">
         <div class="order-detail-sub">Everything you entered when you placed this order can be changed here.</div>
       </div>
-      <span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(statusLabel(order.order_status))}</span>
+      <div style="display:flex; align-items:flex-start; gap:0.5rem; flex-shrink:0;">
+        <span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(statusLabel(order.order_status))}</span>
+        <button type="button" class="order-detail-close" onclick="openOrderDetails('${order.id}')" aria-label="Cancel editing">&times;</button>
+      </div>
     </div>
+    <hr class="order-detail-divider">
 
     <div class="order-detail-label" style="margin:0.9rem 0 0.5rem;">Customer Delivery Location</div>
     <div style="display:flex; gap:0; background:#F1F7F3; border-radius:10px; padding:4px; margin-bottom:0.75rem;">

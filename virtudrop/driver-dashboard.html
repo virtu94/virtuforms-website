@@ -294,43 +294,91 @@
     .select-checkbox { width: 20px; height: 20px; cursor: pointer; accent-color: var(--teal-dark); }
     .delivery-card.selected { outline: 2px solid var(--teal-dark); outline-offset: -2px; }
 
-    /* ── Compact card — one row, no separate header block. Customer name
-       leads, business name sits underneath it, and the full address and
-       item number are shown (wrapped, never truncated). Tapping the row
-       (outside the icon buttons) opens Delivery Detail. ── */
-    .dcard-row { display: flex; align-items: flex-start; gap: 0.45rem; padding: 0.55rem 0.7rem; cursor: pointer; }
-    .dcard-left { display: flex; align-items: center; gap: 0.2rem; flex-shrink: 0; padding-top: 0.05rem; }
-    .dcard-row .drag-handle { font-size: 1.05rem; padding: 0.1rem 0.15rem; margin-right: -0.1rem; }
-    .dcard-row .select-checkbox-wrap { margin-right: 0.1rem; }
-    .dcard-row .stop-badge { width: 20px; height: 20px; font-size: 0.64rem; margin-top: 0; }
-    .dcard-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
-    .dcard-line1 { display: flex; align-items: baseline; justify-content: space-between; gap: 0.4rem; min-width: 0; }
-    .dcard-name { font-size: 0.86rem; font-weight: 800; color: var(--black); overflow-wrap: anywhere; min-width: 0; }
-    .dcard-client { font-size: 0.66rem; font-weight: 700; color: var(--grey); text-transform: uppercase; letter-spacing: 0.3px; overflow-wrap: anywhere; }
-    .dcard-addr { font-size: 0.72rem; color: var(--grey); line-height: 1.3; overflow-wrap: anywhere; }
-    .dcard-item { font-size: 0.7rem; color: var(--grey); line-height: 1.3; overflow-wrap: anywhere; flex: 1; min-width: 0; }
-    .dcard-line2 { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; min-width: 0; margin-top: 0.05rem; }
-    .dcard-badge { flex-shrink: 0; padding: 0.12rem 0.42rem; border-radius: 20px; font-size: 0.62rem; font-weight: 800; white-space: nowrap; }
-    .dcard-badge.cod { background: var(--red-pale); color: #b33a3a; }
-    .dcard-badge.prepaid { background: var(--blue-pale); color: #004085; }
-    .dcard-dist { flex-shrink: 0; font-size: 0.66rem; color: var(--grey); font-weight: 600; white-space: nowrap; }
-    .dcard-right { display: flex; align-items: center; gap: 0.1rem; flex-shrink: 0; padding-top: 0.05rem; }
-    .dcard-right .nav-icon-btn { width: 25px; height: 25px; font-size: 0.76rem; }
-    .dcard-right .quick-move-btn { padding: 0.15rem 0.2rem; margin-right: -0.15rem; }
-    .dcard-right .card-collapse-toggle { padding: 0.15rem 0.1rem; font-size: 1.1rem; }
-    /* Business name / address / item sit in their own full-width row right
-       under the drag-handle column (same left inset as .dcard-row), with a
-       small notes preview filling the space to the right of them -- instead
-       of being squeezed under the customer name with empty space beside them. */
-    .dcard-body-row { display: flex; align-items: flex-start; gap: 0.5rem; padding: 0 0.7rem 0.55rem; cursor: pointer; }
-    .dcard-info-left { flex: 1 1 55%; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
-    .dcard-notes-box {
-      flex: 1 1 45%; min-width: 0; background: var(--grey-light); border: 1px solid var(--grey-mid);
-      border-radius: 8px; padding: 0.35rem 0.55rem; font-size: 0.72rem; color: var(--grey); line-height: 1.3;
-      overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+    /* ── Compact card: drag handle | stop, customer, phone, address |
+       business, amount, item | menu and arrow, with Arrived underneath.
+       Tapping anywhere else on the card opens Delivery Detail. ── */
+    .vc-row { display: flex; align-items: stretch; gap: 0.3rem; padding: 0.65rem 0.2rem 0.4rem 0.15rem; cursor: pointer; }
+    .vc-handle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; width: 18px; flex-shrink: 0; }
+    @media (max-width: 480px) { #deliveryList { padding-left: 0.55rem; padding-right: 0.55rem; } }
+    .vc-handle .drag-handle { font-size: 1.15rem; padding: 0.3rem 0.1rem; margin: 0; }
+    .vc-handle .select-checkbox-wrap { margin: 0; }
+    .vc-main { flex: 1.55 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.28rem; }
+    .vc-top { display: flex; align-items: center; gap: 0.45rem; }
+    .vc-top .stop-badge { width: 24px; height: 24px; font-size: 0.72rem; margin: 0; }
+    .vc-ordernum { font-size: 0.7rem; color: var(--grey); font-weight: 600; overflow-wrap: anywhere; }
+    .vc-who { display: flex; align-items: center; flex-wrap: wrap; gap: 0.1rem 0.25rem; }
+    .vc-name { font-size: 0.8rem; font-weight: 800; color: var(--black); overflow-wrap: anywhere; }
+    .vc-phone {
+      display: inline-flex; align-items: center; gap: 0.2rem; border: 0; border-left: 1px solid var(--grey-mid); background: none;
+      padding: 0.1rem 0 0.1rem 0.25rem; cursor: pointer; font-family: 'Inter', sans-serif; font-size: 0.66rem; font-weight: 700;
+      color: var(--teal-dark); white-space: nowrap;
     }
-    .dcard-next-actions { display: flex; gap: 0.35rem; padding: 0 0.7rem 0.55rem; margin-top: -0.05rem; }
-    .dcard-next-actions .action-btn { flex: 1; min-width: 0; margin: 0; padding: 0.3rem 0.4rem !important; font-size: 0.66rem !important; }
+    .vc-phone svg { color: var(--teal-mid); }
+    .vc-phone span { text-decoration: underline; }
+    .vc-addr { display: flex; align-items: flex-start; gap: 0.25rem; font-size: 0.72rem; color: var(--grey); line-height: 1.35; }
+    .vc-addr svg { flex-shrink: 0; margin-top: 0.1rem; color: var(--teal-mid); }
+    .vc-addr-text { overflow-wrap: anywhere; min-width: 0; }
+    .vc-addr.can-nav .vc-addr-text { text-decoration: underline; }
+    .vc-side { flex: 1 1 0; min-width: 0; border-left: 1px solid var(--grey-mid); padding-left: 0.55rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; }
+    .vc-client { font-size: 0.68rem; font-weight: 800; color: var(--grey); text-transform: uppercase; letter-spacing: 0.2px; overflow-wrap: anywhere; }
+    .vc-pill { padding: 0.18rem 0.65rem; border-radius: 20px; font-size: 0.76rem; font-weight: 800; white-space: nowrap; }
+    .vc-pill.cod { background: var(--red-pale); color: #b33a3a; }
+    .vc-pill.prepaid { background: var(--blue-pale); color: #004085; }
+    .vc-item { display: flex; align-items: flex-start; gap: 0.3rem; font-size: 0.7rem; color: var(--black); line-height: 1.35; }
+    .vc-item svg { flex-shrink: 0; }
+    .vc-item span { overflow-wrap: anywhere; min-width: 0; }
+    .vc-ctrl { display: flex; flex-direction: column; align-items: center; width: 18px; flex-shrink: 0; }
+    .vc-ctrl .quick-move-btn { padding: 0.1rem 0.3rem; margin: 0; }
+    .vc-ctrl .card-collapse-toggle { margin-top: auto; margin-bottom: auto; font-size: 1.4rem; padding: 0.2rem 0.3rem; }
+    .vc-foot { display: flex; justify-content: center; padding: 0 0.7rem 0.55rem; }
+    .vc-foot .action-btn { flex: 0 1 55%; min-height: 36px; margin: 0; padding: 0.4rem 0.6rem; font-size: 0.82rem; }
+
+    /* ── Delivery Detail layout ── */
+    .detail-avatar {
+      width: 36px; height: 36px; border-radius: 50%; background: var(--teal-bright); color: var(--teal-dark);
+      display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.8rem; flex-shrink: 0;
+    }
+    /* Delivery Detail has its own initials circle; hide the floating account one over it. */
+    body.detail-open .driver-account-menu { visibility: hidden; }
+    .detail-header { gap: 0.5rem !important; padding-left: 0.7rem !important; padding-right: 0.7rem !important; }
+    .detail-header-nav { gap: 0.25rem !important; }
+    .detail-step-btn { width: 28px !important; }
+    .detail-order-id { font-family: 'Inter', sans-serif !important; font-size: 0.66rem !important; overflow-wrap: anywhere; }
+    .dv-name { font-size: 1.4rem; font-weight: 800; color: var(--black); line-height: 1.2; overflow-wrap: anywhere; }
+    .dv-biz { font-size: 0.85rem; font-weight: 700; color: var(--grey); text-transform: uppercase; margin-top: 0.15rem; overflow-wrap: anywhere; }
+    .dv-item { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.6rem; font-size: 0.92rem; color: var(--black); overflow-wrap: anywhere; }
+    .dv-item svg { flex-shrink: 0; }
+    .dv-divider { height: 1px; background: var(--grey-mid); margin: 0.75rem 0; }
+    .dv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+    .dv-btn {
+      display: flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 46px; padding: 0.5rem 0.4rem;
+      border-radius: 10px; border: 1px solid var(--grey-mid); background: var(--white); color: var(--teal-dark);
+      font-family: 'Inter', sans-serif; font-size: 0.82rem; font-weight: 700; cursor: pointer; text-align: center;
+    }
+    .dv-btn.soft { background: var(--teal-pale); border-color: rgba(31,143,82,0.35); }
+    .dv-btn.phone span { text-decoration: underline; font-size: 0.95rem; }
+    .dv-btn.request { background: var(--teal-light); border-color: var(--teal-mid); }
+    .dv-btn.disabled { background: var(--grey-light); color: var(--grey); opacity: 0.65; }
+    .dv-sub { font-size: 0.75rem; color: var(--grey); margin: 0.5rem 0 0.3rem; }
+    .dv-addr { display: flex; align-items: center; gap: 0.6rem; font-size: 0.95rem; color: var(--black); margin-bottom: 0.7rem; }
+    .dv-addr > svg { flex-shrink: 0; color: var(--teal-mid); }
+    .dv-addr-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .dv-pencil {
+      width: 42px; height: 42px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--grey-mid); background: var(--white);
+      color: var(--teal-dark); display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .dv-warn { font-size: 0.76rem; color: #8b2020; margin: -0.35rem 0 0.6rem; }
+    .dv-note { margin-top: 0.8rem; padding: 0.7rem 0.85rem; border-radius: 10px; background: var(--teal-pale); border-left: 3px solid var(--teal-mid); font-size: 0.85rem; color: var(--black); line-height: 1.5; overflow-wrap: anywhere; }
+    .dv-note-title { font-weight: 800; margin-bottom: 0.2rem; }
+    .dv-driver-note { margin-top: 0.7rem; padding: 0.7rem 0.85rem; border-radius: 10px; background: var(--white); border: 1px solid var(--grey-mid); }
+    .dv-driver-note-row { display: flex; gap: 0.6rem; align-items: stretch; margin-top: 0.35rem; }
+    .dv-driver-note textarea { flex: 1; min-width: 0; resize: vertical; min-height: 42px; padding: 0.55rem 0.7rem; border: 1px solid var(--grey-mid); border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 0.88rem; }
+    .dv-save { border: 0; border-radius: 8px; background: var(--teal-mid); color: var(--white); font-weight: 700; padding: 0 1.1rem; cursor: pointer; font-family: 'Inter', sans-serif; }
+    #detailBody .detail-tiles { margin-top: 0.7rem; }
+    #detailBody .detail-actions { padding: 0.3rem 0 0.6rem; }
+    #detailBody .detail-actions .btn-delivered, #detailBody .detail-actions .btn-failed { min-height: 52px; font-size: 1rem; }
+    #detailBody .detail-actions .btn-delivered { background: var(--teal-mid); color: var(--white); border-color: var(--teal-mid); }
+    #detailBody .delivery-notes { margin: 0 0 0.7rem; }
 
     /* ── "No reliable location" state for Open in Maps ── */
     .btn-maps-disabled {
@@ -635,7 +683,7 @@
       border-radius: 8px; font-size: 1.1rem; cursor: pointer;
     }
     .detail-step-btn:disabled { opacity: 0.35; cursor: default; }
-    .detail-status-row { padding: 0.75rem 1rem 0; flex-shrink: 0; }
+    .detail-status-row { padding: 0.75rem 1rem 0; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
     .detail-body { flex: 1; overflow-y: auto; padding: 0.9rem 1rem calc(2rem + env(safe-area-inset-bottom)); }
     .detail-client-row { display: flex; align-items: flex-start; gap: 0.6rem; margin-bottom: 0.9rem; }
     .detail-client-main { flex: 1; min-width: 0; }
@@ -936,7 +984,9 @@
     <div class="select-bar" id="selectBar">
       <span class="select-bar-count" id="selectBarCount">0 selected</span>
       <div class="select-bar-actions">
+        <button class="select-bar-btn move" type="button" onclick="openBulkStatusMenu()">Status ▾</button>
         <button class="select-bar-btn move" type="button" onclick="openGroupMoveMenu()">Move ▾</button>
+        <button class="select-bar-btn cancel" type="button" onclick="selectAllVisible()">All</button>
         <button class="select-bar-btn cancel" type="button" onclick="toggleSelectMode()">Cancel</button>
       </div>
     </div>
@@ -1008,6 +1058,7 @@
         <button class="detail-step-btn" id="detailPrevBtn" type="button" onclick="detailStepStop(-1)" title="Previous stop">‹</button>
         <button class="detail-step-btn" id="detailNextBtn" type="button" onclick="detailStepStop(1)" title="Next stop">›</button>
       </div>
+      <div class="detail-avatar" id="detailAvatar"></div>
     </div>
     <div class="detail-status-row" id="detailStatusBadge"></div>
     <div class="detail-body" id="detailBody"></div>
@@ -1327,7 +1378,18 @@
 
     // A navigation-arrow glyph (replaces the 🧭 compass emoji on Navigate
     // buttons, both the icon-only one and the full-width "Navigate" button).
-    const NAV_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;"><path d="M12 2 4 22l8-4.5L20 22 12 2z"/></svg>';
+    const PIN_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
+    const PHONE_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.4.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg>';
+    const BOX_ICON ='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 21 7.5v9L12 21l-9-4.5v-9L12 3z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>';
+    const PENCIL_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
+
+    // 868-123-4567, from whatever way the number was typed in.
+    function displayPhone(phone) {
+      const digits = phoneForLink(phone);
+      return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+    }
+
+    const NAV_ICON ='<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;"><path d="M12 2 4 22l8-4.5L20 22 12 2z"/></svg>';
 
     // stripped first, the "868" below gets stacked on top of an
     // already-complete number (e.g. "868" + "18683681278"), which is why
@@ -1509,13 +1571,14 @@
       const collect = amountToCollect(order);
       const phone = phoneForLink(order.customer_phone);
 
-      if (status === 'delivered') {
-        return `<button class="action-btn btn-whatsapp" onclick="whatsappCustomer('${phone}')" style="opacity:0.8;">${WA_ICON} WhatsApp Customer</button>`;
-      }
+      // Wrong status tapped by mistake? Put the stop back out for delivery.
+      const undo = `<button class="action-btn btn-unavailable" type="button" onclick="confirmBackToOutForDelivery('${order.id}')">↩ Back to Out for Delivery</button>`;
+
+      if (status === 'delivered') return undo;
 
       if (status === 'failed' || status === 'rescheduled') {
         if (order.delivery_return_required) {
-          return `<button class="action-btn btn-collected" onclick="markReturnedToHub('${order.id}')">Mark Returned to Hub</button>`;
+          return `<button class="action-btn btn-collected" onclick="markReturnedToHub('${order.id}')">Mark Returned to Hub</button>${undo}`;
         }
         return '<span class="status-badge badge-queued">Parcel returned to hub</span>';
       }
@@ -1539,8 +1602,8 @@
       // WhatsApp already live as icon buttons in the contact row above, so
       // they're deliberately left out of this row too.
       return `
-        <button class="action-btn btn-delivered" type="button" data-driver-action="delivered" data-order-id="${order.id}" data-collect="${collect}">Delivered</button>
-        <button class="action-btn btn-failed" type="button" onclick="showOutcomeOptionsModal('${order.id}')">Failed</button>
+        <button class="action-btn btn-delivered" type="button" data-driver-action="delivered" data-order-id="${order.id}" data-collect="${collect}">✓ Delivered</button>
+        <button class="action-btn btn-failed" type="button" onclick="showOutcomeOptionsModal('${order.id}')">✕ Failed</button>
       `;
     }
 
@@ -1557,10 +1620,6 @@
         const status = normalizeStatus(order);
         const collect = amountToCollect(order);
         const reorderable = ['queued', 'out'].includes(status);
-        const distanceInfo = orderDistanceInfo(order);
-        const distanceLabel = distanceInfo.km < 900
-          ? `${distanceInfo.estimated ? '~' : ''}${distanceInfo.km.toFixed(1)} km`
-          : '';
         if (reorderable) stopCounter++;
         const isNextStop = reorderable && order.id === nextStopId;
 
@@ -1570,51 +1629,47 @@
         const maps = mapsTarget(order);
         const canNavigate = hasReliableLocation(order);
         const doneIcon = status === 'delivered' ? '✓' : (status === 'rescheduled' ? '↻' : '✕');
+        // In select mode a tap ticks the card instead of opening it.
+        const cardTap = selectModeActive ? `toggleOrderSelected(event, '${order.id}')` : `openDeliveryDetail('${order.id}')`;
 
         return `
           <div class="delivery-card${cardClass(status)}${isSelected ? ' selected' : ''}${isNextStop ? ' is-next' : ''}" data-status="${status}" data-order-id="${order.id}">
-            <div class="dcard-row" onclick="openDeliveryDetail('${order.id}')">
-              <div class="dcard-left" onclick="event.stopPropagation()">
-                ${reorderable && selectModeActive ? `<span class="select-checkbox-wrap"><input type="checkbox" class="select-checkbox" ${isSelected ? 'checked' : ''} onchange="toggleOrderSelected(event, '${order.id}')" onclick="event.stopPropagation()"></span>` : ''}
+            <div class="vc-row" onclick="${cardTap}">
+              <div class="vc-handle" onclick="event.stopPropagation()">
+                ${selectModeActive ? `<span class="select-checkbox-wrap"><input type="checkbox" class="select-checkbox" ${isSelected ? 'checked' : ''} onchange="toggleOrderSelected(event, '${order.id}')" onclick="event.stopPropagation()"></span>` : ''}
                 ${reorderable ? '<span class="drag-handle" title="Drag to reorder">⠿</span>' : ''}
-                ${reorderable
-                  ? `<div class="stop-badge${isNextStop ? ' next' : ''}">${stopCounter}</div>`
-                  : `<div class="stop-badge stop-badge-done ${status}">${doneIcon}</div>`}
               </div>
-              <div class="dcard-main">
-                <div class="dcard-line1">
-                  <div class="dcard-name">${escapeHtml(order.customer_name || '—')}</div>
-                  ${collect > 0 ? `<span class="dcard-badge cod">${collect.toFixed(2)}</span>` : `<span class="dcard-badge prepaid">${escapeHtml(paymentLabel(order))}</span>`}
+              <div class="vc-main">
+                <div class="vc-top">
+                  ${reorderable
+                    ? `<div class="stop-badge${isNextStop ? ' next' : ''}">${stopCounter}</div>`
+                    : `<div class="stop-badge stop-badge-done ${status}">${doneIcon}</div>`}
+                  <span class="vc-ordernum">${escapeHtml(order.order_number || '')}</span>
+                </div>
+                <div class="vc-who">
+                  <span class="vc-name">${escapeHtml(order.customer_name || '—')}</span>
+                  ${order.customer_phone ? `<button class="vc-phone" type="button" onclick="event.stopPropagation(); callCustomer('${phone}')">${PHONE_ICON}<span>${escapeHtml(displayPhone(order.customer_phone))}</span></button>` : ''}
+                </div>
+                <div class="vc-addr${canNavigate ? ' can-nav' : ''}" ${canNavigate ? `onclick="event.stopPropagation(); openMaps('${maps.replaceAll("'", "\\'")}')"` : ''}>
+                  ${PIN_ICON}
+                  <span class="vc-addr-text">${escapeHtml(addressLabel(order))}${canNavigate ? '&nbsp;↗' : ''}</span>
                 </div>
               </div>
-              <div class="dcard-right" onclick="event.stopPropagation()">
-                ${reorderable && !isNextStop ? `
-                  ${canNavigate ? `<button class="nav-icon-btn" type="button" title="Navigate" onclick="event.stopPropagation(); openMaps('${maps.replaceAll("'", "\\'")}')">${NAV_ICON}</button>` : ''}
-                  <button class="nav-icon-btn" type="button" title="Call" onclick="event.stopPropagation(); callCustomer('${phone}')">📞</button>
-                ` : ''}
-                ${reorderable ? `<button class="quick-move-btn" type="button" onclick="openQuickMoveMenu(event, '${order.id}')" title="Move this stop">⋮</button>` : ''}
+              <div class="vc-side">
+                <div class="vc-client">${escapeHtml(clientName(order))}</div>
+                ${collect > 0 ? `<span class="vc-pill cod">${money(collect)}</span>` : `<span class="vc-pill prepaid">${escapeHtml(paymentLabel(order))}</span>`}
+                ${order.external_item_number ? `<div class="vc-item">${BOX_ICON}<span>${escapeHtml(order.external_item_number)}</span></div>` : ''}
+              </div>
+              <div class="vc-ctrl" onclick="event.stopPropagation()">
+                <button class="quick-move-btn" type="button" onclick="openCardMenu(event, '${order.id}')" title="More options">⋮</button>
                 <button class="card-collapse-toggle" type="button" onclick="openDeliveryDetail('${order.id}')" title="View delivery details">›</button>
               </div>
             </div>
-            <div class="dcard-body-row" onclick="openDeliveryDetail('${order.id}')">
-              <div class="dcard-info-left">
-                ${clientName(order) ? `<div class="dcard-client">${escapeHtml(clientName(order))}</div>` : ''}
-                <div class="dcard-addr">${escapeHtml(addressLabel(order))}</div>
-                ${(order.external_item_number || distanceLabel) ? `
-                  <div class="dcard-line2">
-                    <span class="dcard-item">${order.external_item_number ? escapeHtml(order.external_item_number) : ''}</span>
-                    ${distanceLabel ? `<span class="dcard-dist">${distanceLabel}</span>` : ''}
-                  </div>
-                ` : ''}
-              </div>
-              ${order.driver_notes ? `<div class="dcard-notes-box">${escapeHtml(order.driver_notes)}</div>` : ''}
+            <div class="vc-foot">
+              ${reorderable
+                ? `<button class="action-btn btn-unavailable" type="button" onclick="event.stopPropagation(); showArrivalPrompt('${order.id}', {manual:true})">✓ Arrived</button>`
+                : statusBadge(status)}
             </div>
-            ${isNextStop ? `
-              <div class="dcard-next-actions">
-                <button class="action-btn btn-maps" type="button" onclick="event.stopPropagation(); ${canNavigate ? `openMaps('${maps.replaceAll("'", "\\'")}')` : `callCustomer('${phone}')`}">${canNavigate ? `${NAV_ICON} Navigate` : '📞 Call Customer'}</button>
-                <button class="action-btn btn-unavailable" type="button" onclick="event.stopPropagation(); showArrivalPrompt('${order.id}', {manual:true})">✅ Arrived</button>
-              </div>
-            ` : ''}
           </div>
         `;
       }).join('');
@@ -1686,66 +1741,45 @@
 
       document.getElementById('detailStopLabel').textContent = idx === -1 ? order.order_number : `Stop ${idx + 1} of ${list.length}`;
       document.getElementById('detailOrderId').textContent = `Delivery ID: ${order.order_number}`;
-      document.getElementById('detailStatusBadge').innerHTML = statusBadge(status);
+      document.getElementById('detailStatusBadge').innerHTML = statusBadge(status)
+        + (collect > 0 ? '<span class="compact-cod-badge">COD</span>' : `<span class="compact-prepaid-badge">${escapeHtml(paymentLabel(order))}</span>`);
+      document.getElementById('detailAvatar').textContent = document.querySelector('.driver-avatar')?.textContent || '';
       document.getElementById('detailPrevBtn').disabled = idx <= 0;
       document.getElementById('detailNextBtn').disabled = idx === -1 || idx >= list.length - 1;
 
-      // Exactly one "Open in Maps" entry point on this whole screen: it
-      // lives here, right under the Location Status card. There's no
-      // clickable embedded map anymore (that was a second, redundant way
-      // to open Google Maps), and renderActions() no longer has its own
-      // Open in Maps button either.
-      const manualAddressRow = reorderable ? manualAddressRowHtml(order) : '';
-
-      const locationBlock = canNavigate
-        ? `<div class="detail-location-ok">
-             <div class="detail-location-head"><span>Location Status</span></div>
-             <div class="detail-location-value ok">Mapped · Accuracy: ${order.location_confidence === 'high' ? 'High' : 'Standard'}</div>
-             <div class="detail-location-actions">
-               <button class="action-btn btn-maps" type="button" onclick="openMaps('${maps.replaceAll("'", "\\'")}')">Open in Maps</button>
-               ${reorderable ? `<button class="action-btn btn-unavailable" type="button" onclick="promptLocationLink('${order.id}')">Update Location Link</button>` : ''}
-               <button class="action-btn btn-unavailable" type="button" onclick="requestCustomerLocation('${order.id}')">Request Location</button>
-             </div>
-             ${manualAddressRow}
-           </div>`
-        : `<div class="detail-location-warn">
-             <div class="detail-location-head"><span>Location Status</span></div>
-             <div class="detail-location-value warn">Location Required</div>
-             <div class="detail-location-sub">No reliable map location could be detected for this address.</div>
-             <div class="detail-location-actions">
-               <button class="action-btn btn-unavailable" type="button" onclick="promptLocationLink('${order.id}')">${order.maps_link ? 'Update' : 'Add'} Location Link</button>
-               <button class="action-btn btn-unavailable" type="button" onclick="requestCustomerLocation('${order.id}')">Request Location</button>
-             </div>
-             ${manualAddressRow}
-           </div>`;
+      const contactRow = (number, label) => `
+        ${label ? `<div class="dv-sub">${label}</div>` : ''}
+        <div class="dv-two">
+          <button class="dv-btn soft phone" type="button" onclick="callCustomer('${phoneForLink(number)}')"><span>1-${escapeHtml(displayPhone(number))}</span></button>
+          <button class="dv-btn soft" type="button" onclick="whatsappCustomer('${phoneForLink(number)}')">${WA_ICON} WhatsApp</button>
+        </div>`;
 
       document.getElementById('detailBody').innerHTML = `
-        <div class="detail-client-row">
-          <div class="detail-client-main">
-            <div class="detail-client-customer">${escapeHtml(order.customer_name || '—')}</div>
-            ${clientName(order) ? `<div class="detail-client-business">${escapeHtml(clientName(order))}</div>` : ''}
+        <div class="dv-name">${escapeHtml(order.customer_name || '—')}</div>
+        <div class="dv-biz">${escapeHtml(clientName(order))}</div>
+        ${order.external_item_number ? `<div class="dv-item">${BOX_ICON}<span><strong>Item:</strong> ${escapeHtml(order.external_item_number)}</span></div>` : ''}
+        <div class="dv-divider"></div>
+        ${order.customer_phone ? contactRow(order.customer_phone, '') : '<div class="dv-sub">No phone number on this order.</div>'}
+        ${order.backup_phone ? contactRow(order.backup_phone, "Backup number (try if the first doesn't answer)") : ''}
+        <div class="dv-divider"></div>
+        <div class="dv-addr">
+          ${PIN_ICON}
+          <span class="dv-addr-text">${escapeHtml(addressLabel(order))}</span>
+          <button class="dv-pencil" type="button" title="Edit address or paste a location link" onclick="openLocationEditor('${order.id}')">${PENCIL_ICON}</button>
+        </div>
+        ${canNavigate ? '' : '<div class="dv-warn">No map location yet. Request it from the customer, or tap the pencil to paste a link.</div>'}
+        <div class="dv-two">
+          <button class="dv-btn${canNavigate ? '' : ' disabled'}" type="button" onclick="${canNavigate ? `openMaps('${maps.replaceAll("'", "\\'")}')` : "showToast('No map location yet. Use Request Location or the pencil.')"}">${NAV_ICON} Navigate to Location</button>
+          <button class="dv-btn request" type="button" onclick="requestCustomerLocation('${order.id}')">${WA_ICON} Request Location</button>
+        </div>
+        ${order.customer_notes ? `<div class="dv-note"><div class="dv-note-title">Customer Note</div>${escapeHtml(order.customer_notes)}</div>` : ''}
+        <div class="dv-driver-note">
+          <div class="dv-note-title">Driver Note</div>
+          <div class="dv-driver-note-row">
+            <textarea id="detailNoteInput" rows="1" placeholder="Add note...">${escapeHtml(order.driver_notes || '')}</textarea>
+            <button class="dv-save" type="button" onclick="saveDriverNote('${order.id}', this)">Save</button>
           </div>
-          ${collect > 0 ? `<span class="compact-cod-badge">COD</span>` : `<span class="compact-prepaid-badge">${escapeHtml(paymentLabel(order))}</span>`}
         </div>
-        ${order.external_item_number ? `<div class="detail-row">Item ${escapeHtml(order.external_item_number)}</div>` : ''}
-        <div class="detail-row detail-row-phone">
-          <span>${escapeHtml(order.customer_phone || '—')}</span>
-          <span class="detail-contact-icons">
-            <button class="nav-icon-btn" type="button" title="Call" onclick="callCustomer('${phone}')">📞</button>
-            <button class="nav-icon-btn" type="button" title="WhatsApp" onclick="whatsappCustomer('${phone}')">${WA_ICON}</button>
-          </span>
-        </div>
-        ${order.backup_phone ? `<div class="detail-row detail-row-phone">
-          <span>${escapeHtml(order.backup_phone)} <span style="opacity:0.65; font-size:0.85em;">(backup — try if primary doesn't answer)</span></span>
-          <span class="detail-contact-icons">
-            <button class="nav-icon-btn" type="button" title="Call Backup" onclick="callCustomer('${phoneForLink(order.backup_phone)}')">📞</button>
-            <button class="nav-icon-btn" type="button" title="WhatsApp Backup" onclick="whatsappCustomer('${phoneForLink(order.backup_phone)}')">${WA_ICON}</button>
-          </span>
-        </div>` : ''}
-        <div class="detail-row">${escapeHtml(addressLabel(order))}</div>
-        ${order.customer_notes ? `<div class="detail-instructions">${escapeHtml(order.customer_notes)}</div>` : ''}
-
-        ${locationBlock}
 
         <div class="detail-tiles">
           <div class="detail-tile">
@@ -1764,15 +1798,6 @@
 
         <div class="card-actions detail-actions">
           ${renderActions(order, status)}
-        </div>
-
-        <div class="driver-update-box">
-          <label>Driver Update / Customer Conversation Notes</label>
-          <textarea id="detailNoteInput" placeholder="Example: Customer asked to deliver after 3 PM, customer requested updated address, customer said to leave package with security...">${escapeHtml(order.driver_notes || '')}</textarea>
-          <div class="driver-update-actions">
-            <button class="action-btn btn-note-save" type="button" onclick="saveDriverNote('${order.id}', this)">Save Note</button>
-            <button class="action-btn btn-note-client" type="button" onclick="sendClientUpdate('${order.id}', this)">${WA_ICON} Send Update to Client</button>
-          </div>
         </div>
       `;
     }
@@ -1924,8 +1949,170 @@
       event.stopPropagation();
       if (selectedOrderIds.has(orderId)) selectedOrderIds.delete(orderId); else selectedOrderIds.add(orderId);
       const card = document.querySelector(`.delivery-card[data-order-id="${orderId}"]`);
-      if (card) card.classList.toggle('selected', selectedOrderIds.has(orderId));
+      if (card) {
+        card.classList.toggle('selected', selectedOrderIds.has(orderId));
+        const box = card.querySelector('.select-checkbox');
+        if (box) box.checked = selectedOrderIds.has(orderId);
+      }
       updateFilterTabs();
+    };
+
+    // ── Bulk status changes and undo ──
+    function visibleDeliveryCards() {
+      return Array.from(document.querySelectorAll('#deliveryList .delivery-card'))
+        .filter(card => card.style.display !== 'none');
+    }
+
+    function selectedVisibleOrders() {
+      return visibleDeliveryCards()
+        .filter(card => selectedOrderIds.has(card.dataset.orderId))
+        .map(card => findOrder(card.dataset.orderId))
+        .filter(Boolean);
+    }
+
+    window.selectAllVisible = function() {
+      const ids = visibleDeliveryCards().map(card => card.dataset.orderId);
+      const allSelected = ids.length > 0 && ids.every(id => selectedOrderIds.has(id));
+      ids.forEach(id => allSelected ? selectedOrderIds.delete(id) : selectedOrderIds.add(id));
+      renderOrders();
+      updateFilterTabs();
+    };
+
+    window.startSelecting = function(orderId) {
+      closeModal();
+      selectModeActive = true;
+      selectedOrderIds = new Set([orderId]);
+      renderOrders();
+      updateFilterTabs();
+    };
+
+    const isDoneStatus = order => ['delivered', 'failed', 'rescheduled'].includes(normalizeStatus(order));
+
+    window.openBulkStatusMenu = function() {
+      const chosen = selectedVisibleOrders();
+      if (!chosen.length) return showToast('Select at least one delivery first.');
+      const out = chosen.filter(order => normalizeStatus(order) === 'out').length;
+      const done = chosen.filter(isDoneStatus).length;
+      const option = (kind, label, count) => count
+        ? `<button class="modal-menu-btn" onclick="startBulkStatus('${kind}')">${label} (${count})</button>`
+        : '';
+      openModal(
+        `Change status: ${chosen.length} selected`,
+        'Refused and cancelled parcels are recorded one at a time, because each needs its own proof or cancellation.',
+        `${option('delivered', '✓ Delivered', out)}
+         ${option('no_response', '✕ Failed: No Answer', out)}
+         ${option('reschedule_requested', '↻ Failed: Reschedule Requested', out)}
+         ${option('revert', '↩ Back to Out for Delivery', done)}
+         ${out || done ? '' : '<div class="dv-sub">Nothing selected can be changed. Parcels must be collected first.</div>'}
+         <button class="modal-menu-cancel" onclick="closeModal()">Cancel</button>`
+      );
+    };
+
+    function bulkTargets(kind) {
+      const chosen = selectedVisibleOrders();
+      return kind === 'revert' ? chosen.filter(isDoneStatus) : chosen.filter(order => normalizeStatus(order) === 'out');
+    }
+
+    window.startBulkStatus = function(kind) {
+      const targets = bulkTargets(kind);
+      if (!targets.length) return closeModal();
+      const field = 'width:100%; padding:0.75rem; border:2px solid #e0e0e0; border-radius:8px; box-sizing:border-box; margin-bottom:0.9rem; font-family:inherit;';
+      const count = `${targets.length} deliver${targets.length === 1 ? 'y' : 'ies'}`;
+      let title = '';
+      let text = '';
+      let fields = '';
+      if (kind === 'delivered') {
+        const total = targets.reduce((sum, order) => sum + amountToCollect(order), 0);
+        title = `Mark ${count} Delivered`;
+        text = total > 0 ? `Total to have collected: ${money(total)}.` : 'No money to collect on these.';
+        fields = `${total > 0 ? `<select id="bulkMethod" style="${field}"><option value="">How was it paid?</option><option value="cash">All Cash</option><option value="linx">All LINX</option></select>` : ''}
+          <label style="display:flex; gap:0.6rem; text-align:left; margin-bottom:0.9rem; font-weight:600;"><input type="checkbox" id="bulkConfirm"><span>I handed over every one of these parcels and collected the money due.</span></label>`;
+      } else if (kind === 'no_response') {
+        title = `Mark ${count} No Answer`;
+        text = 'The parcels must be returned to the hub.';
+        fields = `<textarea id="bulkNote" style="${field} min-height:70px;">Customer could not be reached at the delivery location.</textarea>`;
+      } else if (kind === 'reschedule_requested') {
+        title = `Reschedule ${count}`;
+        text = 'Enter the date the customer asked for. The parcels must be returned to the hub.';
+        fields = `<input type="date" id="bulkDate" min="${new Date().toISOString().slice(0, 10)}" style="${field}">`;
+      } else {
+        title = `Put ${count} Back Out for Delivery`;
+        text = 'Use this if the wrong status was tapped. Delivered amounts are removed from your totals.';
+      }
+      openModal(title, text, `${fields}<button class="modal-btn confirm" id="bulkRunBtn" onclick="runBulkStatus('${kind}')">Confirm</button><button class="modal-btn cancel" onclick="closeModal()">Cancel</button>`);
+    };
+
+    window.runBulkStatus = async function(kind) {
+      const targets = bulkTargets(kind);
+      if (!targets.length) return closeModal();
+      const method = document.getElementById('bulkMethod')?.value || '';
+      const date = document.getElementById('bulkDate')?.value || null;
+      const note = document.getElementById('bulkNote')?.value.trim() || null;
+      if (kind === 'delivered') {
+        if (document.getElementById('bulkMethod') && !method) return showToast('Choose Cash or LINX.');
+        if (!document.getElementById('bulkConfirm')?.checked) return showToast('Tick the box to confirm.');
+      }
+      if (kind === 'reschedule_requested' && !date) return showToast('Enter the date.');
+      const button = document.getElementById('bulkRunBtn');
+      if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+
+      const failed = [];
+      let saved = 0;
+      for (const order of targets) {
+        const collect = amountToCollect(order);
+        const { error } = kind === 'revert'
+          ? await supabase.rpc('driver_revert_to_out_for_delivery', { p_order_id: order.id })
+          : await supabase.rpc('driver_record_delivery_outcome', {
+              p_order_id: order.id,
+              p_outcome: kind,
+              p_notes: kind === 'delivered' ? 'Driver confirmed parcel handover to customer or authorized recipient.' : note,
+              p_requested_redelivery_date: date,
+              p_collection_method: kind === 'delivered' ? (collect > 0 ? method : 'none') : null,
+              p_amount_collected: kind === 'delivered' ? collect : 0,
+              p_proof_confirmed: kind === 'delivered',
+              p_recipient_name: null,
+              p_signature_data_url: null
+            });
+        if (error) failed.push(`${order.order_number}: ${error.message || 'failed'}`);
+        else saved += 1;
+      }
+
+      selectModeActive = false;
+      selectedOrderIds = new Set();
+      closeModal();
+      await loadDriverData().catch(err => console.error('Reload after bulk change failed:', err));
+      updateFilterTabs();
+      window.scrollTo(0, 0);
+      if (failed.length) {
+        window.vdNotify('Some Not Changed', `${saved} saved. ${failed.slice(0, 4).join(' | ')}${failed.length > 4 ? ' ...' : ''}`, 'warning');
+      } else {
+        showToast(`${saved} updated.`);
+      }
+    };
+
+    window.confirmBackToOutForDelivery = function(orderId) {
+      const order = findOrder(orderId);
+      if (!order) return showToast('Order not found. Refresh and try again.');
+      openModal(
+        'Back to Out for Delivery',
+        `Use this if the wrong status was tapped on ${order.order_number}.`,
+        `<button class="modal-btn confirm" id="revertBtn" onclick="backToOutForDelivery('${orderId}')">Put Back Out for Delivery</button>
+         <button class="modal-btn cancel" onclick="closeModal()">Cancel</button>`
+      );
+    };
+
+    window.backToOutForDelivery = async function(orderId) {
+      const button = document.getElementById('revertBtn');
+      if (button) button.disabled = true;
+      const { error } = await supabase.rpc('driver_revert_to_out_for_delivery', { p_order_id: orderId });
+      if (error) {
+        closeModal();
+        return window.vdNotify('Not Changed', error.message || 'Could not change this status.', 'error');
+      }
+      closeModal();
+      closeDeliveryDetail();
+      await loadDriverData().catch(err => console.error('Reload after status change failed:', err));
+      showToast('Back out for delivery.');
     };
 
     // After a normal single-card drag lands, if the dragged card is part of
@@ -2008,18 +2195,23 @@
       }
     }
 
-    window.openQuickMoveMenu = function(event, orderId) {
+    // The ⋮ menu on each card.
+    window.openCardMenu = function(event, orderId) {
       if (event) event.stopPropagation();
       const order = findOrder(orderId);
-      const label = order ? (order.customer_name || order.order_number) : 'this stop';
+      if (!order) return showToast('Order not found. Refresh and try again.');
+      const move = isDoneStatus(order)
+        ? `<button class="modal-menu-btn" onclick="confirmBackToOutForDelivery('${orderId}')"><span class="mm-icon">↩</span> Back to Out for Delivery</button>`
+        : `<button class="modal-menu-btn" onclick="moveStop('${orderId}','up')"><span class="mm-icon">⬆</span> Move Up</button>
+           <button class="modal-menu-btn" onclick="moveStop('${orderId}','down')"><span class="mm-icon">⬇</span> Move Down</button>
+           <button class="modal-menu-btn" onclick="moveStop('${orderId}','top')"><span class="mm-icon">⤒</span> Move to Top</button>
+           <button class="modal-menu-btn" onclick="moveStop('${orderId}','bottom')"><span class="mm-icon">⤓</span> Move to Bottom</button>
+           <button class="modal-menu-btn" onclick="openMoveToPositionModal('${orderId}')"><span class="mm-icon">#</span> Move to Position…</button>`;
       openModal(
-        `Move Stop`,
-        `${label}`,
-        `<button class="modal-menu-btn" onclick="moveStop('${orderId}','up')"><span class="mm-icon">⬆</span> Move Up</button>
-         <button class="modal-menu-btn" onclick="moveStop('${orderId}','down')"><span class="mm-icon">⬇</span> Move Down</button>
-         <button class="modal-menu-btn" onclick="moveStop('${orderId}','top')"><span class="mm-icon">⤒</span> Move to Top</button>
-         <button class="modal-menu-btn" onclick="moveStop('${orderId}','bottom')"><span class="mm-icon">⤓</span> Move to Bottom</button>
-         <button class="modal-menu-btn" onclick="openMoveToPositionModal('${orderId}')"><span class="mm-icon">#</span> Move to Position…</button>
+        order.customer_name || order.order_number,
+        '',
+        `<button class="modal-menu-btn" onclick="startSelecting('${orderId}')"><span class="mm-icon">☑</span> Select Multiple</button>
+         ${move}
          <button class="modal-menu-cancel" onclick="closeModal()">Cancel</button>`
       );
     };
@@ -2263,15 +2455,22 @@
       return null;
     }
 
-    window.promptLocationLink = function(orderId) {
+    // The pencil on Delivery Detail: paste a location link, or edit the address.
+    window.openLocationEditor = function(orderId) {
       const order = findOrder(orderId);
       if (!order) return showToast('Order not found. Refresh and try again.');
-      const inputId = `location-link-${orderId}`;
+      const field = 'width:100%; padding:0.75rem; border:2px solid #e0e0e0; border-radius:8px; box-sizing:border-box; margin-bottom:0.6rem;';
       openModal(
-        '📍 Add Location Link',
-        `Paste the Google Maps or Waze link ${escapeHtml(order.customer_name || 'the customer')} sent you.`,
-        `<input id="${inputId}" type="text" value="${escapeHtml(order.maps_link || '')}" placeholder="https://maps.google.com/... or https://waze.com/..." style="width:100%; padding:0.75rem; border:2px solid #e0e0e0; border-radius:8px; box-sizing:border-box; margin-bottom:0.9rem;">
-         <button class="modal-btn confirm" onclick="saveLocationLink('${orderId}', '${inputId}')">Save Link</button>
+        'Edit Location',
+        `Paste a location link, or change the address for ${order.customer_name || 'this customer'}.`,
+        `<div style="font-weight:700; text-align:left;">Location link</div>
+         <input id="location-link-${orderId}" type="text" value="${escapeHtml(order.maps_link || '')}" placeholder="Google Maps or Waze link" style="${field}">
+         <button class="modal-btn confirm" onclick="saveLocationLink('${orderId}', 'location-link-${orderId}')">Save Link</button>
+         <div style="font-weight:700; text-align:left; margin-top:0.8rem;">Address</div>
+         <input id="manual-house-${orderId}" type="text" value="${escapeHtml(order.house_number || '')}" placeholder="House / Lot Number" style="${field}">
+         <input id="manual-street-${orderId}" type="text" value="${escapeHtml(order.street_name || '')}" placeholder="Street Name" style="${field}">
+         <input id="manual-area-${orderId}" type="text" value="${escapeHtml(order.area_name || '')}" placeholder="Area" style="${field}">
+         <button class="modal-btn confirm" onclick="saveManualAddress('${orderId}', 'manual-house-${orderId}', 'manual-street-${orderId}', 'manual-area-${orderId}')">Save Address</button>
          <button class="modal-btn cancel" onclick="closeModal()">Cancel</button>`
       );
     };
@@ -2303,45 +2502,6 @@
     };
 
     // ── Driver-entered manual street address (house/street/area) ──────
-    function hasManualAddress(order) {
-      return !!(order && order.street_name && order.street_name.trim());
-    }
-
-    function formatManualAddress(order) {
-      return [order.house_number, order.street_name, order.area_name]
-        .map(v => (v || '').trim())
-        .filter(Boolean)
-        .join(', ');
-    }
-
-    function manualAddressRowHtml(order) {
-      const editing = hasManualAddress(order);
-      const preview = editing
-        ? `<div class="detail-manual-address-preview">${escapeHtml(formatManualAddress(order))}</div>`
-        : '';
-      return `<div class="detail-manual-address-row">
-                <button class="action-btn btn-unavailable" type="button" onclick="openManualAddressModal('${order.id}')">${editing ? 'Edit' : 'Manual'}</button>
-                ${preview}
-              </div>`;
-    }
-
-    window.openManualAddressModal = function(orderId) {
-      const order = findOrder(orderId);
-      if (!order) return showToast('Order not found. Refresh and try again.');
-      const houseId = `manual-house-${orderId}`;
-      const streetId = `manual-street-${orderId}`;
-      const areaId = `manual-area-${orderId}`;
-      openModal(
-        hasManualAddress(order) ? '✏️ Edit Address' : '📍 Enter Address',
-        `Type the delivery address for ${escapeHtml(order.customer_name || 'this customer')} — house/lot number, street, and area.`,
-        `<input id="${houseId}" type="text" value="${escapeHtml(order.house_number || '')}" placeholder="House / Lot Number" style="width:100%; padding:0.75rem; border:2px solid #e0e0e0; border-radius:8px; box-sizing:border-box; margin-bottom:0.6rem;">
-         <input id="${streetId}" type="text" value="${escapeHtml(order.street_name || '')}" placeholder="Street Name" style="width:100%; padding:0.75rem; border:2px solid #e0e0e0; border-radius:8px; box-sizing:border-box; margin-bottom:0.6rem;">
-         <input id="${areaId}" type="text" value="${escapeHtml(order.area_name || '')}" placeholder="Area" style="width:100%; padding:0.75rem; border:2px solid #e0e0e0; border-radius:8px; box-sizing:border-box; margin-bottom:0.9rem;">
-         <button class="modal-btn confirm" onclick="saveManualAddress('${orderId}', '${houseId}', '${streetId}', '${areaId}')">Save Address</button>
-         <button class="modal-btn cancel" onclick="closeModal()">Cancel</button>`
-      );
-    };
-
     window.saveManualAddress = async function(orderId, houseId, streetId, areaId) {
       const houseNumber = document.getElementById(houseId)?.value.trim() || null;
       const streetName = document.getElementById(streetId)?.value.trim();
@@ -2978,7 +3138,9 @@
         proofDraft = null;
         closeModal();
         if (arrivalPromptShownForId === draft.orderId) arrivalPromptShownForId = null;
+        closeDeliveryDetail();
         renderOrders();
+        window.scrollTo(0, 0);
         refreshMyClaims();
         loadDriverData().catch(err => console.error('Background reload after proof submit failed:', err));
         showToast('Proof submitted. Payment is decided after admin reviews it. Return the parcel to the hub.');
@@ -3098,6 +3260,8 @@
     function renderClaimBlock(order) {
       const claim = myClaims.get(order.id);
       if (!claim) return '';
+      // Withdrawn because the driver put the order back out for delivery.
+      if (claim.status === 'rejected' && String(claim.review_note || '').startsWith('Withdrawn')) return '';
       const pay = money(claim.pay_amount || 0);
       const when = claim.submitted_at ? new Date(claim.submitted_at).toLocaleString() : '';
       const box = (color, html) => `<div class="delivery-notes" style="border-left:4px solid ${color}; margin-top:0.6rem;">${html}</div>`;
@@ -3173,15 +3337,14 @@
             : 'failed';
         }
         closeModal();
-        // This stop is done -- if the arrival watcher had already prompted
-        // for it, let a future stop trigger fresh. The detail screen stays
-        // open on this same card (not the list, not the next stop) --
-        // renderOrders() re-renders it in place via its own
-        // currentDetailOrderId check, so the driver just sees the status
-        // on screen flip to Delivered/Failed.
+        // This stop is done -- go back to the list, where the next stop is
+        // now #1. If the arrival watcher had already prompted for this one,
+        // let a future stop trigger fresh.
         if (arrivalPromptShownForId === orderId) arrivalPromptShownForId = null;
         clearTimeout(stallTimer);
+        closeDeliveryDetail();
         renderOrders();
+        window.scrollTo(0, 0);
         loadDriverData().catch(err => console.error('Background reload after outcome save failed:', err));
         if (outcome === 'delivered') {
           showToast('Delivery marked as delivered.');
@@ -3379,19 +3542,6 @@
         btn.disabled = false;
         btn.textContent = originalText;
       }
-    };
-
-    window.sendClientUpdate = function(orderId, btn) {
-      const order = findOrder(orderId);
-      const note = document.getElementById('detailNoteInput')?.value.trim();
-      if (!note) {
-        showToast('Please enter an update before sending.');
-        return;
-      }
-      const tracking = order?.order_number && order?.tracking_token ? ` Track it here: ${window.location.origin + window.location.pathname.replace(/driver-dashboard\.html$/, 'track.html')}?order=${encodeURIComponent(order.order_number)}&token=${encodeURIComponent(order.tracking_token)}` : '';
-      const message = `VirtuDrop Update for ${order?.order_number || 'your delivery'}: ${note}${tracking}`;
-      const url = `https://wa.me/${phoneForWhatsApp(order?.customer_phone)}?text=${encodeURIComponent(message)}`;
-      window.open(url, '_blank');
     };
 
     const driverAccountMenu = document.getElementById('driverAccountMenu');
