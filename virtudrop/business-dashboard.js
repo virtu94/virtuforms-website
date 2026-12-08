@@ -1647,12 +1647,62 @@ function addressWithoutLinks(value) {
     .replace(/,?\s*Trinidad and Tobago$/i, '');
 }
 
+// Street and area looked up from the pin, for orders saved with only a map link.
+// Kept for this visit only: nothing is written to the order.
+const pinnedAddresses = new Map();
+const pinnedLookups = new Map();
+
+// Includes the pin itself, so an edited location is looked up again.
+function pinnedKey(order) {
+  return [order.id, order.latitude, order.longitude, order.maps_link].join('|');
+}
+
+function typedAddress(order) {
+  return [order.house_number, order.street_name, order.area_name].filter(Boolean).join(', ')
+    || addressWithoutLinks(order.delivery_address);
+}
+
 function labelAddress(order) {
   const hasPin = order.maps_link || order.latitude || /https?:\/\//i.test(order.delivery_address || '');
-  return [order.house_number, order.street_name, order.area_name].filter(Boolean).join(', ')
-    || addressWithoutLinks(order.delivery_address)
+  return typedAddress(order)
+    || pinnedAddresses.get(pinnedKey(order))
     || addressWithoutLinks(order.location_resolved_address)
     || (hasPin ? 'Pinned location' : 'Address pending');
+}
+
+// Resolves to true when a street or area was found. Asks Google once per pin.
+function lookUpPinnedAddress(order) {
+  const key = pinnedKey(order);
+  if (!pinnedLookups.has(key)) pinnedLookups.set(key, findPinnedAddress(order, key));
+  return pinnedLookups.get(key);
+}
+
+// Fills in the lists for the newest link-only orders still being delivered.
+async function fillPinnedAddresses() {
+  const waiting = orders
+    .filter(order => activeStatuses.includes(order.order_status) && !typedAddress(order) && !pinnedLookups.has(pinnedKey(order)))
+    .slice(0, 20);
+  if (!waiting.length) return;
+  const found = await Promise.all(waiting.map(lookUpPinnedAddress));
+  if (found.some(Boolean)) renderAll();
+}
+
+async function findPinnedAddress(order, key) {
+  if (typedAddress(order)) return false;
+  const link = order.maps_link || String(order.delivery_address || '').match(/https?:\/\/\S+/i)?.[0];
+  const payload = order.latitude && order.longitude
+    ? { latitude: Number(order.latitude), longitude: Number(order.longitude) }
+    : link ? { mapsLink: link } : null;
+  if (!payload) return false;
+  try {
+    const found = await resolveGoogleLocation(payload);
+    const text = [found?.houseNumber, found?.streetName, found?.areaName].filter(Boolean).join(', ');
+    if (text) pinnedAddresses.set(key, text);
+    return Boolean(text);
+  } catch (error) {
+    console.warn('Could not look up the address for', order.order_number, error);
+    return false;
+  }
 }
 
 function labelCollectAmount(order) {
@@ -2537,7 +2587,9 @@ window.openOrderDetails = function(orderId) {
     </div>
     <hr class="order-detail-divider">
     <div class="order-detail-line-row">${orderPhoneIconSvg}<span>${order.customer_phone ? escapeHtml(formatPhone(order.customer_phone)) : '—'}</span></div>
-    <div class="order-detail-line-row">${orderPinIconSvg}<span>${escapeHtml(labelAddress(order))}</span>${map ? ` <a class="order-detail-link" href="${escapeHtml(map)}" target="_blank" rel="noopener">Open Location</a>` : ''}</div>
+    <div class="order-detail-line-row">${orderPinIconSvg}${map
+      ? `<a class="order-detail-link" id="orderDetailAddress" data-order-id="${order.id}" style="flex:1; min-width:0; text-align:left; text-decoration:underline;" href="${escapeHtml(map)}" target="_blank" rel="noopener">${escapeHtml(labelAddress(order))}</a>`
+      : `<span>${escapeHtml(labelAddress(order))}</span>`}</div>
     <hr class="order-detail-divider">
     ${orderItemsCardHtml(order)}
     ${orderDetailAmountFlatHtml(order)}
@@ -2560,6 +2612,11 @@ window.openOrderDetails = function(orderId) {
   `;
 
   modal.classList.add('active');
+
+  lookUpPinnedAddress(order).then(found => {
+    const addressLink = el('#orderDetailAddress');
+    if (found && addressLink?.dataset.orderId === orderId) addressLink.textContent = labelAddress(order);
+  });
 };
 
 function canBusinessEditOrder(order) {
@@ -5729,6 +5786,7 @@ async function loadBusinessData() {
   notifications = notifResult.data || [];
   renderAll();
   syncBusinessReportDateInputs();
+  fillPinnedAddresses();
 }
 
 function getLocationPayload() {
