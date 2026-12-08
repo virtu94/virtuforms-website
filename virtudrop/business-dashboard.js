@@ -1217,6 +1217,8 @@ let ordersFilterStatus = '';
 let ordersFilterZone = '';
 let ordersFilterDate = '';
 let ordersFilterPayment = '';
+// Set by the Overview attention box: '', 'zone' or 'location'.
+let ordersAttention = '';
 let zonesForOrdersFilter = null;
 const orderZoneCodeCache = new Map();
 
@@ -1281,10 +1283,19 @@ function ordersTabFilter(order) {
   return true; // 'all'
 }
 
+// Which "needs attention" group an order is in. Each order is in one at most.
+function orderAttentionType(order) {
+  if (failedStatuses.includes(order.order_status)) return 'exceptions';
+  if (!activeStatuses.includes(order.order_status)) return '';
+  if (order.order_status === 'zone_pending' || order.zone_status === 'pending') return 'zone';
+  return labelAddress(order) === 'Address pending' ? 'location' : '';
+}
+
 function filteredOrdersForOrdersPanel() {
   const query = ordersSearchText.trim().toLowerCase();
   return orders.filter(order => {
     if (!ordersTabFilter(order)) return false;
+    if (ordersAttention && orderAttentionType(order) !== ordersAttention) return false;
     if (ordersFilterStatus && order.order_status !== ordersFilterStatus) return false;
     if (ordersFilterPayment && order.payment_type !== ordersFilterPayment) return false;
     if (!orderMatchesDateFilter(order, ordersFilterDate)) return false;
@@ -2407,7 +2418,16 @@ window.closeOrderKebabMenus = function() {
  * Jumps to the Orders page on a specific status tab (used by the Overview
  * shortcuts) instead of leaving whichever tab the person last had selected.
  */
+// Overview attention box: open exactly the orders in the group that was clicked.
+window.goToAttention = function(type) {
+  el('#ordersFilterClear')?.click();
+  window.goToOrdersTab(type === 'exceptions' ? 'exceptions' : 'active');
+  ordersAttention = type === 'zone' || type === 'location' ? type : '';
+  renderActive();
+};
+
 window.goToOrdersTab = function(tab) {
+  ordersAttention = '';
   ordersTab = ['active', 'completed', 'exceptions', 'all'].includes(tab) ? tab : 'active';
   all('.orders-tab').forEach(button => button.classList.toggle('active', button.dataset.orderTab === ordersTab));
   renderActive();
@@ -3036,12 +3056,9 @@ function renderOverview() {
    * Needs-attention buckets are kept mutually exclusive (highest priority
    * first) so the banner's breakdown numbers always add up to its total.
    */
-  const attnExceptions = orders.filter(order => failedStatuses.includes(order.order_status));
-  const attnZone = active.filter(order => order.order_status === 'zone_pending' || order.zone_status === 'pending');
-  const attnLocation = active.filter(order =>
-    !(order.order_status === 'zone_pending' || order.zone_status === 'pending') &&
-    labelAddress(order) === 'Address pending'
-  );
+  const attnExceptions = orders.filter(order => orderAttentionType(order) === 'exceptions');
+  const attnZone = orders.filter(order => orderAttentionType(order) === 'zone');
+  const attnLocation = orders.filter(order => orderAttentionType(order) === 'location');
   const attnTotal = attnExceptions.length + attnZone.length + attnLocation.length;
 
   const heading = el('#panel-overview .section-heading');
@@ -3059,12 +3076,17 @@ function renderOverview() {
   const banner = el('#overviewAttentionBanner');
   if (banner) {
     banner.style.display = attnTotal > 0 ? 'block' : 'none';
+    // Clicking the box itself (not one of the labels) opens the most urgent group.
+    banner.dataset.attn = attnExceptions.length ? 'exceptions' : attnZone.length ? 'zone' : 'location';
     setText('#overviewAttnCount', attnTotal);
-    const parts = [];
-    if (attnZone.length) parts.push(`${attnZone.length} Pending Zone`);
-    if (attnLocation.length) parts.push(`${attnLocation.length} Need Location`);
-    if (attnExceptions.length) parts.push(`${attnExceptions.length} Exception${attnExceptions.length === 1 ? '' : 's'}`);
-    setText('#overviewAttnBreakdown', parts.join('  |  '));
+    const parts = [
+      ['zone', attnZone.length, 'Pending Zone'],
+      ['location', attnLocation.length, 'Need Location'],
+      ['exceptions', attnExceptions.length, `Exception${attnExceptions.length === 1 ? '' : 's'}`]
+    ].filter(([, count]) => count)
+      .map(([type, count, label]) => `<span data-attn="${type}" style="text-decoration:underline;">${count} ${label}</span>`);
+    const breakdown = el('#overviewAttnBreakdown');
+    if (breakdown) breakdown.innerHTML = parts.join('&nbsp; | &nbsp;');
   }
 
   const activeList = el('#overviewActiveList');
@@ -3103,7 +3125,8 @@ function renderActive() {
   const filtered = filteredOrdersForOrdersPanel();
   const filtersActive = Boolean(ordersSearchText || ordersFilterStatus || ordersFilterZone || ordersFilterDate || ordersFilterPayment);
   const tabNoun = { active: 'active order', completed: 'completed order', exceptions: 'exception order', all: 'order' }[ordersTab] || 'order';
-  setText('#panel-active .section-sub', `${filtered.length} ${tabNoun}${filtered.length === 1 ? '' : 's'}${filtersActive ? ' matching your filters' : ''}.`);
+  const attentionNote = { zone: ' waiting for a zone', location: ' needing a location' }[ordersAttention];
+  setText('#panel-active .section-sub', `${filtered.length} ${tabNoun}${filtered.length === 1 ? '' : 's'}${attentionNote ? `${attentionNote}. Press Clear to see all` : filtersActive ? ' matching your filters' : ''}.`);
 
   const emptyMessage = filtersActive ? 'No orders match your current filters.' : `No ${ordersTab === 'all' ? '' : ordersTab + ' '}orders yet.`;
   const tbody = el('#panel-active table tbody');
@@ -6500,6 +6523,11 @@ window.switchPanel = function(id, opts) {
   all('.panel').forEach(panel => panel.classList.remove('active'));
   all('[data-panel]').forEach(item => item.classList.remove('active'));
   target.classList.add('active');
+  // Leaving the orders list drops the attention-box filter.
+  if (id !== 'active' && ordersAttention) {
+    ordersAttention = '';
+    renderActive();
+  }
   all(`[data-panel="${id}"]`).forEach(item => item.classList.add('active'));
   setText('#pageTitle', panelTitles[id] || id);
   try { window.vdOnPanelChange?.(id); } catch (error) { console.warn('Panel change hook failed:', error); }
@@ -6825,6 +6853,7 @@ function bindUi() {
   all('.orders-tab').forEach(button => {
     button.addEventListener('click', () => {
       ordersTab = button.dataset.orderTab;
+      ordersAttention = '';
       all('.orders-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton === button));
       renderActive();
     });
@@ -6850,6 +6879,7 @@ function bindUi() {
     renderActive();
   });
   el('#ordersFilterClear')?.addEventListener('click', () => {
+    ordersAttention = '';
     ordersSearchText = '';
     ordersFilterStatus = '';
     ordersFilterZone = '';

@@ -1865,7 +1865,7 @@
         </div>
       </div>
 
-      <button type="button" class="attention-banner" id="overviewAttentionBanner" data-panel="active" onclick="goToOrdersTab('active')" style="display:none;">
+      <button type="button" class="attention-banner" id="overviewAttentionBanner" data-panel="active" onclick="goToAttention((event.target.closest('[data-attn]') || this).dataset.attn)" style="display:none;">
         <div class="attention-banner-title"><span id="overviewAttnCount">0</span> orders need attention</div>
         <div class="attention-banner-breakdown" id="overviewAttnBreakdown"></div>
         <div class="attention-banner-sub">Review and take action to keep deliveries on track.</div>
@@ -3258,6 +3258,6 @@
 
 <script src="vd-modal.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script type="module" src="business-dashboard.js?v=20261207-recent-orders"></script>
+  <script type="module" src="business-dashboard.js?v=20261207-attention-groups"></script>
 </body>
 </html>
