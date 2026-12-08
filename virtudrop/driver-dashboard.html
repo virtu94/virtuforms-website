@@ -49,16 +49,17 @@
       position: sticky; top: 0; z-index: 5000;
     }
     .topbar-brand { display: flex; align-items: center; gap: 0.8rem; }
-    .brand-logo { height: 45px; width: min(174px, 42vw); object-fit: contain; flex-shrink: 0; }
+    /* The logo file has wide blank margins, so crop them to show it larger. */
+    .brand-logo { width: min(204px, 52vw); aspect-ratio: 3 / 1; height: auto; object-fit: cover; flex-shrink: 0; }
     .brand-mark {
       width: 45px; height: 45px; background: var(--teal-mid);
       border-radius: 8px; display: flex; align-items: center;
       justify-content: center; font-weight: 800; font-size: 0.88rem;
       color: var(--white); flex-shrink: 0;
     }
-    .brand-name { font-size: 1rem; font-weight: 700; color: var(--white); line-height: 1.18; }
-    .brand-name span { display: block; font-weight: 500; color: var(--teal-bright); font-size: 0.78rem; margin-left: 0; }
-    .brand-name small { display: block; margin-top: 0.18rem; color: #C8D4D3; font-size: 0.6rem; font-weight: 500; }
+    .brand-name { font-size: 0.74rem; font-weight: 700; color: var(--white); line-height: 1.18; }
+    .brand-name span { display: block; font-weight: 500; color: var(--teal-bright); font-size: 0.64rem; margin-left: 0; }
+    .brand-name small { display: block; margin-top: 0.15rem; color: #C8D4D3; font-size: 0.5rem; font-weight: 500; }
 
     .topbar-driver {
       display: flex; align-items: center; gap: 0.8rem;
@@ -146,12 +147,6 @@
     }
     .filter-tab.active { background: var(--teal-dark); border-color: var(--teal-dark); color: var(--white); }
     .filter-tab:not(.active):hover { border-color: var(--teal-mid); color: var(--teal-mid); }
-    .work-tabs { display:flex; gap:0.6rem; padding:1rem 1.5rem 0; }
-    .work-tab {
-      flex: 1; border: 0; background: var(--grey-light); color: var(--grey); border-radius: 10px;
-      padding: 0.75rem 1rem; font-weight: 700; font-size: 0.9rem; cursor: pointer; font-family: 'Inter', sans-serif;
-    }
-    .work-tab.active { background: var(--teal-mid); color: var(--white); }
 
     /* ── Search + filter row ── */
     .search-row { display:flex; gap:0.6rem; padding:0.85rem 1.5rem 0; align-items:center; }
@@ -332,6 +327,20 @@
     .vc-ctrl .card-collapse-toggle { margin-top: auto; margin-bottom: auto; font-size: 1.4rem; padding: 0.2rem 0.3rem; }
     .vc-foot { display: flex; justify-content: center; padding: 0 0.7rem 0.55rem; }
     .vc-foot .action-btn { flex: 0 1 55%; min-height: 36px; margin: 0; padding: 0.4rem 0.6rem; font-size: 0.82rem; }
+    /* Pickups share the delivery list, in orange so they stand apart. */
+    #pickupList { padding-bottom: 0; }
+    #pickupList:empty { display: none; }
+    #pickupList:not(:empty) + #deliveryList { padding-top: 0.4rem; }
+    .delivery-card.pickup-card { background: var(--orange-pale); border: 1px solid #f5c5a3; border-left: 5px solid var(--orange); }
+    .delivery-card.pickup-card.status-delivered { border-left-color: var(--orange); }
+    .pickup-card .vc-addr svg, .pickup-card .vc-phone svg { color: var(--orange); }
+    .pickup-card .vc-side { border-left-color: #f5c5a3; }
+    .pickup-tag { background: var(--orange); color: var(--white); border-radius: 6px; padding: 0.15rem 0.45rem; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.4px; }
+    .vc-pill.pickup { background: #fde3cc; color: #9a4a12; }
+    .pickup-more { display: none; padding: 0 0.8rem 0.7rem; font-size: 0.76rem; color: var(--black); line-height: 1.6; }
+    .pickup-card.open .pickup-more { display: block; }
+    .pickup-card.open .card-collapse-toggle { transform: rotate(90deg); }
+    .pickup-more .card-actions { padding: 0.4rem 0 0; }
 
     /* ── Delivery Detail layout ── */
     .detail-avatar {
@@ -759,8 +768,8 @@
 
     @media (max-width: 640px) {
       .topbar { height: auto; min-height: 64px; padding: 0.75rem 1rem; align-items: flex-start; }
-      .brand-name { font-size: 1rem; line-height: 1.15; }
-      .brand-name span { display: block; margin-left: 0; font-size: 0.72rem; }
+      .brand-name { font-size: 0.7rem; line-height: 1.15; }
+      .brand-name span { display: block; margin-left: 0; font-size: 0.6rem; }
       .topbar-driver { min-width: 0; }
       .driver-info { display: none; }
       .day-strip { padding: 0.75rem 1rem; gap: 0.8rem; flex-wrap: nowrap; }
@@ -961,11 +970,6 @@
     </div>
   </div>
 
-  <div class="work-tabs">
-    <button class="work-tab active" id="deliveryWorkTab" type="button" onclick="switchWorkView('deliveries')">Deliveries</button>
-    <button class="work-tab" id="pickupWorkTab" type="button" onclick="switchWorkView('pickups')">Pickups (0)</button>
-  </div>
-
   <div id="deliveryWorkView">
     <!-- ── Search + filter toggle ── -->
     <div class="search-row">
@@ -1003,7 +1007,8 @@
       <button class="filter-tab" id="resetRouteOrderBtn" type="button" onclick="resetRouteOrder()" title="Undo your manual drag order and go back to VirtuDrop's recommended route">↺ Reset Order</button>
     </div>
 
-    <!-- ── Delivery list ── -->
+    <!-- ── Pickups first, then deliveries: one list on screen ── -->
+    <div class="delivery-list" id="pickupList"></div>
     <div class="delivery-list" id="deliveryList">
       <div class="delivery-card">
         <div class="card-header"><div>Loading assigned orders...</div></div>
@@ -1014,17 +1019,6 @@
       <span class="empty-icon">📭</span>
       <h3>No deliveries in this category</h3>
       <p>Check another filter or contact admin if an assignment is missing.</p>
-    </div>
-  </div>
-
-  <div id="pickupWorkView" style="display:none;">
-    <div class="delivery-list" id="pickupList">
-      <div class="delivery-card"><div class="card-header"><div>Loading assigned pickups...</div></div></div>
-    </div>
-    <div class="empty-state" id="pickupEmptyState">
-      <span class="empty-icon"></span>
-      <h3>No assigned pickups</h3>
-      <p>New pickup work will appear here after admin assigns it.</p>
     </div>
   </div>
 
@@ -1136,7 +1130,6 @@
     let driverFinance = null;
     let clientsById = new Map();
     let activeFilter = 'out';
-    let activeWorkView = 'deliveries';
     let routeSortable = null;
     let savingRouteOrder = false;
     let selectModeActive = false;
@@ -1470,16 +1463,6 @@
       return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((pickup.pickup_address || '') + ', Trinidad')}`;
     }
 
-    window.switchWorkView = function(view) {
-      activeWorkView = view === 'pickups' ? 'pickups' : 'deliveries';
-      document.getElementById('deliveryWorkView').style.display = activeWorkView === 'deliveries' ? '' : 'none';
-      document.getElementById('pickupWorkView').style.display = activeWorkView === 'pickups' ? '' : 'none';
-      document.getElementById('deliveryWorkTab').classList.toggle('active', activeWorkView === 'deliveries');
-      document.getElementById('pickupWorkTab').classList.toggle('active', activeWorkView === 'pickups');
-      const updateAdminBtn = document.getElementById('driverUpdateAdminBtn');
-      if (updateAdminBtn) updateAdminBtn.style.display = activeWorkView === 'deliveries' ? '' : 'none';
-    };
-
     function pickupStatusBadge(status) {
       if (status === 'picked_up') return '<span class="status-badge badge-out">Picked Up</span>';
       if (status === 'arrived_at_hub') return '<span class="status-badge badge-delivered">Arrived at Hub</span>';
@@ -1487,60 +1470,80 @@
     }
 
     function renderPickupActions(pickup) {
-      const phone = phoneForLink(pickup.pickup_contact_phone);
-      const maps = pickupMapsTarget(pickup);
-      const contactActions = `
-        <button class="action-btn btn-maps" onclick="openMaps('${maps.replaceAll("'", "\\'")}')">Open in Maps</button>
-        <button class="action-btn btn-call" onclick="callCustomer('${phone}')">Call Contact</button>
-        <button class="action-btn btn-whatsapp" onclick="whatsappCustomer('${phone}')">WhatsApp Contact</button>
-      `;
       if (pickup.pickup_status === 'assigned') {
-        return contactActions + `<button class="action-btn btn-collected" onclick="confirmPickupStatus('${pickup.id}', 'picked_up')">Mark Picked Up</button>`;
+        return `<button class="action-btn btn-collected" onclick="confirmPickupStatus('${pickup.id}', 'picked_up')">Mark Picked Up</button>`;
       }
       if (pickup.pickup_status === 'picked_up') {
-        return contactActions + `<button class="action-btn btn-delivered" onclick="confirmPickupStatus('${pickup.id}', 'arrived_at_hub')">Mark Arrived at Hub</button>`;
+        return `<button class="action-btn btn-delivered" onclick="confirmPickupStatus('${pickup.id}', 'arrived_at_hub')">Mark Arrived at Hub</button>`;
       }
       return '<span class="status-badge badge-delivered">Ready for hub check-in</span>';
     }
 
+    const openPickupIds = new Set();
+
+    window.togglePickupCard = function(orderId) {
+      if (openPickupIds.has(orderId)) openPickupIds.delete(orderId);
+      else openPickupIds.add(orderId);
+      document.querySelector(`#pickupList [data-pickup-id="${orderId}"]`)?.classList.toggle('open', openPickupIds.has(orderId));
+    };
+
+    function pickupMatchesSearch(pickup) {
+      if (!searchQuery) return true;
+      return [pickup.order_number, pickup.business_name, pickup.pickup_contact_name, pickup.pickup_contact_phone, pickup.pickup_address]
+        .some(value => String(value || '').toLowerCase().includes(searchQuery));
+    }
+
     function renderPickups() {
       const list = document.getElementById('pickupList');
-      const empty = document.getElementById('pickupEmptyState');
-      const activeCount = pickups.filter(pickup => ['assigned', 'picked_up'].includes(pickup.pickup_status)).length;
-      const deliveryTab = document.getElementById('deliveryWorkTab');
-      const pickupTab = document.getElementById('pickupWorkTab');
-      if (deliveryTab) {
-        deliveryTab.textContent = activeCount ? `Deliveries | ${activeCount} pickup${activeCount === 1 ? '' : 's'}` : 'Deliveries';
-      }
-      pickupTab.textContent = `Pickups (${activeCount})`;
-      pickupTab.style.borderColor = activeCount ? 'var(--teal-mid)' : '';
-      pickupTab.style.color = activeCount ? 'var(--teal-dark)' : '';
       list.innerHTML = pickups.map(pickup => {
         const scheduledDate = pickup.pickup_scheduled_date
           ? new Date(pickup.pickup_scheduled_date + 'T12:00:00').toLocaleDateString('en-TT')
           : 'Date pending';
         const pickupAddress = pickup.pickup_address || pickup.pickup_maps_link || (pickup.pickup_latitude && pickup.pickup_longitude ? `${pickup.pickup_latitude}, ${pickup.pickup_longitude}` : '');
+        const phone = phoneForLink(pickup.pickup_contact_phone);
+        const maps = pickupMapsTarget(pickup).replaceAll("'", "\\'");
+        const parcels = Number(pickup.pickup_parcel_count) || 1;
+        const done = pickup.pickup_status === 'arrived_at_hub';
         return `
-          <div class="delivery-card${pickup.pickup_status === 'picked_up' ? ' status-out' : pickup.pickup_status === 'arrived_at_hub' ? ' status-delivered' : ''}">
-            <div class="card-header">
-              <div class="card-order"><div class="order-num">${escapeHtml(pickup.order_number)}</div><div class="client-tag">${escapeHtml(pickup.business_name)}</div></div>
-              ${pickupStatusBadge(pickup.pickup_status)}
+          <div class="delivery-card pickup-card${done ? ' status-delivered' : ''}${openPickupIds.has(pickup.id) ? ' open' : ''}" data-pickup-id="${pickup.id}">
+            <div class="vc-row" onclick="togglePickupCard('${pickup.id}')">
+              <div class="vc-handle"></div>
+              <div class="vc-main">
+                <div class="vc-top">
+                  <span class="pickup-tag">PICKUP</span>
+                  <span class="vc-ordernum">${escapeHtml(pickup.order_number || '')}</span>
+                </div>
+                <div class="vc-who">
+                  <span class="vc-name">${escapeHtml(pickup.pickup_contact_name || 'Contact not entered')}</span>
+                  ${pickup.pickup_contact_phone ? `<button class="vc-phone" type="button" onclick="event.stopPropagation(); callCustomer('${phone}')">${PHONE_ICON}<span>${escapeHtml(displayPhone(pickup.pickup_contact_phone))}</span></button>` : ''}
+                </div>
+                <div class="vc-addr can-nav" onclick="event.stopPropagation(); openMaps('${maps}')">
+                  ${PIN_ICON}
+                  <span class="vc-addr-text">${escapeHtml(pickupAddress || 'Address missing')}&nbsp;↗</span>
+                </div>
+              </div>
+              <div class="vc-side">
+                <div class="vc-client">${escapeHtml(pickup.business_name || '')}</div>
+                <span class="vc-pill pickup">${parcels} parcel${parcels === 1 ? '' : 's'}</span>
+                <div class="vc-item"><span>${escapeHtml(scheduledDate)}<br>${escapeHtml(pickup.pickup_scheduled_window || pickup.pickup_window || '')}</span></div>
+              </div>
+              <div class="vc-ctrl">
+                <button class="card-collapse-toggle" type="button" title="View pickup details">›</button>
+              </div>
             </div>
-            <div class="customer-info">
-              <div class="info-row"><div class="info-label">Pickup Contact</div><div class="info-value">${escapeHtml(pickup.pickup_contact_name || 'Not entered')}</div></div>
-              <div class="info-row"><div class="info-label">Phone</div><div class="info-value">${escapeHtml(pickup.pickup_contact_phone || 'Not entered')}</div></div>
-              <div class="info-row" style="grid-column:1/-1;"><div class="info-label">Pickup Address</div><div class="info-value address">${escapeHtml(pickupAddress || 'Address missing')}</div></div>
-              <div class="info-row"><div class="info-label">Scheduled</div><div class="info-value">${escapeHtml(scheduledDate)}</div></div>
-              <div class="info-row"><div class="info-label">Window</div><div class="info-value">${escapeHtml(pickup.pickup_scheduled_window || pickup.pickup_window || 'Not entered')}</div></div>
-              <div class="info-row"><div class="info-label">Parcels</div><div class="info-value">${escapeHtml(String(pickup.pickup_parcel_count || 1))}</div></div>
-              <div class="info-row"><div class="info-label">Pickup Fee</div><div class="info-value">${escapeHtml(money(pickup.pickup_fee))}</div></div>
+            <div class="pickup-more">
+              <div><strong>Pickup fee:</strong> ${escapeHtml(money(pickup.pickup_fee))}</div>
+              ${pickup.pickup_instructions ? `<div><strong>Instructions:</strong> ${escapeHtml(pickup.pickup_instructions)}</div>` : ''}
+              <div class="card-actions">
+                <button class="action-btn btn-call" onclick="callCustomer('${phone}')">Call Contact</button>
+                <button class="action-btn btn-whatsapp" onclick="whatsappCustomer('${phone}')">WhatsApp Contact</button>
+              </div>
             </div>
-            ${pickup.pickup_instructions ? `<div class="delivery-notes">${escapeHtml(pickup.pickup_instructions)}</div>` : ''}
-            <div class="card-actions">${renderPickupActions(pickup)}</div>
+            <div class="vc-foot">${renderPickupActions(pickup)}</div>
           </div>
         `;
       }).join('');
-      empty.classList.toggle('show', pickups.length === 0);
+      applyFilter();
     }
 
     window.confirmPickupStatus = function(orderId, nextStatus) {
@@ -1560,7 +1563,6 @@
         closeModal();
         showToast(nextStatus === 'picked_up' ? 'Pickup marked collected.' : 'Pickup marked arrived at hub.');
         await loadDriverData();
-        switchWorkView('pickups');
       } catch (error) {
         console.error('Pickup status update error:', error);
         window.vdNotify('Pickup Update Failed', error.message || 'Could not update this pickup.', 'error');
@@ -2577,6 +2579,15 @@
         card.style.display = show ? 'block' : 'none';
         if (show) visible++;
       });
+      // Pickups still to be done show alongside the open delivery filters;
+      // finished ones only under All.
+      document.querySelectorAll('#pickupList .pickup-card').forEach(card => {
+        const pickup = pickups.find(item => item.id === card.dataset.pickupId);
+        const open = pickup && ['assigned', 'picked_up'].includes(pickup.pickup_status);
+        const show = Boolean(pickup) && pickupMatchesSearch(pickup) && (activeFilter === 'all' || (open && ['queued', 'out'].includes(activeFilter)));
+        card.style.display = show ? 'block' : 'none';
+        if (show) visible++;
+      });
       document.getElementById('emptyState').classList.toggle('show', visible === 0);
     }
 
@@ -2750,7 +2761,6 @@
       renderDriverFinance();
       renderOrders();
       renderPickups();
-      switchWorkView(activeWorkView);
       loadDriverNotificationBadge();
       maybeAutoPlaceNewDeliveries();
       startArrivalWatch();
