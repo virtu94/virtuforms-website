@@ -2250,8 +2250,6 @@ function detailItem(label, value, full = false) {
   `;
 }
 
-const orderItemIconSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10l2 4v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7z"></path><path d="M9 7V5h6v2"></path><path d="M12 11v5"></path><path d="M10 13h4"></path></svg>';
-
 // Small icon prefixes for the flat phone/address rows on the redesigned
 // Order Details card -- stroke="currentColor" so they pick up whatever
 // text color .order-detail-line-row sets (including the dark-mode variant).
@@ -2273,7 +2271,6 @@ function orderItemsCardHtml(order) {
     <div class="order-items-section">
       <div class="order-items-heading">Items (1)</div>
       <div class="order-item-card">
-        <div class="order-item-icon">${orderItemIconSvg}</div>
         <div class="order-item-info">
           <div class="order-item-name">${escapeHtml(itemText)}</div>
           <div class="order-item-qty">Qty: ${escapeHtml(String(qty))}</div>
