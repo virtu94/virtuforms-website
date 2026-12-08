@@ -1628,12 +1628,20 @@ function orderDetailAmountFlatHtml(order) {
   `;
 }
 
+// A map link is never shown as the address: "Open Location" opens the map instead.
+function addressWithoutLinks(value) {
+  return String(value || '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/^[\s,|:-]+|[\s,|:-]+$/g, '')
+    .replace(/,?\s*Trinidad and Tobago$/i, '');
+}
+
 function labelAddress(order) {
+  const hasPin = order.maps_link || order.latitude || /https?:\/\//i.test(order.delivery_address || '');
   return [order.house_number, order.street_name, order.area_name].filter(Boolean).join(', ')
-    || order.delivery_address
-    || order.maps_link
-    || order.area_name
-    || 'Address pending';
+    || addressWithoutLinks(order.delivery_address)
+    || addressWithoutLinks(order.location_resolved_address)
+    || (hasPin ? 'Pinned location' : 'Address pending');
 }
 
 function labelCollectAmount(order) {
@@ -2201,6 +2209,8 @@ function mapsLink(order) {
   if (order?.latitude && order?.longitude) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.latitude + ',' + order.longitude)}`;
   }
+  const addressLink = String(order?.delivery_address || '').match(/https?:\/\/\S+/i);
+  if (addressLink) return addressLink[0];
   if (order?.delivery_address || order?.area_name) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(labelAddress(order) + ', Trinidad')}`;
   }
@@ -2401,6 +2411,13 @@ window.goToOrdersTab = function(tab) {
   ordersTab = ['active', 'completed', 'exceptions', 'all'].includes(tab) ? tab : 'active';
   all('.orders-tab').forEach(button => button.classList.toggle('active', button.dataset.orderTab === ordersTab));
   renderActive();
+};
+
+// Overview "Recent Active Deliveries": go to the Active list and open the order.
+window.openActiveDelivery = function(orderId) {
+  window.switchPanel('active');
+  window.goToOrdersTab('active');
+  window.openOrderDetails(orderId);
 };
 
 /*
@@ -3054,7 +3071,7 @@ function renderOverview() {
   if (activeList) {
     activeList.innerHTML = active.length
       ? active.slice(0, 4).map(order => `
-          <div class="delivery-item">
+          <div class="delivery-item order-clickable" role="button" tabindex="0" onclick="openActiveDelivery('${order.id}')" onkeydown="if (event.key === 'Enter') openActiveDelivery('${order.id}')">
             <div class="delivery-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1F8F52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10l2 4v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7z"></path><path d="M9 7V5h6v2"></path><path d="M12 11v5"></path><path d="M10 13h4"></path></svg></div>
             <div class="delivery-info">
               <div class="delivery-route">${escapeHtml(customerDisplayName(order))}</div>
@@ -5659,7 +5676,7 @@ async function loadBusinessData() {
 
   const orderResult = await safeDataRequest('Business orders', supabase
     .from('orders')
-    .select('id, order_number, external_item_number, financial_model_version, customer_name, customer_phone, delivery_address, house_number, street_name, area_name, maps_link, latitude, longitude, payment_type, payment_arrangement, delivery_fee_payer, client_fee_settlement, cod_amount, package_value, estimated_fee, delivery_fee, pricing_rate_band, customer_amount_due, driver_amount_to_collect, client_amount_due, client_remittance_amount, remittance_gross_amount, remittance_deductions_amount, remittance_net_amount, remittance_paid_amount, remittance_batch_id, pickup_required, pickup_parcel_count, pickup_fee, pickup_fee_settlement, pickup_contact_name, pickup_contact_phone, pickup_business_name, pickup_street_name, pickup_area_name, pickup_maps_link, pickup_latitude, pickup_longitude, pickup_address, pickup_window, pickup_instructions, pickup_scheduled_date, pickup_scheduled_window, pickup_picked_up_at, pickup_arrived_hub_at, pickup_cancelled_at, pickup_cancellation_reason, label_print_requested, label_print_fee, parcel_status, parcel_received_at, checked_in_parcel_count, parcel_weight_lbs, parcel_condition, parcel_checkin_notes, pickup_status, payment_status, remittance_status, scheduled_delivery_date, delivery_outcome, delivery_attempt_count, last_delivery_attempt_at, delivery_outcome_notes, redelivery_requested_date, delivery_proof_confirmed_at, delivery_return_required, delivery_returned_hub_at, delivery_collection_method, delivery_collected_amount, redelivery_status, redelivery_fee, redelivery_fee_payer, redelivery_fee_settlement, redelivery_scheduled_at, redelivery_notes, return_disposition, holding_type, hold_until, return_to_client_status, return_to_client_fee, return_to_client_settlement, return_to_client_requested_at, return_to_client_completed_at, return_management_notes, zone_status, order_status, tracking_token, customer_notes, driver_notes, admin_notes, rejection_reason, payment_confirmed_at, created_at, updated_at')
+    .select('id, order_number, external_item_number, financial_model_version, customer_name, customer_phone, delivery_address, house_number, street_name, area_name, maps_link, latitude, longitude, location_resolved_address, payment_type, payment_arrangement, delivery_fee_payer, client_fee_settlement, cod_amount, package_value, estimated_fee, delivery_fee, pricing_rate_band, customer_amount_due, driver_amount_to_collect, client_amount_due, client_remittance_amount, remittance_gross_amount, remittance_deductions_amount, remittance_net_amount, remittance_paid_amount, remittance_batch_id, pickup_required, pickup_parcel_count, pickup_fee, pickup_fee_settlement, pickup_contact_name, pickup_contact_phone, pickup_business_name, pickup_street_name, pickup_area_name, pickup_maps_link, pickup_latitude, pickup_longitude, pickup_address, pickup_window, pickup_instructions, pickup_scheduled_date, pickup_scheduled_window, pickup_picked_up_at, pickup_arrived_hub_at, pickup_cancelled_at, pickup_cancellation_reason, label_print_requested, label_print_fee, parcel_status, parcel_received_at, checked_in_parcel_count, parcel_weight_lbs, parcel_condition, parcel_checkin_notes, pickup_status, payment_status, remittance_status, scheduled_delivery_date, delivery_outcome, delivery_attempt_count, last_delivery_attempt_at, delivery_outcome_notes, redelivery_requested_date, delivery_proof_confirmed_at, delivery_return_required, delivery_returned_hub_at, delivery_collection_method, delivery_collected_amount, redelivery_status, redelivery_fee, redelivery_fee_payer, redelivery_fee_settlement, redelivery_scheduled_at, redelivery_notes, return_disposition, holding_type, hold_until, return_to_client_status, return_to_client_fee, return_to_client_settlement, return_to_client_requested_at, return_to_client_completed_at, return_management_notes, zone_status, order_status, tracking_token, customer_notes, driver_notes, admin_notes, rejection_reason, payment_confirmed_at, created_at, updated_at')
     .eq('business_client_id', business.id)
     .order('created_at', { ascending: false }));
   orders = orderResult.data || [];

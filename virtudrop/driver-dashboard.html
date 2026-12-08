@@ -292,20 +292,17 @@
     /* ── Compact card: drag handle | stop, customer, phone, address |
        business, amount, item | menu and arrow, with Arrived underneath.
        Tapping anywhere else on the card opens Delivery Detail. ── */
-    .vc-row { display: flex; align-items: stretch; gap: 0.3rem; padding: 0.65rem 0.2rem 0.4rem 0.15rem; cursor: pointer; }
-    .vc-handle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; width: 18px; flex-shrink: 0; }
-    @media (max-width: 480px) { #deliveryList { padding-left: 0.55rem; padding-right: 0.55rem; } }
+    .vc-row { padding: 0.55rem 0.55rem 0.4rem 0.3rem; cursor: pointer; }
+    .vc-head { display: flex; align-items: center; gap: 0.35rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--grey-mid); }
+    .vc-handle { display: flex; align-items: center; justify-content: center; gap: 0.3rem; min-width: 16px; flex-shrink: 0; }
     .vc-handle .drag-handle { font-size: 1.15rem; padding: 0.3rem 0.1rem; margin: 0; }
     .vc-handle .select-checkbox-wrap { margin: 0; }
-    .vc-main { flex: 1.55 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.28rem; }
-    .vc-top { display: flex; align-items: center; gap: 0.45rem; }
-    .vc-top .stop-badge { width: 24px; height: 24px; font-size: 0.72rem; margin: 0; }
-    .vc-ordernum { font-size: 0.7rem; color: var(--grey); font-weight: 600; overflow-wrap: anywhere; }
-    .vc-who { display: flex; align-items: center; flex-wrap: wrap; gap: 0.1rem 0.25rem; }
+    .vc-head .stop-badge { width: 24px; height: 24px; font-size: 0.72rem; margin: 0; flex-shrink: 0; }
+    .vc-who { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 0.05rem 0.3rem; }
     .vc-name { font-size: 0.8rem; font-weight: 800; color: var(--black); overflow-wrap: anywhere; }
     .vc-phone {
-      display: inline-flex; align-items: center; gap: 0.2rem; border: 0; border-left: 1px solid var(--grey-mid); background: none;
-      padding: 0.1rem 0 0.1rem 0.25rem; cursor: pointer; font-family: 'Inter', sans-serif; font-size: 0.66rem; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 0.2rem; border: 0; background: none;
+      padding: 0.1rem 0; cursor: pointer; font-family: 'Inter', sans-serif; font-size: 0.72rem; font-weight: 700;
       color: var(--teal-dark); white-space: nowrap;
     }
     .vc-phone svg { color: var(--teal-mid); }
@@ -314,19 +311,21 @@
     .vc-addr svg { flex-shrink: 0; margin-top: 0.1rem; color: var(--teal-mid); }
     .vc-addr-text { overflow-wrap: anywhere; min-width: 0; }
     .vc-addr.can-nav .vc-addr-text { text-decoration: underline; }
-    .vc-side { flex: 1 1 0; min-width: 0; border-left: 1px solid var(--grey-mid); padding-left: 0.55rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; }
+    .vc-body { padding: 0.35rem 0 0 0.3rem; }
+    .vc-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; margin-top: 0.15rem; }
+    .vc-line .vc-addr { flex: 1 1 0; min-width: 0; }
     .vc-client { font-size: 0.68rem; font-weight: 800; color: var(--grey); text-transform: uppercase; letter-spacing: 0.2px; overflow-wrap: anywhere; }
-    .vc-pill { padding: 0.18rem 0.65rem; border-radius: 20px; font-size: 0.76rem; font-weight: 800; white-space: nowrap; }
+    .vc-pill { padding: 0.15rem 0.5rem; border-radius: 20px; font-size: 0.72rem; font-weight: 800; white-space: nowrap; flex-shrink: 0; }
     .vc-pill.cod { background: var(--red-pale); color: #b33a3a; }
     .vc-pill.prepaid { background: var(--blue-pale); color: #004085; }
-    .vc-item { display: flex; align-items: flex-start; gap: 0.3rem; font-size: 0.7rem; color: var(--black); line-height: 1.35; }
-    .vc-item svg { flex-shrink: 0; }
+    .vc-item { flex: 0 1 45%; display: flex; align-items: flex-start; justify-content: flex-end; text-align: right; gap: 0.3rem; font-size: 0.72rem; color: var(--black); line-height: 1.35; }
+    .vc-item svg { flex-shrink: 0; margin-top: 0.1rem; }
     .vc-item span { overflow-wrap: anywhere; min-width: 0; }
-    .vc-ctrl { display: flex; flex-direction: column; align-items: center; width: 18px; flex-shrink: 0; }
-    .vc-ctrl .quick-move-btn { padding: 0.1rem 0.3rem; margin: 0; }
-    .vc-ctrl .card-collapse-toggle { margin-top: auto; margin-bottom: auto; font-size: 1.4rem; padding: 0.2rem 0.3rem; }
-    .vc-foot { display: flex; justify-content: center; padding: 0 0.7rem 0.55rem; }
-    .vc-foot .action-btn { flex: 0 1 55%; min-height: 36px; margin: 0; padding: 0.4rem 0.6rem; font-size: 0.82rem; }
+    .vc-ctrl { display: flex; align-items: center; flex-shrink: 0; }
+    .vc-ctrl .quick-move-btn { padding: 0.2rem 0.3rem; margin: 0; }
+    .vc-ctrl .card-collapse-toggle { margin: 0; font-size: 1.4rem; padding: 0 0.25rem; }
+    .vc-foot { display: flex; justify-content: center; padding: 0 0.6rem 0.55rem; }
+    .vc-foot .action-btn { flex: 1 1 100%; min-height: 36px; margin: 0; padding: 0.4rem 0.6rem; font-size: 0.82rem; }
     /* Pickups share the delivery list, in orange so they stand apart. */
     #pickupList { padding-bottom: 0; }
     #pickupList:empty { display: none; }
@@ -334,7 +333,7 @@
     .delivery-card.pickup-card { background: var(--orange-pale); border: 1px solid #f5c5a3; border-left: 5px solid var(--orange); }
     .delivery-card.pickup-card.status-delivered { border-left-color: var(--orange); }
     .pickup-card .vc-addr svg, .pickup-card .vc-phone svg { color: var(--orange); }
-    .pickup-card .vc-side { border-left-color: #f5c5a3; }
+    .pickup-card .vc-head { border-bottom-color: #f5c5a3; }
     .pickup-tag { background: var(--orange); color: var(--white); border-radius: 6px; padding: 0.15rem 0.45rem; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.4px; }
     .vc-pill.pickup { background: #fde3cc; color: #9a4a12; }
     .pickup-more { display: none; padding: 0 0.8rem 0.7rem; font-size: 0.76rem; color: var(--black); line-height: 1.6; }
@@ -1507,28 +1506,26 @@
         return `
           <div class="delivery-card pickup-card${done ? ' status-delivered' : ''}${openPickupIds.has(pickup.id) ? ' open' : ''}" data-pickup-id="${pickup.id}">
             <div class="vc-row" onclick="togglePickupCard('${pickup.id}')">
-              <div class="vc-handle"></div>
-              <div class="vc-main">
-                <div class="vc-top">
-                  <span class="pickup-tag">PICKUP</span>
-                  <span class="vc-ordernum">${escapeHtml(pickup.order_number || '')}</span>
-                </div>
+              <div class="vc-head">
+                <span class="pickup-tag">PICKUP</span>
                 <div class="vc-who">
                   <span class="vc-name">${escapeHtml(pickup.pickup_contact_name || 'Contact not entered')}</span>
-                  ${pickup.pickup_contact_phone ? `<button class="vc-phone" type="button" onclick="event.stopPropagation(); callCustomer('${phone}')">${PHONE_ICON}<span>${escapeHtml(displayPhone(pickup.pickup_contact_phone))}</span></button>` : ''}
+                  ${pickup.pickup_contact_phone ? `<button class="vc-phone" type="button" onclick="event.stopPropagation(); callCustomer('${phone}')"><span>${escapeHtml(displayPhone(pickup.pickup_contact_phone))}</span></button>` : ''}
                 </div>
-                <div class="vc-addr can-nav" onclick="event.stopPropagation(); openMaps('${maps}')">
-                  ${PIN_ICON}
-                  <span class="vc-addr-text">${escapeHtml(pickupAddress || 'Address missing')}&nbsp;↗</span>
-                </div>
-              </div>
-              <div class="vc-side">
-                <div class="vc-client">${escapeHtml(pickup.business_name || '')}</div>
                 <span class="vc-pill pickup">${parcels} parcel${parcels === 1 ? '' : 's'}</span>
-                <div class="vc-item"><span>${escapeHtml(scheduledDate)}<br>${escapeHtml(pickup.pickup_scheduled_window || pickup.pickup_window || '')}</span></div>
+                <div class="vc-ctrl">
+                  <button class="card-collapse-toggle" type="button" title="View pickup details">›</button>
+                </div>
               </div>
-              <div class="vc-ctrl">
-                <button class="card-collapse-toggle" type="button" title="View pickup details">›</button>
+              <div class="vc-body">
+                <div class="vc-client">${escapeHtml(pickup.business_name || '')}</div>
+                <div class="vc-line">
+                  <div class="vc-addr can-nav" onclick="event.stopPropagation(); openMaps('${maps}')">
+                    ${PIN_ICON}
+                    <span class="vc-addr-text">${escapeHtml(pickupAddress || 'Address missing')}&nbsp;↗</span>
+                  </div>
+                  <div class="vc-item"><span>${escapeHtml(scheduledDate)}<br>${escapeHtml(pickup.pickup_scheduled_window || pickup.pickup_window || '')}</span></div>
+                </div>
               </div>
             </div>
             <div class="pickup-more">
@@ -1637,34 +1634,33 @@
         return `
           <div class="delivery-card${cardClass(status)}${isSelected ? ' selected' : ''}${isNextStop ? ' is-next' : ''}" data-status="${status}" data-order-id="${order.id}">
             <div class="vc-row" onclick="${cardTap}">
-              <div class="vc-handle" onclick="event.stopPropagation()">
-                ${selectModeActive ? `<span class="select-checkbox-wrap"><input type="checkbox" class="select-checkbox" ${isSelected ? 'checked' : ''} onchange="toggleOrderSelected(event, '${order.id}')" onclick="event.stopPropagation()"></span>` : ''}
-                ${reorderable ? '<span class="drag-handle" title="Drag to reorder">⠿</span>' : ''}
-              </div>
-              <div class="vc-main">
-                <div class="vc-top">
-                  ${reorderable
-                    ? `<div class="stop-badge${isNextStop ? ' next' : ''}">${stopCounter}</div>`
-                    : `<div class="stop-badge stop-badge-done ${status}">${doneIcon}</div>`}
-                  <span class="vc-ordernum">${escapeHtml(order.order_number || '')}</span>
+              <div class="vc-head">
+                <div class="vc-handle" onclick="event.stopPropagation()">
+                  ${selectModeActive ? `<span class="select-checkbox-wrap"><input type="checkbox" class="select-checkbox" ${isSelected ? 'checked' : ''} onchange="toggleOrderSelected(event, '${order.id}')" onclick="event.stopPropagation()"></span>` : ''}
+                  ${reorderable ? '<span class="drag-handle" title="Drag to reorder">⠿</span>' : ''}
                 </div>
+                ${reorderable
+                  ? `<div class="stop-badge${isNextStop ? ' next' : ''}">${stopCounter}</div>`
+                  : `<div class="stop-badge stop-badge-done ${status}">${doneIcon}</div>`}
                 <div class="vc-who">
                   <span class="vc-name">${escapeHtml(order.customer_name || '—')}</span>
-                  ${order.customer_phone ? `<button class="vc-phone" type="button" onclick="event.stopPropagation(); callCustomer('${phone}')">${PHONE_ICON}<span>${escapeHtml(displayPhone(order.customer_phone))}</span></button>` : ''}
+                  ${order.customer_phone ? `<button class="vc-phone" type="button" onclick="event.stopPropagation(); callCustomer('${phone}')"><span>${escapeHtml(displayPhone(order.customer_phone))}</span></button>` : ''}
                 </div>
-                <div class="vc-addr${canNavigate ? ' can-nav' : ''}" ${canNavigate ? `onclick="event.stopPropagation(); openMaps('${maps.replaceAll("'", "\\'")}')"` : ''}>
-                  ${PIN_ICON}
-                  <span class="vc-addr-text">${escapeHtml(addressLabel(order))}${canNavigate ? '&nbsp;↗' : ''}</span>
-                </div>
-              </div>
-              <div class="vc-side">
-                <div class="vc-client">${escapeHtml(clientName(order))}</div>
                 ${collect > 0 ? `<span class="vc-pill cod">${money(collect)}</span>` : `<span class="vc-pill prepaid">${escapeHtml(paymentLabel(order))}</span>`}
-                ${order.external_item_number ? `<div class="vc-item">${BOX_ICON}<span>${escapeHtml(order.external_item_number)}</span></div>` : ''}
+                <div class="vc-ctrl" onclick="event.stopPropagation()">
+                  <button class="quick-move-btn" type="button" onclick="openCardMenu(event, '${order.id}')" title="More options">⋮</button>
+                  <button class="card-collapse-toggle" type="button" onclick="openDeliveryDetail('${order.id}')" title="View delivery details">›</button>
+                </div>
               </div>
-              <div class="vc-ctrl" onclick="event.stopPropagation()">
-                <button class="quick-move-btn" type="button" onclick="openCardMenu(event, '${order.id}')" title="More options">⋮</button>
-                <button class="card-collapse-toggle" type="button" onclick="openDeliveryDetail('${order.id}')" title="View delivery details">›</button>
+              <div class="vc-body">
+                <div class="vc-client">${escapeHtml(clientName(order))}</div>
+                <div class="vc-line">
+                  <div class="vc-addr${canNavigate ? ' can-nav' : ''}" ${canNavigate ? `onclick="event.stopPropagation(); openMaps('${maps.replaceAll("'", "\\'")}')"` : ''}>
+                    ${PIN_ICON}
+                    <span class="vc-addr-text">${escapeHtml(addressLabel(order))}${canNavigate ? '&nbsp;↗' : ''}</span>
+                  </div>
+                  ${order.external_item_number ? `<div class="vc-item">${BOX_ICON}<span>${escapeHtml(order.external_item_number)}</span></div>` : ''}
+                </div>
               </div>
             </div>
             <div class="vc-foot">
