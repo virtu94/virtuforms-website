@@ -83,6 +83,7 @@
           </div>
           <div id="scanCameraBox" style="display:none; margin-top:0.75rem;">
             <video id="scanVideo" playsinline muted style="width:100%; max-height:260px; border-radius:10px; background:#000;"></video>
+            <button class="btn" id="scanTorchBtn" onclick="toggleScanTorch()" style="display:none; width:100%; margin:0.5rem 0;">Flash on</button>
             <div class="td-sub" id="scanCameraNote"></div>
           </div>
           <div id="scanResult" style="margin-top:0.9rem;"></div>
@@ -687,6 +688,8 @@
       note.textContent = 'Asking to use the camera… tap Allow when your browser asks.';
       const video = document.getElementById('scanVideo');
       let lastSeen = '', lastAt = 0;
+      // Once the picture starts, show the flash button if this phone supports it (some report it a moment late).
+      video.onplaying = () => { setScanTorchBtn(false); setTimeout(() => setScanTorchBtn(!!document.getElementById('scanTorchBtn')?.dataset.on), 800); };
       const handle = async (v) => {
         if (!v || (v === lastSeen && Date.now() - lastAt < 4000)) return;
         lastSeen = v; lastAt = Date.now();
@@ -740,7 +743,26 @@
       if (scanState.zxingReader) { try { scanState.zxingReader.reset(); } catch (e) { /* already stopped */ } scanState.zxingReader = null; }
       const box = document.getElementById('scanCameraBox'); if (box) box.style.display = 'none';
       const btn = document.getElementById('scanCameraBtn'); if (btn) btn.textContent = 'Camera';
+      setScanTorchBtn(false);
     }
+
+    // Flash (torch) for scanning in the dark. Stopping the camera switches it off.
+    function scanTorchTrack() {
+      const track = document.getElementById('scanVideo')?.srcObject?.getVideoTracks()[0];
+      return track && track.readyState === 'live' && track.getCapabilities?.().torch ? track : null;
+    }
+    function setScanTorchBtn(on) {
+      const b = document.getElementById('scanTorchBtn'); if (!b) return;
+      b.dataset.on = on ? '1' : '';
+      b.textContent = on ? 'Flash off' : 'Flash on';
+      b.style.display = scanTorchTrack() ? '' : 'none';
+    }
+    window.toggleScanTorch = async function() {
+      const track = scanTorchTrack(); if (!track) return;
+      const on = !document.getElementById('scanTorchBtn').dataset.on;
+      try { await track.applyConstraints({ advanced: [{ torch: on }] }); setScanTorchBtn(on); }
+      catch (e) { document.getElementById('scanCameraNote').textContent = "This phone wouldn't switch the flash on."; }
+    };
 
     // Handwritten labels: pick the business, tick the orders in front of you
     function scanRecentOrders() {
