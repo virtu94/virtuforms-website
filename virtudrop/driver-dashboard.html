@@ -352,14 +352,19 @@
     .detail-header-nav { gap: 0.25rem !important; }
     .detail-step-btn { width: 28px !important; }
     .detail-order-id { font-family: 'Inter', sans-serif !important; font-size: 0.66rem !important; overflow-wrap: anywhere; }
-    .dv-name { font-size: 1.4rem; font-weight: 800; color: var(--black); line-height: 1.2; overflow-wrap: anywhere; }
-    .dv-biz { font-size: 0.85rem; font-weight: 700; color: var(--grey); text-transform: uppercase; margin-top: 0.15rem; overflow-wrap: anywhere; }
-    .dv-item { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.6rem; font-size: 0.92rem; color: var(--black); overflow-wrap: anywhere; }
-    .dv-item svg { flex-shrink: 0; }
-    .dv-divider { height: 1px; background: var(--grey-mid); margin: 0.75rem 0; }
+    .dv-name { font-size: 1.05rem; font-weight: 800; color: var(--black); line-height: 1.2; overflow-wrap: anywhere; }
+    .dv-biz { font-size: 0.74rem; font-weight: 700; color: var(--grey); text-transform: uppercase; margin-top: 0.1rem; overflow-wrap: anywhere; }
+    .dv-item { margin-top: 0.3rem; font-size: 0.84rem; line-height: 1.35; color: var(--black); overflow-wrap: anywhere; }
+    .dv-phone-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.4rem; }
+    .dv-number { flex: 1; min-width: 0; text-align: left; border: 0; background: none; padding: 0.3rem 0; cursor: pointer; font-family: 'Inter', sans-serif; font-size: 0.95rem; font-weight: 800; color: var(--teal-dark); }
+    .dv-number span { text-decoration: underline; }
+    .dv-number small { font-size: 0.7rem; font-weight: 600; color: var(--grey); }
+    .dv-icon { width: 46px; height: 40px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid rgba(31,143,82,0.35); background: var(--teal-pale); color: var(--teal-dark); cursor: pointer; }
+    .dv-icon svg { width: 20px; height: 20px; }
+    .dv-divider { height: 1px; background: var(--grey-mid); margin: 0.5rem 0; }
     .dv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
     .dv-btn {
-      display: flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 46px; padding: 0.5rem 0.4rem;
+      display: flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 42px; padding: 0.4rem;
       border-radius: 10px; border: 1px solid var(--grey-mid); background: var(--white); color: var(--teal-dark);
       font-family: 'Inter', sans-serif; font-size: 0.82rem; font-weight: 700; cursor: pointer; text-align: center;
     }
@@ -368,23 +373,26 @@
     .dv-btn.request { background: var(--teal-light); border-color: var(--teal-mid); }
     .dv-btn.disabled { background: var(--grey-light); color: var(--grey); opacity: 0.65; }
     .dv-sub { font-size: 0.75rem; color: var(--grey); margin: 0.5rem 0 0.3rem; }
-    .dv-addr { display: flex; align-items: center; gap: 0.6rem; font-size: 0.95rem; color: var(--black); margin-bottom: 0.7rem; }
+    .dv-addr { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--black); margin-bottom: 0.45rem; }
     .dv-addr > svg { flex-shrink: 0; color: var(--teal-mid); }
     .dv-addr-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .dv-pencil {
-      width: 42px; height: 42px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--grey-mid); background: var(--white);
+      width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--grey-mid); background: var(--white);
       color: var(--teal-dark); display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
-    .dv-warn { font-size: 0.76rem; color: #8b2020; margin: -0.35rem 0 0.6rem; }
-    .dv-note { margin-top: 0.8rem; padding: 0.7rem 0.85rem; border-radius: 10px; background: var(--teal-pale); border-left: 3px solid var(--teal-mid); font-size: 0.85rem; color: var(--black); line-height: 1.5; overflow-wrap: anywhere; }
-    .dv-note-title { font-weight: 800; margin-bottom: 0.2rem; }
-    .dv-driver-note { margin-top: 0.7rem; padding: 0.7rem 0.85rem; border-radius: 10px; background: var(--white); border: 1px solid var(--grey-mid); }
-    .dv-driver-note-row { display: flex; gap: 0.6rem; align-items: stretch; margin-top: 0.35rem; }
-    .dv-driver-note textarea { flex: 1; min-width: 0; resize: vertical; min-height: 42px; padding: 0.55rem 0.7rem; border: 1px solid var(--grey-mid); border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 0.88rem; }
+    .dv-warn { font-size: 0.72rem; color: #8b2020; margin: -0.2rem 0 0.4rem; }
+    .dv-note { margin-top: 0.45rem; padding: 0.45rem 0.7rem; border-radius: 8px; background: var(--teal-pale); border-left: 3px solid var(--teal-mid); font-size: 0.82rem; color: var(--black); line-height: 1.4; overflow-wrap: anywhere; }
+    .dv-driver-note { margin-top: 0.5rem; }
+    .dv-driver-note-row { display: flex; gap: 0.5rem; align-items: stretch; }
+    .dv-driver-note textarea { flex: 1; min-width: 0; resize: vertical; min-height: 38px; height: 38px; padding: 0.45rem 0.65rem; border: 1px solid var(--grey-mid); border-radius: 8px; font-family: 'Inter', sans-serif; font-size: 0.88rem; }
     .dv-save { border: 0; border-radius: 8px; background: var(--teal-mid); color: var(--white); font-weight: 700; padding: 0 1.1rem; cursor: pointer; font-family: 'Inter', sans-serif; }
-    #detailBody .detail-tiles { margin-top: 0.7rem; }
-    #detailBody .detail-actions { padding: 0.3rem 0 0.6rem; }
-    #detailBody .detail-actions .btn-delivered, #detailBody .detail-actions .btn-failed { min-height: 52px; font-size: 1rem; }
+    #detailBody { padding-top: 0.6rem; padding-bottom: calc(0.6rem + env(safe-area-inset-bottom)); }
+    .detail-status-row { padding-top: 0.45rem !important; }
+    #detailBody .detail-tiles { margin: 0.5rem 0; gap: 0.5rem; }
+    #detailBody .detail-tile { padding: 0.4rem 0.65rem; }
+    #detailBody .detail-tile-value { margin-top: 0.05rem; font-size: 0.95rem; }
+    #detailBody .detail-actions { padding: 0; }
+    #detailBody .detail-actions .btn-delivered, #detailBody .detail-actions .btn-failed { min-height: 46px; font-size: 0.95rem; }
     #detailBody .detail-actions .btn-delivered { background: var(--teal-mid); color: var(--white); border-color: var(--teal-mid); }
     #detailBody .delivery-notes { margin: 0 0 0.7rem; }
 
@@ -1659,7 +1667,7 @@
                     ${PIN_ICON}
                     <span class="vc-addr-text">${escapeHtml(addressLabel(order))}${canNavigate ? '&nbsp;↗' : ''}</span>
                   </div>
-                  ${order.external_item_number ? `<div class="vc-item">${BOX_ICON}<span>${escapeHtml(order.external_item_number)}</span></div>` : ''}
+                  ${readCustomerNote(order).item ? `<div class="vc-item"><span>${escapeHtml(readCustomerNote(order).item)}</span></div>` : ''}
                 </div>
               </div>
             </div>
@@ -1725,6 +1733,36 @@
       renderDeliveryDetail();
     };
 
+    // Splits the stored note into what the driver needs: the item, the
+    // client's order number and any real instruction. Display only.
+    function readCustomerNote(order) {
+      let text = String(order.customer_notes || '');
+      const notes = [];
+      const rescheduled = text.match(/\[RESCHEDULED\s*(\d+)\]/i);
+      if (rescheduled) notes.push(`Rescheduled (${rescheduled[1]}).`);
+      text = text.replace(/\[RESCHEDULED\s*\d+\]\s*-?/gi, '').replace(/GIVEN TO COURIER:[^·\n]*(·|$)/gim, '');
+
+      let pack = '';
+      text = text.replace(/^\s*Package:\s*(.+)$/im, (match, value) => { pack = value.trim(); return ''; });
+      let reference = '';
+      text = text.replace(/Order\s*#\s*([\w-]+)\s*;?(\s*Packing date:\s*[\d\/-]+\s*;?)?/i, (match, value) => { reference = value; return ''; });
+
+      // Order-form answers arrive as "answer:phone:contact method:note".
+      const form = text.match(/^([\s\S]*?(?:Yes, I.m Ready|I.m Not Sure Yet|I Have A Question Before Ordering)[^:\n]*):[^:\n]*:\s*(?:Whats ?app|Phone Call|Both)\s*:([\s\S]*)$/i);
+      if (form) {
+        if (/Call Me To Confirm/i.test(form[1])) notes.push('Call to confirm first.');
+        if (/Not Sure Yet/i.test(form[1])) notes.push('Customer was not sure yet.');
+        if (/Question Before Ordering/i.test(form[1])) notes.push('Customer had a question before ordering.');
+        text = form[2];
+        const digits = text.replace(/\D/g, '');
+        const samePhone = /^[\d\s()+-]+$/.test(text.trim()) && digits && String(order.customer_phone || '').replace(/\D/g, '').endsWith(digits.slice(-7));
+        if (samePhone || /^\s*(no|none|nil|n\/a|nothing|whats ?app|phone call|both)?\s*\.?\s*$/i.test(text)) text = '';
+      }
+
+      text.split('\n').map(line => line.replace(/^[\s·;-]+|[\s·;-]+$/g, '')).filter(Boolean).forEach(line => notes.push(line));
+      return { item: order.external_item_number || pack, reference, note: notes.join('\n') };
+    }
+
     function renderDeliveryDetail() {
       const order = findOrder(currentDetailOrderId);
       if (!order) { closeDeliveryDetail(); return; }
@@ -1736,6 +1774,7 @@
       const phone = phoneForLink(order.customer_phone);
       const maps = mapsTarget(order);
       const canNavigate = hasReliableLocation(order);
+      const info = readCustomerNote(order);
 
       document.getElementById('detailStopLabel').textContent = idx === -1 ? order.order_number : `Stop ${idx + 1} of ${list.length}`;
       document.getElementById('detailOrderId').textContent = `Delivery ID: ${order.order_number}`;
@@ -1746,35 +1785,33 @@
       document.getElementById('detailNextBtn').disabled = idx === -1 || idx >= list.length - 1;
 
       const contactRow = (number, label) => `
-        ${label ? `<div class="dv-sub">${label}</div>` : ''}
-        <div class="dv-two">
-          <button class="dv-btn soft phone" type="button" onclick="callCustomer('${phoneForLink(number)}')"><span>1-${escapeHtml(displayPhone(number))}</span></button>
-          <button class="dv-btn soft" type="button" onclick="whatsappCustomer('${phoneForLink(number)}')">${WA_ICON} WhatsApp</button>
+        <div class="dv-phone-row">
+          <button class="dv-number" type="button" onclick="callCustomer('${phoneForLink(number)}')">${label ? `<small>${label}</small> ` : ''}<span>1-${escapeHtml(displayPhone(number))}</span></button>
+          <button class="dv-icon" type="button" title="Call" aria-label="Call" onclick="callCustomer('${phoneForLink(number)}')">${PHONE_ICON}</button>
+          <button class="dv-icon" type="button" title="WhatsApp" aria-label="WhatsApp" onclick="whatsappCustomer('${phoneForLink(number)}')">${WA_ICON}</button>
         </div>`;
 
       document.getElementById('detailBody').innerHTML = `
         <div class="dv-name">${escapeHtml(order.customer_name || '—')}</div>
         <div class="dv-biz">${escapeHtml(clientName(order))}</div>
-        ${order.external_item_number ? `<div class="dv-item">${BOX_ICON}<span><strong>Item:</strong> ${escapeHtml(order.external_item_number)}</span></div>` : ''}
-        <div class="dv-divider"></div>
+        ${info.item ? `<div class="dv-item"><strong>Item:</strong> ${escapeHtml(info.item)}${info.reference ? ` (Order #${escapeHtml(info.reference)})` : ''}</div>` : ''}
         ${order.customer_phone ? contactRow(order.customer_phone, '') : '<div class="dv-sub">No phone number on this order.</div>'}
-        ${order.backup_phone ? contactRow(order.backup_phone, "Backup number (try if the first doesn't answer)") : ''}
+        ${order.backup_phone ? contactRow(order.backup_phone, 'Backup') : ''}
+        ${info.note ? `<div class="dv-note"><strong>Note:</strong> ${escapeHtml(info.note).replaceAll('\n', '<br>')}</div>` : ''}
         <div class="dv-divider"></div>
         <div class="dv-addr">
           ${PIN_ICON}
           <span class="dv-addr-text">${escapeHtml(addressLabel(order))}</span>
           <button class="dv-pencil" type="button" title="Edit address or paste a location link" onclick="openLocationEditor('${order.id}')">${PENCIL_ICON}</button>
         </div>
-        ${canNavigate ? '' : '<div class="dv-warn">No map location yet. Request it from the customer, or tap the pencil to paste a link.</div>'}
+        ${canNavigate ? '' : '<div class="dv-warn">No map location yet. Request it, or tap the pencil to paste a link.</div>'}
         <div class="dv-two">
           <button class="dv-btn${canNavigate ? '' : ' disabled'}" type="button" onclick="${canNavigate ? `openMaps('${maps.replaceAll("'", "\\'")}')` : "showToast('No map location yet. Use Request Location or the pencil.')"}">${NAV_ICON} Navigate to Location</button>
           <button class="dv-btn request" type="button" onclick="requestCustomerLocation('${order.id}')">${WA_ICON} Request Location</button>
         </div>
-        ${order.customer_notes ? `<div class="dv-note"><div class="dv-note-title">Customer Note</div>${escapeHtml(order.customer_notes)}</div>` : ''}
         <div class="dv-driver-note">
-          <div class="dv-note-title">Driver Note</div>
           <div class="dv-driver-note-row">
-            <textarea id="detailNoteInput" rows="1" placeholder="Add note...">${escapeHtml(order.driver_notes || '')}</textarea>
+            <textarea id="detailNoteInput" rows="1" placeholder="Add driver note..." aria-label="Driver note">${escapeHtml(order.driver_notes || '')}</textarea>
             <button class="dv-save" type="button" onclick="saveDriverNote('${order.id}', this)">Save</button>
           </div>
         </div>
