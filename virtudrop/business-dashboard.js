@@ -2491,7 +2491,6 @@ window.openOrderDetails = function(orderId) {
   }
 
   content.innerHTML = `
-    <div class="order-detail-logo"><img src="/virtudrop/assets/logo.png" alt="VirtuDrop"></div>
     <div class="order-detail-head2">
       <div style="min-width:0;">
         <div class="order-detail-name-row">
@@ -2691,7 +2690,6 @@ window.openBusinessOrderEdit = function(orderId) {
   const tabBtnStyle = 'flex:1; padding:0.6rem 1rem; border-radius:8px; border:none; font-family:\'Inter\',sans-serif; font-size:0.85rem; font-weight:600; cursor:pointer; transition:all 0.25s;';
 
   content.innerHTML = `
-    <div class="order-detail-logo"><img src="/virtudrop/assets/logo.png" alt="VirtuDrop"></div>
     <div class="order-detail-head2">
       <div style="flex:1; min-width:0;">
         <div class="order-detail-ordernum2">${escapeHtml(order.order_number)}</div>
