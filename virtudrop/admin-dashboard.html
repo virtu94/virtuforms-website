@@ -1165,10 +1165,11 @@
               <button class="btn" onclick="toggleDriverNaForm()">Close</button>
             </div>
           </div>
-          <div style="display:flex; gap:0.5rem; margin-bottom:0.75rem;">
-            <button class="btn btn-primary" id="scanModeIn" style="flex:1; padding:0.9rem; font-size:1rem;" onclick="setScanMode('check_in')">Check In</button>
-            <button class="btn" id="scanModeOut" style="flex:1; padding:0.9rem; font-size:1rem;" onclick="setScanMode('check_out')">Check Out</button>
-            <button class="btn" id="scanModeRet" style="flex:1; padding:0.9rem; font-size:1rem;" onclick="setScanMode('driver_in')">Driver Return</button>
+          <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+            <button class="btn btn-primary" id="scanModeIn" style="flex:1 1 130px; padding:0.9rem; font-size:1rem;" onclick="setScanMode('check_in')">Check In</button>
+            <button class="btn" id="scanModeOut" style="flex:1 1 130px; padding:0.9rem; font-size:1rem;" onclick="setScanMode('check_out')">Check Out</button>
+            <button class="btn" id="scanModeRet" style="flex:1 1 130px; padding:0.9rem; font-size:1rem;" onclick="setScanMode('driver_in')">Driver Return</button>
+            <button class="btn" id="scanModeBulk" style="flex:1 1 130px; padding:0.9rem; font-size:1rem;" onclick="setScanMode('bulk')">Bulk upload</button>
           </div>
           <div id="scanDriverRow" style="display:none; margin-bottom:0.75rem;">
             <label class="form-label" style="display:block; margin-bottom:0.25rem; font-weight:600;">Driver taking these parcels</label>
@@ -1196,6 +1197,23 @@
         <div class="card" id="scanReturnCard" style="padding:1rem; margin-bottom:1rem; display:none;">
           <h3 style="margin:0 0 0.5rem;">Driver return</h3>
           <div id="scanReturnBody"></div>
+        </div>
+
+        <div class="card" id="scanBulkCard" style="padding:1rem; margin-bottom:1rem; display:none;">
+          <h3 style="margin:0 0 0.25rem;">Bulk upload (Middleman sheet)</h3>
+          <p class="td-sub" style="margin-top:0;">Scan each parcel in the box above. It goes into Zone Confirmation and its row turns blue. Parcels you do not scan are not added.</p>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button class="btn btn-primary" type="button" id="bulkDriveBtn" onclick="bulkLoadFromDrive()">Load newest sheets from Drive</button>
+            <button class="btn" type="button" onclick="document.getElementById('bulkFile').click()">Choose a file instead</button>
+            <button class="btn" type="button" onclick="showPanel('zone-confirm')">Go to Zone Confirmation</button>
+            <input type="file" id="bulkFile" accept=".xlsx,.xls" style="display:none;" onchange="bulkLoadFile(this)">
+          </div>
+          <div id="bulkMessage" class="td-sub" style="margin-top:0.5rem;"></div>
+          <div id="bulkTools" style="display:none; margin-top:0.75rem; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+            <input type="text" class="filter-select" id="bulkSearch" placeholder="Search name, number or area" oninput="renderBulk()" style="flex:1; min-width:160px;">
+            <label style="display:flex; gap:0.4rem; align-items:center;"><input type="checkbox" id="bulkOnlyLeft" onchange="renderBulk()"> Only show not scanned</label>
+          </div>
+          <div id="bulkList" style="margin-top:0.5rem;"></div>
         </div>
 
         <div class="card" id="scanManualCard" style="padding:1rem; margin-bottom:1rem;">
@@ -12919,16 +12937,20 @@
       const { data, error } = await supabase.rpc('admin_bulk_import_managed_orders', {
         p_managed_account_id: selectedManagedAccountId,
         p_existing_batch_id: targetBatchId || null,
-        p_rows: rows.map(row => ({
-          name: row.name, contact: row.contact, item: row.item, area: row.area, address: row.address,
-          business: row.business, external_order_number: row.externalOrderNumber,
-          total: row.isExchange ? 'exchange' : row.isRefund ? 'refund' : row.total,
-          notes: row.deliveryNotes,
-          backup_phone: row.backupPhone || null
-        }))
+        p_rows: rows.map(managedRowPayload)
       });
       if (error) throw error;
       return data;
+    }
+
+    function managedRowPayload(row) {
+      return {
+        name: row.name, contact: row.contact, item: row.item, area: row.area, address: row.address,
+        business: row.business, external_order_number: row.externalOrderNumber,
+        total: row.isExchange ? 'exchange' : row.isRefund ? 'refund' : row.total,
+        notes: row.deliveryNotes,
+        backup_phone: row.backupPhone || null
+      };
     }
 
     window.submitManagedManualOrder = async function() {
@@ -13296,7 +13318,10 @@
       document.getElementById('scanModeRet').className = 'btn ' + (mode === 'driver_in' ? 'btn-primary' : '');
       document.getElementById('scanDriverRow').style.display = (mode === 'check_out' || mode === 'driver_in') ? '' : 'none';
       document.getElementById('scanReturnCard').style.display = mode === 'driver_in' ? '' : 'none';
-      document.getElementById('scanManualCard').style.display = mode === 'driver_in' ? 'none' : '';
+      document.getElementById('scanManualCard').style.display = (mode === 'driver_in' || mode === 'bulk') ? 'none' : '';
+      document.getElementById('scanModeBulk').className = 'btn ' + (mode === 'bulk' ? 'btn-primary' : '');
+      document.getElementById('scanBulkCard').style.display = mode === 'bulk' ? '' : 'none';
+      if (mode === 'bulk') openBulkUpload();
       if (mode === 'driver_in') renderDriverCheckin();
       try { renderScanWaiting(); } catch (e) { /* optional */ }
       scanState.manualTicks.clear();
@@ -13506,6 +13531,7 @@
       if (!code) return;
       input.value = '';
       if (scanState.mode === 'driver_in') { await submitReturnScan(code); input.focus(); return; }
+      if (scanState.mode === 'bulk') { await queueBulkScan(code); input.focus(); return; }
       const box = document.getElementById('scanResult');
       box.innerHTML = '<div class="td-sub">Looking up…</div>';
       const { data, error } = await supabase.rpc('admin_scan_lookup', { p_code: code });
@@ -14117,6 +14143,7 @@
       // Hand-over sheet: only the ticked (given) orders are imported; unticked ones were not handed over.
       sections.forEach(sec => {
         if (sec.key === 'handed_over' && sec.tickIdx >= 0 && sec.rawRows.some(r => r[sec.tickIdx])) {
+          sec.heldRows = sec.rawRows.filter(r => !r[sec.tickIdx]);
           sec.rawRows = sec.rawRows.filter(r => r[sec.tickIdx]);
         }
       });
@@ -14138,6 +14165,345 @@
       return { meta, sections };
     }
 
+    // Receipt time such as "01.12.26 4:05 PM" (Trinidad time, UTC-4). 0 if not found.
+    function receiptTimeMs(meta) {
+      const tm = String(meta?.time || '').match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+      if (!tm) return 0;
+      let hh = parseInt(tm[4], 10) % 12; if (/PM/i.test(tm[6] || '')) hh += 12;
+      const yy = tm[3].length === 2 ? 2000 + parseInt(tm[3], 10) : parseInt(tm[3], 10);
+      return Date.UTC(yy, parseInt(tm[2], 10) - 1, parseInt(tm[1], 10), hh + 4, parseInt(tm[5], 10));
+    }
+
+    function receiptRow(section, cells) {
+      const copy = cells.slice();
+      const itemIdx = section.headerMap['ITEM'];
+      let tag = '';
+      if (itemIdx !== undefined) {
+        // The tag can sit at the end ("Camera [RESCHEDULED 1]") or in the middle ("Camera [RESCHEDULED 1] x2").
+        const m = String(copy[itemIdx] || '').match(/\s*\[([^\]]*RESCHED[^\]]*)\]/i);
+        if (m) { tag = m[1].trim(); copy[itemIdx] = String(copy[itemIdx]).replace(m[0], ' ').replace(/\s{2,}/g, ' ').trim(); }
+      }
+      const row = buildVendorRow(section.headerMap, copy);
+      if (tag) row.deliveryNotes = [`[${tag}]`, row.deliveryNotes].filter(Boolean).join(' - ').slice(0, 500);
+      return row;
+    }
+
+    // ── Scanner "Bulk upload" ────────────────────────────────────────────────
+    // The sheet is only a lookup list. A parcel is added (once) when it is
+    // scanned, and its row turns blue. Blue comes from the scan record in the
+    // database, so it survives closing the page and shows on any device.
+    const bulkState = { sheets: [], queue: Promise.resolve(), pending: null, loading: false };
+    let bulkRefreshTimer = null;
+    const bulkNumber = v => String(v || '').replace(/^\s*#/, '').trim().toLowerCase();
+
+    function bulkAccount() {
+      const account = managedAccounts.find(m => /middleman/i.test(m.name)) || managedAccounts[0];
+      if (!account) return null;
+      if (selectedManagedAccountId !== account.id) {
+        syncManagedAccountControls();
+        const select = document.getElementById('managedAccountSelect');
+        if (select) { select.value = account.id; window.onManagedAccountChange(); }
+      }
+      return account;
+    }
+
+    function bulkMessage(text, bad) {
+      const el = document.getElementById('bulkMessage');
+      if (el) { el.textContent = text || ''; el.style.color = bad ? '#dc3c3d' : ''; }
+    }
+
+    function openBulkUpload() {
+      renderBulk();
+      if (bulkState.sheets.length) refreshBulkStatus();
+      else bulkLoadFromDrive();
+    }
+
+    async function addBulkSheet(buffer, fileName, modified) {
+      if (!window.XLSX) throw new Error('Spreadsheet reader is still loading. Try again in a few seconds.');
+      if (!bulkAccount()) throw new Error('The Middleman account has not loaded yet. Wait a few seconds and try again.');
+      const workbook = XLSX.read(buffer, { type: 'array' });
+      const sheetName = workbook.SheetNames.find(n => /receipt/i.test(n)) || workbook.SheetNames[0];
+      const parsed = parseReturnReceipt(XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, defval: '', blankrows: false }));
+      const entries = [];
+      parsed.sections.filter(s => s.headerMap).forEach(section => {
+        const add = (cells, held) => {
+          const row = receiptRow(section, cells);
+          const num = bulkNumber(row.externalOrderNumber);
+          if (num) entries.push({ num, row, sectionKey: section.key, sectionLabel: section.label, held, normal: section.imports && !held, done: false });
+        };
+        section.rawRows.forEach(cells => add(cells, false));
+        (section.heldRows || []).forEach(cells => add(cells, true));
+      });
+      if (!entries.length) throw new Error(`No orders were found in ${fileName}.`);
+      const timeMs = receiptTimeMs(parsed.meta);
+      let key = `${parsed.meta.date || ''}|${parsed.meta.time || ''}`.toLowerCase();
+      if (key === '|') key = `file:${fileName}`.toLowerCase();
+      const sheet = { key, fileName, meta: parsed.meta, timeMs, sinceMs: timeMs || (modified ? new Date(modified).getTime() : 0), entries };
+      bulkState.sheets = [sheet, ...bulkState.sheets.filter(s => s.key !== key)];
+      await refreshBulkStatus();
+    }
+
+    window.bulkLoadFromDrive = async function() {
+      if (bulkState.loading) return;
+      bulkState.loading = true;
+      const btn = document.getElementById('bulkDriveBtn');
+      if (btn) btn.disabled = true;
+      bulkMessage('Looking in the Bulk Order Sheets folder…');
+      try {
+        const { data, error } = await supabase.functions.invoke('fetch-latest-receipt', { body: {} });
+        if (error) {
+          let detail = '';
+          try { detail = (await error.context.json())?.error || ''; } catch (e) { /* ignore */ }
+          throw new Error(detail || error.message || 'Could not reach the Drive folder.');
+        }
+        if (data?.error) throw new Error(data.error);
+        // The Drive script sends the newest bulk sheet and the newest return receipt in
+        // `sheets`. An older script sends only the newest file, at the top level.
+        const files = data?.sheets?.length ? data.sheets : (data?.base64 ? [data] : []);
+        if (!files.length) throw new Error('There is no Excel file in the Bulk Order Sheets folder yet.');
+        const loaded = [], failed = [];
+        // Each sheet is put at the top of the list, so go backwards to keep the bulk sheet first.
+        for (const file of [...files].reverse()) {
+          try {
+            const bytes = Uint8Array.from(atob(file.base64), c => c.charCodeAt(0));
+            await addBulkSheet(bytes.buffer, file.name || 'Drive file', file.modified);
+            loaded.unshift(file.name);
+          } catch (error) {
+            failed.push(error.message || `Could not read ${file.name}.`);
+          }
+        }
+        if (!loaded.length) throw new Error(failed.join(' '));
+        const note = failed.length ? failed.join(' ')
+          : loaded.length > 1 ? 'Check these are the sheets you want.'
+          : 'Only one sheet was loaded. If there is another, use "Choose a file instead".';
+        bulkMessage(`Loaded: ${loaded.join(' and ')}. ${note}`, failed.length > 0);
+      } catch (error) {
+        bulkMessage(error.message || 'Could not load the sheet.', true);
+      } finally {
+        bulkState.loading = false;
+        if (btn) btn.disabled = false;
+        document.getElementById('scanInput')?.focus();
+      }
+    };
+
+    window.bulkLoadFile = async function(input) {
+      const file = input.files[0];
+      if (!file) return;
+      try {
+        await addBulkSheet(await file.arrayBuffer(), file.name, file.lastModified);
+        bulkMessage(`Loaded ${file.name}.`);
+      } catch (error) {
+        bulkMessage(error.message || 'Could not read this file.', true);
+      }
+      input.value = '';
+      document.getElementById('scanInput')?.focus();
+    };
+
+    async function refreshBulkStatus() {
+      const account = bulkAccount();
+      if (!account) return;
+      for (const sheet of bulkState.sheets) {
+        const { data, error } = await supabase.rpc('admin_bulk_scan_status', {
+          p_managed_account_id: account.id,
+          p_numbers: sheet.entries.map(e => e.num),
+          p_since: sheet.sinceMs ? new Date(sheet.sinceMs).toISOString() : null
+        });
+        if (error) { bulkMessage('Could not check which parcels are already scanned: ' + error.message, true); break; }
+        const done = new Set(data || []);
+        sheet.entries.forEach(e => { e.done = done.has(e.num); });
+      }
+      renderBulk();
+    }
+
+    window.renderBulk = function() {
+      const list = document.getElementById('bulkList');
+      const tools = document.getElementById('bulkTools');
+      if (!list || !tools) return;
+      tools.style.display = bulkState.sheets.length ? 'flex' : 'none';
+      const q = (document.getElementById('bulkSearch')?.value || '').trim().toLowerCase();
+      const onlyLeft = !!document.getElementById('bulkOnlyLeft')?.checked;
+      const businesses = managedAccountBusinessClients(selectedManagedAccountId);
+      const keepScroll = [...list.querySelectorAll('[data-bulk-scroll]')].map(el => el.scrollTop);
+      list.innerHTML = bulkState.sheets.map((sheet, s) => {
+        const expected = sheet.entries.filter(e => e.normal);
+        const doneCount = expected.filter(e => e.done).length;
+        const shown = sheet.entries.map((e, i) => ({ e, i }))
+          .filter(({ e }) => !onlyLeft || !e.done)
+          .filter(({ e }) => !q || `${e.num} ${e.row.name} ${e.row.area} ${e.row.item}`.toLowerCase().includes(q));
+        const rowHtml = ({ e, i }) => {
+          const r = e.row;
+          const colour = e.done ? 'background:#cfe3ff;' : e.held ? 'background:#fff4dd;' : '';
+          const money = r.isExchange ? 'Exchange' : r.isRefund ? 'Refund' : moneyFull(r.total);
+          const business = e.done ? escapeHtml(r.business)
+            : `<select class="filter-select" style="padding:0.2rem 0.4rem; font-size:0.8rem;" onchange="setBulkBusiness(${s}, ${i}, this.value)">${businesses.map(b => `<option value="${escapeHtml(b.business_name)}" ${b.business_name === r.business ? 'selected' : ''}>${escapeHtml(b.business_name)}</option>`).join('')}</select>`;
+          return `<div id="bulkRow-${s}-${i}" style="display:flex; gap:0.6rem; justify-content:space-between; align-items:center; padding:0.5rem 0.6rem; border-bottom:1px solid #0001; ${colour}">
+            <div><strong>${e.done ? '✓ ' : ''}${escapeHtml(r.externalOrderNumber)}</strong> · ${escapeHtml(r.name)} · ${escapeHtml(r.area)} · ${money}
+              <div class="td-sub">${escapeHtml(r.item)}${e.held ? ' · <strong>Held back by Middleman</strong>' : ''}</div></div>
+            <div style="flex-shrink:0;">${business}</div></div>`;
+        };
+        const main = shown.filter(({ e }) => e.normal || e.held || e.done);
+        const other = shown.filter(({ e }) => !e.normal && !e.held && !e.done);
+        return `<div style="margin-top:0.75rem;">
+          <div style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
+            <strong>${escapeHtml(sheet.fileName)}</strong>
+            <strong style="color:#1d5fbf;">${doneCount} of ${expected.length} scanned in</strong>
+          </div>
+          <div data-bulk-scroll style="max-height:24rem; overflow:auto; border:1px solid #0001; border-radius:10px; margin-top:0.35rem; position:relative;">
+            ${main.map(rowHtml).join('') || '<div class="td-sub" style="padding:0.6rem;">Nothing to show.</div>'}
+          </div>
+          ${other.length ? `<details style="margin-top:0.35rem;"><summary>Other tables on this sheet, not normally added (${other.length})</summary><div style="max-height:16rem; overflow:auto;">${other.map(rowHtml).join('')}</div></details>` : ''}
+        </div>`;
+      }).join('');
+      list.querySelectorAll('[data-bulk-scroll]').forEach((el, i) => { el.scrollTop = keepScroll[i] || 0; });
+    };
+
+    window.setBulkBusiness = function(s, i, value) {
+      const entry = bulkState.sheets[s]?.entries[i];
+      if (entry) entry.row.business = value;
+    };
+
+    function queueBulkScan(code) {
+      bulkState.queue = bulkState.queue.then(() => bulkScan(code)).catch(error => {
+        bulkShow('bad', 'Could not save', escapeHtml(error.message || 'Something went wrong. Scan it again.'));
+        scanBeep(false);
+      });
+      return bulkState.queue;
+    }
+
+    function bulkShow(kind, title, body, extra) {
+      document.getElementById('scanResult').innerHTML = scanResultCard(kind, title, body, extra);
+    }
+
+    function bulkLine(entry) {
+      const r = entry.row;
+      return `<strong>${escapeHtml(r.externalOrderNumber)}</strong> · ${escapeHtml(r.name)} · ${escapeHtml(r.area)} · ${escapeHtml(r.business)}`;
+    }
+
+    async function bulkScan(code) {
+      bulkState.pending = null;
+      if (!bulkState.sheets.length) {
+        bulkShow('bad', 'Load the sheet first', 'Press "Load newest sheets from Drive", then scan again.');
+        scanBeep(false);
+        return;
+      }
+      const num = bulkNumber(code);
+      const all = bulkState.sheets.flatMap((sheet, s) => sheet.entries.map((e, i) => ({ e, s, i })));
+      const matches = all.filter(x => x.e.num === num);
+      if (matches.length) {
+        const pick = matches.find(x => x.e.normal) || matches[0];
+        if (!pick.e.normal && !pick.e.done) {
+          bulkState.pending = { s: pick.s, i: pick.i, addNew: false };
+          bulkShow('warn', pick.e.held ? 'Middleman marked this one as held back' : `This one is in the "${escapeHtml(pick.e.sectionLabel)}" table`,
+            `${bulkLine(pick.e)}<div style="margin-top:0.35rem;">Do you have this parcel and want to add it?</div>`,
+            `<div style="margin-top:0.6rem; display:flex; gap:0.5rem;"><button class="btn btn-primary" onclick="confirmBulk()">Yes, add it</button><button class="btn" onclick="cancelScanForce()">No, leave it</button></div>`);
+          scanSound('warning');
+          return;
+        }
+        await bulkAdd(pick.s, pick.i, false);
+        return;
+      }
+      if (scanLooksLikeName(code)) {
+        const named = all.filter(x => x.e.row.name.toLowerCase().includes(code.trim().toLowerCase())).slice(0, 12);
+        if (named.length) {
+          bulkShow('warn', 'Found by name', 'Tap the right one:', `<div style="margin-top:0.5rem;">${named.map(x => `<button class="btn" style="display:block; width:100%; text-align:left; margin-bottom:0.4rem;" onclick="pickBulk(${x.s}, ${x.i})">${bulkLine(x.e)}</button>`).join('')}</div>`);
+          return;
+        }
+      }
+      bulkShow('bad', 'Not on the loaded sheet', `<strong>${escapeHtml(code)}</strong> was not added. Load the other sheet if there is one (such as the return receipt), then scan it again.`);
+      addScanLog('bad', `${escapeHtml(code)} · not on the loaded sheet`);
+      scanSound('error');
+    }
+
+    window.pickBulk = function(s, i) {
+      const entry = bulkState.sheets[s]?.entries[i];
+      if (entry) queueBulkScan(entry.row.externalOrderNumber);
+    };
+
+    window.confirmBulk = function() {
+      const p = bulkState.pending;
+      if (!p) return;
+      bulkState.pending = null;
+      bulkState.queue = bulkState.queue.then(() => bulkAdd(p.s, p.i, p.addNew)).catch(error => {
+        bulkShow('bad', 'Could not save', escapeHtml(error.message || 'Something went wrong.'));
+        scanBeep(false);
+      });
+    };
+
+    window.fixBulkRow = function() {
+      const p = bulkState.pending;
+      const entry = p && bulkState.sheets[p.s]?.entries[p.i];
+      if (!entry) return;
+      entry.row.contact = document.getElementById('bulkFixContact').value.trim();
+      entry.row.item = document.getElementById('bulkFixItem').value.trim();
+      entry.row.area = document.getElementById('bulkFixArea').value.trim();
+      window.confirmBulk();
+    };
+
+    async function bulkAdd(s, i, addNew) {
+      const sheet = bulkState.sheets[s];
+      const entry = sheet?.entries[i];
+      const account = bulkAccount();
+      if (!entry || !account) return;
+      const issues = validateManagedRow(entry.row);
+      if (issues.length && !entry.done) {
+        bulkState.pending = { s, i, addNew };
+        const field = (id, label, value) => `<label style="display:block; margin-top:0.4rem;">${label}<input type="text" class="filter-select" id="${id}" value="${escapeHtml(value)}" style="display:block; width:100%;"></label>`;
+        bulkShow('warn', 'The sheet is missing something', `${bulkLine(entry)}<div>Problem: ${escapeHtml(issues.join(', '))}</div>`,
+          `${field('bulkFixContact', 'Phone', entry.row.contact)}${field('bulkFixItem', 'Item', entry.row.item)}${field('bulkFixArea', 'Area', entry.row.area)}
+           <div style="margin-top:0.6rem; display:flex; gap:0.5rem;"><button class="btn btn-primary" onclick="fixBulkRow()">Add it</button><button class="btn" onclick="cancelScanForce()">Leave it</button></div>`);
+        scanSound('warning');
+        return;
+      }
+      bulkShow('warn', 'Saving…', bulkLine(entry));
+      const { data, error } = await supabase.rpc('admin_bulk_scan_in', {
+        p_managed_account_id: account.id,
+        p_receipt_key: sheet.key,
+        p_sheet_time: sheet.timeMs ? new Date(sheet.timeMs).toISOString() : null,
+        p_row: managedRowPayload(entry.row),
+        p_section: entry.sectionKey,
+        p_file_name: sheet.fileName,
+        p_receipt_date: sheet.meta.date || null,
+        p_receipt_time: sheet.meta.time || null,
+        p_scanned_by: sheet.meta.scannedBy || null,
+        p_add_new: !!addNew
+      });
+      if (error) throw error;
+      const label = escapeHtml(entry.row.externalOrderNumber);
+      if (data.status === 'warning') {
+        if (data.can_add_new) bulkState.pending = { s, i, addNew: true };
+        bulkShow('warn', 'Check this one', `${escapeHtml(data.message)}<div style="margin-top:0.35rem;">${bulkLine(entry)}</div>`,
+          data.can_add_new ? `<div style="margin-top:0.6rem; display:flex; gap:0.5rem;"><button class="btn btn-primary" onclick="confirmBulk()">Add as a new order</button><button class="btn" onclick="cancelScanForce()">Leave it</button></div>` : '');
+        addScanLog('warn', `${label} · ${escapeHtml(data.message)}`);
+        scanSound('warning');
+        return;
+      }
+      bulkState.sheets.forEach(sh => sh.entries.forEach(e => { if (e.num === entry.num) e.done = true; }));
+      renderBulk();
+      const row = document.getElementById(`bulkRow-${s}-${i}`);
+      const scroller = row?.closest('[data-bulk-scroll]');
+      if (scroller) scroller.scrollTop = Math.max(0, row.offsetTop - scroller.clientHeight / 2);
+      if (data.status === 'already') {
+        bulkShow('warn', 'Already scanned', `${escapeHtml(data.message)}<div style="margin-top:0.35rem;">${bulkLine(entry)}</div>`);
+        addScanLog('warn', `${label} · already scanned`);
+        scanSound('again');
+        return;
+      }
+      bulkShow('ok', escapeHtml(data.message), bulkLine(entry) + scanRegionLine(data.region, data.suggested));
+      addScanLog('ok', `${label} · ${escapeHtml(data.message)}`);
+      scanSound(entry.sectionKey === 'rescheduled' ? 'rescheduled' : 'first');
+      if (data.status === 'added') {
+        supabase.rpc('admin_geocode_orders', { p_order_ids: [data.order_id] })
+          .then(({ error: geoError }) => { if (geoError) console.warn('Location lookup failed:', geoError); scheduleBulkRefresh(); });
+      }
+      scheduleBulkRefresh();
+    }
+
+    // Bring the new orders into Zone Confirmation without slowing the next scan.
+    function scheduleBulkRefresh() {
+      clearTimeout(bulkRefreshTimer);
+      bulkRefreshTimer = setTimeout(() => { softRefresh().catch(e => console.warn('Refresh failed:', e)); }, 2500);
+    }
+
     function buildReceiptState(parsed, fileName) {
       const existingByExternal = new Map();
       managedAccountOrders().forEach(o => {
@@ -14150,30 +14516,12 @@
       // worked (not delivered, cancelled, or already back at the hub/client).
       const inPlay = o => !['delivered', 'cancelled'].includes(o.order_status)
         && !['returned_to_client', 'returned_to_hub', 'held_for_client_instructions', 'delivered'].includes(o.parcel_status);
-      // Receipt time such as "01.12.26 4:05 PM" (Trinidad time, UTC-4).
-      let receiptMs = 0;
-      {
-        const tm = String(parsed.meta.time || '').match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
-        if (tm) {
-          let hh = parseInt(tm[4], 10) % 12; if (/PM/i.test(tm[6] || '')) hh += 12;
-          const yy = tm[3].length === 2 ? 2000 + parseInt(tm[3], 10) : parseInt(tm[3], 10);
-          receiptMs = Date.UTC(yy, parseInt(tm[2], 10) - 1, parseInt(tm[1], 10), hh + 4, parseInt(tm[5], 10));
-        }
-      }
+      const receiptMs = receiptTimeMs(parsed.meta);
       const rows = [];
       const seenInFile = new Set();
       parsed.sections.filter(s => s.imports).forEach(section => {
         section.rawRows.forEach(cells => {
-          const copy = cells.slice();
-          const itemIdx = section.headerMap['ITEM'];
-          let tag = '';
-          if (itemIdx !== undefined) {
-            // The tag can sit at the end ("Camera [RESCHEDULED 1]") or in the middle ("Camera [RESCHEDULED 1] x2").
-            const m = String(copy[itemIdx] || '').match(/\s*\[([^\]]*RESCHED[^\]]*)\]/i);
-            if (m) { tag = m[1].trim(); copy[itemIdx] = String(copy[itemIdx]).replace(m[0], ' ').replace(/\s{2,}/g, ' ').trim(); }
-          }
-          const row = buildVendorRow(section.headerMap, copy);
-          if (tag) row.deliveryNotes = [`[${tag}]`, row.deliveryNotes].filter(Boolean).join(' - ').slice(0, 500);
+          const row = receiptRow(section, cells);
           const key = String(row.externalOrderNumber).trim().toLowerCase();
           const matches = existingByExternal.get(key) || [];
           // Hand-over sheet = first time out: any existing order with this number counts as already in the system.
