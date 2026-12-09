@@ -1747,7 +1747,7 @@ function labelCollectAmount(order) {
       qr.addData(String(text));
       qr.make();
       const n = qr.getModuleCount();
-      const quiet = 3;
+      const quiet = 1;
       const cell = Math.floor(size / (n + quiet * 2));
       const used = cell * (n + quiet * 2);
       const ox = x + Math.floor((size - used) / 2);
@@ -2077,11 +2077,11 @@ function labelCollectAmount(order) {
 
         drawRule(1695);
         try {
-          await labelCanvasQr(ctx, orderNumber, 850, 1438, 210);
+          await labelCanvasQr(ctx, orderNumber, 830, 1428, 250);
           ctx.fillStyle = teal;
-          ctx.font = '800 22px Inter, Arial, sans-serif';
+          ctx.font = '800 20px Inter, Arial, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('SCAN AT HUB', 955, 1672);
+          ctx.fillText('SCAN AT HUB', 955, 1689);
         } catch (qrError) {
           console.warn('QR code skipped on label:', qrError);
         }
