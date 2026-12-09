@@ -13469,8 +13469,26 @@
     }
     const SCAN_AREA_CODES = ['wrong_area', 'backup_primary_available', 'no_region', 'zone_not_confirmed'];
 
+    // "Seen before" notice: was this parcel rescheduled, or on an earlier Middleman batch?
+    async function appendScanHistory(match) {
+      const box = document.getElementById('scanResult');
+      await Promise.resolve();            // let the result card draw first
+      const shown = box.firstElementChild;
+      if (!match?.id) return;
+      const { data, error } = await supabase.rpc('admin_scan_history', { p_order_id: match.id });
+      if (error || !data || box.firstElementChild !== shown) return;
+      const lines = [];
+      if (match.order_status === 'rescheduled' || match.order_status === 'failed') lines.push(`This order was marked <strong>${match.order_status}</strong> before this scan.`);
+      if (data.listed_rescheduled) lines.push('Middleman listed it as <strong>rescheduled</strong>.');
+      (data.earlier || []).slice(0, 3).forEach(e => lines.push(`${escapeHtml(e.date)} batch: <strong>${escapeHtml(e.result)}</strong>${e.driver ? ' · driver ' + escapeHtml(e.driver) : ''}`));
+      if (!lines.length) return;
+      box.insertAdjacentHTML('beforeend', `<div style="background:#fff4dd; border-left:6px solid #d38b00; border-radius:10px; padding:0.7rem 1rem; margin-top:0.5rem;"><div style="font-weight:700;">Seen before</div>${lines.map(l => `<div>${l}</div>`).join('')}</div>`);
+      if (match.order_status !== 'rescheduled') setTimeout(() => scanSound('rescheduled'), 700);
+    }
+
     function showScanOutcome(match, data, code) {
       const box = document.getElementById('scanResult');
+      appendScanHistory(match);
       if (data.status === 'done') {
         const covering = data.code === 'checked_out_covering';
         const regionLine = scanState.mode === 'check_in' ? scanRegionLine(data.region, data.suggested)
@@ -14489,6 +14507,7 @@
         return;
       }
       bulkShow('ok', escapeHtml(data.message), bulkLine(entry) + scanRegionLine(data.region, data.suggested));
+      appendScanHistory({ id: data.order_id });
       addScanLog('ok', `${label} · ${escapeHtml(data.message)}`);
       scanSound(entry.sectionKey === 'rescheduled' ? 'rescheduled' : 'first');
       if (data.status === 'added') {
