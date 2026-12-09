@@ -325,6 +325,11 @@
     .vc-ctrl { display: flex; align-items: center; flex-shrink: 0; }
     .vc-ctrl .quick-move-btn { padding: 0.2rem 0.3rem; margin: 0; }
     .vc-ctrl .card-collapse-toggle, .vc-line .card-collapse-toggle { margin: 0; font-size: 1.4rem; line-height: 1; padding: 0 0.25rem; flex-shrink: 0; }
+    .vc-left { flex: 1 1 0; min-width: 0; }
+    .vc-right { display: flex; align-items: center; gap: 0.15rem; flex-shrink: 0; align-self: flex-end; }
+    .vc-right .vc-arrived { flex: none; min-height: 28px; width: auto; margin: 0; padding: 0.2rem 0.55rem; font-size: 0.72rem; white-space: nowrap; }
+    .vc-right .status-badge, .vc-right .badge { font-size: 0.66rem; white-space: nowrap; }
+    .vc-dnote { margin-top: 0.15rem; padding-left: 0.1rem; font-size: 0.7rem; font-style: italic; color: var(--grey); line-height: 1.3; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .vc-foot { display: flex; justify-content: center; padding: 0 0.6rem 0.45rem; }
     .vc-foot .action-btn { flex: 1 1 100%; min-height: 34px; margin: 0; padding: 0.3rem 0.6rem; font-size: 0.82rem; }
     /* Pickups share the delivery list, in orange so they stand apart. */
@@ -1668,18 +1673,21 @@
                   ${readCustomerNote(order).item ? `<div class="vc-item"><span>${escapeHtml(readCustomerNote(order).item)}</span></div>` : ''}
                 </div>
                 <div class="vc-line">
-                  <div class="vc-addr${canNavigate ? ' can-nav' : ''}" ${canNavigate ? `onclick="event.stopPropagation(); openMaps('${maps.replaceAll("'", "\\'")}')"` : ''}>
-                    ${PIN_ICON}
-                    <span class="vc-addr-text">${escapeHtml(addressLabel(order))}${canNavigate ? '&nbsp;' + ARROW_ICON : ''}</span>
+                  <div class="vc-left">
+                    <div class="vc-addr${canNavigate ? ' can-nav' : ''}" ${canNavigate ? `onclick="event.stopPropagation(); openMaps('${maps.replaceAll("'", "\\'")}')"` : ''}>
+                      ${PIN_ICON}
+                      <span class="vc-addr-text">${escapeHtml(addressLabel(order))}${canNavigate ? '&nbsp;' + ARROW_ICON : ''}</span>
+                    </div>
+                    ${(order.driver_notes || '').trim() ? `<div class="vc-dnote"><span>${escapeHtml((order.driver_notes || '').trim())}</span></div>` : ''}
                   </div>
-                  <button class="card-collapse-toggle" type="button" onclick="event.stopPropagation(); openDeliveryDetail('${order.id}')" title="View delivery details">›</button>
+                  <div class="vc-right">
+                    ${reorderable
+                      ? `<button class="action-btn btn-unavailable vc-arrived" type="button" onclick="event.stopPropagation(); showArrivalPrompt('${order.id}', {manual:true})">${TICK_ICON} Arrived</button>`
+                      : statusBadge(status)}
+                    <button class="card-collapse-toggle" type="button" onclick="event.stopPropagation(); openDeliveryDetail('${order.id}')" title="View delivery details">›</button>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="vc-foot">
-              ${reorderable
-                ? `<button class="action-btn btn-unavailable" type="button" onclick="event.stopPropagation(); showArrivalPrompt('${order.id}', {manual:true})">${TICK_ICON} Arrived</button>`
-                : statusBadge(status)}
             </div>
           </div>
         `;
