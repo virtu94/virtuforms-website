@@ -347,6 +347,28 @@
     .pickup-card.open .card-collapse-toggle { transform: rotate(90deg); }
     .pickup-more .card-actions { padding: 0.4rem 0 0; }
 
+    /* Drop-offs (parcel back to the client) are purple so they stand apart from pickups and deliveries. */
+    #dropoffList { padding-bottom: 0; }
+    #dropoffList:empty { display: none; }
+    #pickupList:not(:empty) + #dropoffList:not(:empty) { padding-top: 0.4rem; }
+    #dropoffList:not(:empty) + #deliveryList { padding-top: 0.4rem; }
+    .delivery-card.dropoff-card { background: #f4eefb; border: 1px solid #d3bff0; border-left: 5px solid #7b4fb8; }
+    .dropoff-card .vc-addr svg, .dropoff-card .vc-phone svg { color: #7b4fb8; }
+    .dropoff-card .vc-head { border-bottom-color: #d3bff0; }
+    .dropoff-tag { background: #7b4fb8; color: var(--white); border-radius: 6px; padding: 0.15rem 0.45rem; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.4px; white-space: nowrap; }
+    .vc-pill.dropoff { background: #e6d9f6; color: #4f2a85; }
+    .dropoff-card .vc-foot { gap: 0.4rem; }
+    .dropoff-card .vc-foot .action-btn { flex: 1 1 0; }
+    .dropoff-card .vc-foot .action-btn.dropoff-fail { flex: 0 0 auto; }
+    .dropoff-note { font-size: 0.7rem; color: var(--grey); padding: 0.1rem 0.9rem 0.35rem 1.2rem; line-height: 1.3; }
+    .dropoff-note.warn { color: #b33a3a; font-weight: 700; }
+    .sig-wrap { text-align: left; }
+    .sig-wrap label { display: block; font-size: 0.78rem; font-weight: 700; margin-bottom: 0.2rem; }
+    .sig-wrap input[type=text] { width: 100%; padding: 0.55rem 0.6rem; border: 1px solid var(--grey-mid); border-radius: 8px; font-size: 0.9rem; margin-bottom: 0.6rem; font-family: inherit; }
+    .sig-pad { width: 100%; height: 170px; border: 2px dashed #b9a2de; border-radius: 10px; background: #fff; touch-action: none; display: block; }
+    .sig-hint { font-size: 0.7rem; color: var(--grey); margin: 0.25rem 0 0; display: flex; justify-content: space-between; align-items: center; }
+    .sig-hint button { border: 0; background: none; color: #7b4fb8; font-weight: 800; font-size: 0.74rem; cursor: pointer; padding: 0.2rem 0; }
+
     /* ── Delivery Detail layout ── */
     .detail-avatar {
       width: 36px; height: 36px; border-radius: 50%; background: var(--teal-bright); color: var(--teal-dark);
@@ -1022,6 +1044,7 @@
 
     <!-- ── Pickups first, then deliveries: one list on screen ── -->
     <div class="delivery-list" id="pickupList"></div>
+    <div class="delivery-list" id="dropoffList"></div>
     <div class="delivery-list" id="deliveryList">
       <div class="delivery-card">
         <div class="card-header"><div>Loading assigned orders...</div></div>
@@ -1139,6 +1162,7 @@
     let currentProfile = null;
     let orders = [];
     let pickups = [];
+    let dropoffs = [];
     let driverManifests = [];
     let driverFinance = null;
     let clientsById = new Map();
@@ -1579,6 +1603,151 @@
       } catch (error) {
         console.error('Pickup status update error:', error);
         window.vdNotify('Pickup Update Failed', error.message || 'Could not update this pickup.', 'error');
+      }
+    };
+
+    // ── Drop-offs: a parcel going back to the business client ──
+    // The admin assigns these. The driver hands the parcel over, the person
+    // receiving it types their name and signs on the phone screen, and that
+    // signature is saved against the order as proof.
+    function dropoffMapsTarget(d) {
+      if (d.dropoff_maps_link) return d.dropoff_maps_link;
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((d.dropoff_address || '') + ', Trinidad')}`;
+    }
+
+    function renderDropoffs() {
+      const list = document.getElementById('dropoffList');
+      if (!list) return;
+      list.innerHTML = dropoffs.map(d => {
+        const when = d.dropoff_date ? new Date(d.dropoff_date + 'T12:00:00').toLocaleDateString('en-TT') : 'Date pending';
+        const phone = phoneForLink(d.dropoff_contact_phone);
+        const maps = dropoffMapsTarget(d).replaceAll("'", "\\'");
+        const addr = d.dropoff_address || 'Open map';
+        return `
+          <div class="delivery-card dropoff-card" data-dropoff-id="${d.id}">
+            <div class="vc-row" onclick="openDropoffSign('${d.id}')">
+              <div class="vc-head">
+                <span class="dropoff-tag">DROP-OFF</span>
+                <div class="vc-who">
+                  <span class="vc-name">${escapeHtml(d.dropoff_contact_name || d.business_name || 'Client')}</span>
+                  ${d.dropoff_contact_phone ? `<button class="vc-phone" type="button" onclick="event.stopPropagation(); callCustomer('${phone}')"><span>${escapeHtml(displayPhone(d.dropoff_contact_phone))}</span></button>` : ''}
+                </div>
+                <span class="vc-pill dropoff">Return</span>
+              </div>
+              <div class="vc-body">
+                <div class="vc-clientline">
+                  <div class="vc-client">${escapeHtml(d.business_name || '')}</div>
+                  <div class="vc-item"><span>${escapeHtml(d.item || d.order_number || '')}</span></div>
+                </div>
+                <div class="vc-line">
+                  <div class="vc-left">
+                    <div class="vc-addr can-nav" onclick="event.stopPropagation(); openMaps('${maps}')">
+                      ${PIN_ICON}
+                      <span class="vc-addr-text">${escapeHtml(addr)}&nbsp;${ARROW_ICON}</span>
+                    </div>
+                    ${d.dropoff_instructions ? `<div class="vc-dnote"><span>${escapeHtml(d.dropoff_instructions)}</span></div>` : ''}
+                  </div>
+                  <div class="vc-right"><span class="vc-item" style="flex:none;font-size:0.7rem;">${escapeHtml(when)}</span></div>
+                </div>
+              </div>
+            </div>
+            ${d.dropoff_failed_reason ? `<div class="dropoff-note warn">Reported: ${escapeHtml(d.dropoff_failed_reason)}</div>` : ''}
+            <div class="vc-foot">
+              <button class="action-btn btn-delivered" type="button" onclick="event.stopPropagation(); openDropoffSign('${d.id}')">${TICK_ICON} Dropped Off</button>
+              <button class="action-btn btn-failed dropoff-fail" type="button" onclick="event.stopPropagation(); openDropoffFail('${d.id}')">Couldn't</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      applyFilter();
+    }
+
+    let sigDrawn = false;
+    function setupSignaturePad(canvas) {
+      const ratio = Math.max(window.devicePixelRatio || 1, 1);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.round(rect.width * ratio);
+      canvas.height = Math.round(rect.height * ratio);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(ratio, ratio);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, rect.width, rect.height);
+      ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+      sigDrawn = false;
+      let drawing = false;
+      const pos = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+      canvas.onpointerdown = e => { e.preventDefault(); canvas.setPointerCapture?.(e.pointerId); drawing = true; const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 0.01, y + 0.01); ctx.stroke(); sigDrawn = true; };
+      canvas.onpointermove = e => { if (!drawing) return; e.preventDefault(); const [x, y] = pos(e); ctx.lineTo(x, y); ctx.stroke(); };
+      const stop = () => { drawing = false; };
+      canvas.onpointerup = stop; canvas.onpointercancel = stop; canvas.onpointerleave = stop;
+    }
+
+    window.clearSignaturePad = function() {
+      const canvas = document.getElementById('sigPad');
+      if (canvas) setupSignaturePad(canvas);
+    };
+
+    window.openDropoffSign = function(orderId) {
+      const d = dropoffs.find(item => item.id === orderId);
+      if (!d) return showToast('Drop-off not found. Refresh and try again.');
+      openModal('Client Signature', '', `<button class="modal-btn confirm" id="dropoffConfirmBtn" onclick="submitDropoff('${orderId}')">Confirm Drop-off</button><button class="modal-btn cancel" onclick="closeModal()">Cancel</button>`);
+      document.getElementById('modalBody').innerHTML = `
+        <div class="sig-wrap">
+          <p style="margin:0 0 0.6rem;font-size:0.8rem;color:var(--grey);">Hand over ${escapeHtml(d.item || d.order_number)} to ${escapeHtml(d.business_name || 'the client')}, then ask the person receiving it to sign below.</p>
+          <label for="sigName">Received by (full name)</label>
+          <input type="text" id="sigName" autocomplete="off" placeholder="Name of person receiving" value="${escapeHtml(d.dropoff_contact_name || '')}">
+          <label>Signature</label>
+          <canvas id="sigPad" class="sig-pad"></canvas>
+          <p class="sig-hint"><span>Sign with a finger inside the box.</span><button type="button" onclick="clearSignaturePad()">Clear</button></p>
+        </div>`;
+      requestAnimationFrame(() => setupSignaturePad(document.getElementById('sigPad')));
+    };
+
+    window.submitDropoff = async function(orderId) {
+      const name = document.getElementById('sigName')?.value.trim() || '';
+      const canvas = document.getElementById('sigPad');
+      if (!name) return showToast('Enter the name of the person receiving the parcel.');
+      if (!sigDrawn || !canvas) return showToast('The person receiving the parcel must sign first.');
+      const btn = document.getElementById('dropoffConfirmBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+      try {
+        const { error } = await supabase.rpc('driver_complete_order_dropoff', {
+          p_order_id: orderId, p_received_by: name, p_signature_data_url: canvas.toDataURL('image/png')
+        });
+        if (error) throw error;
+        closeModal();
+        showToast('Drop-off saved with signature.');
+        await loadDriverData();
+      } catch (error) {
+        console.error('Drop-off save error:', error);
+        if (btn) { btn.disabled = false; btn.textContent = 'Confirm Drop-off'; }
+        window.vdNotify('Drop-off Not Saved', error.message || 'Could not save this drop-off.', 'error');
+      }
+    };
+
+    window.openDropoffFail = function(orderId) {
+      const d = dropoffs.find(item => item.id === orderId);
+      if (!d) return showToast('Drop-off not found. Refresh and try again.');
+      openModal('Could Not Drop Off', '', `<button class="modal-btn danger" id="dropoffFailBtn" onclick="submitDropoffFail('${orderId}')">Send Reason to Admin</button><button class="modal-btn cancel" onclick="closeModal()">Cancel</button>`);
+      document.getElementById('modalBody').innerHTML = `
+        <div class="sig-wrap">
+          <label for="dropoffFailReason">What happened?</label>
+          <input type="text" id="dropoffFailReason" autocomplete="off" maxlength="200" placeholder="e.g. Business closed, nobody to receive it">
+        </div>`;
+    };
+
+    window.submitDropoffFail = async function(orderId) {
+      const reason = document.getElementById('dropoffFailReason')?.value.trim() || '';
+      if (reason.length < 3) return showToast('Enter a short reason.');
+      try {
+        const { error } = await supabase.rpc('driver_fail_order_dropoff', { p_order_id: orderId, p_reason: reason });
+        if (error) throw error;
+        closeModal();
+        showToast('Reason sent to admin.');
+        await loadDriverData();
+      } catch (error) {
+        console.error('Drop-off report error:', error);
+        window.vdNotify('Not Sent', error.message || 'Could not send this reason.', 'error');
       }
     };
 
@@ -2634,6 +2803,14 @@
         card.style.display = show ? 'block' : 'none';
         if (show) visible++;
       });
+      // Drop-offs are open work, so they show with the open filters and under All.
+      document.querySelectorAll('#dropoffList .dropoff-card').forEach(card => {
+        const d = dropoffs.find(item => item.id === card.dataset.dropoffId);
+        const text = d ? [d.order_number, d.business_name, d.dropoff_contact_name, d.dropoff_contact_phone, d.dropoff_address, d.item].some(v => String(v || '').toLowerCase().includes(searchQuery || '')) : false;
+        const show = Boolean(d) && (!searchQuery || text) && ['all', 'queued', 'out'].includes(activeFilter);
+        card.style.display = show ? 'block' : 'none';
+        if (show) visible++;
+      });
       document.getElementById('emptyState').classList.toggle('show', visible === 0);
     }
 
@@ -2762,9 +2939,10 @@
       const financePanel = document.getElementById('driverFinancePanel');
       if (financePanel) financePanel.style.display = driver.owner_fill_in ? 'none' : '';
 
-      let [ordersRes, pickupsRes, manifestsRes, clientsRes, financeRes] = await Promise.all([
+      let [ordersRes, pickupsRes, dropoffsRes, manifestsRes, clientsRes, financeRes] = await Promise.all([
         supabase.rpc('driver_list_my_deliveries'),
         supabase.rpc('driver_list_my_pickups'),
+        supabase.rpc('driver_list_my_dropoffs'),
         supabase.rpc('driver_list_my_delivery_manifests'),
         supabase.from('business_clients').select('id, business_name'),
         driver.owner_fill_in ? Promise.resolve({ data: null, error: null }) : supabase.rpc('driver_get_my_finance')
@@ -2792,11 +2970,16 @@
       }
 
       clientsById = new Map((clientsRes.data || []).map(client => [client.id, client]));
+      pickups = pickupsRes.error ? [] : (Array.isArray(pickupsRes.data) ? pickupsRes.data : []);
+      dropoffs = dropoffsRes.error ? [] : (Array.isArray(dropoffsRes.data) ? dropoffsRes.data : []);
+      if (dropoffsRes.error) console.warn('Driver drop-offs could not load:', dropoffsRes.error);
+      // A parcel being dropped back to the client is not a delivery any more.
+      const dropoffIds = new Set(dropoffs.map(d => d.id));
       orders = (Array.isArray(ordersRes.data) ? ordersRes.data : []).filter(order =>
         !['cancelled', 'rejected'].includes(order.order_status)
         && !['returned_to_client'].includes(order.parcel_status)
+        && !dropoffIds.has(order.id)
       );
-      pickups = pickupsRes.error ? [] : (Array.isArray(pickupsRes.data) ? pickupsRes.data : []);
       const visibleOrderIds = new Set(orders.map(order => order.id));
       driverManifests = (Array.isArray(manifestsRes.data) ? manifestsRes.data : [])
         .map(manifest => ({
@@ -2807,6 +2990,7 @@
       renderDriverFinance();
       renderOrders();
       renderPickups();
+      renderDropoffs();
       loadDriverNotificationBadge();
       maybeAutoPlaceNewDeliveries();
       startArrivalWatch();

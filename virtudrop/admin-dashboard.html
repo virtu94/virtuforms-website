@@ -921,6 +921,10 @@
         <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v9H3z"></path><path d="M15 10h3l3 3v3h-6z"></path><circle cx="7" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></span> Pickup Management
         <span class="nav-badge alert">0</span>
       </button>
+      <button class="nav-item" data-panel="dropoffs">
+        <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path></svg></span> Driver Drop-offs
+        <span class="nav-badge">0</span>
+      </button>
       <button class="nav-item" data-panel="zone-confirm">
         <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-5.3 7-11a7 7 0 1 0-14 0c0 5.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span> Zone Confirmation
         <span class="nav-badge alert">5</span>
@@ -1293,6 +1297,51 @@
             <table>
               <thead><tr><th>Order / Client</th><th>Pickup Location</th><th>Parcels / Fee</th><th>Requested</th><th>Status</th><th>Driver / Schedule</th><th>Actions</th></tr></thead>
               <tbody id="pickupManagementBody"><tr><td colspan="7">Loading pickup requests...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ════════ DRIVER DROP-OFFS (parcel back to the business client) ════════ -->
+      <div class="panel" id="panel-dropoffs">
+        <div class="section-heading">
+          <h2>Driver Drop-offs</h2>
+          <p>Send a driver to hand a parcel back to the business client. The person receiving it signs on the driver's phone, and the signature is saved here as proof.</p>
+        </div>
+        <div class="card" style="margin-bottom:1rem;">
+          <h3 style="margin:0 0 0.6rem;">New drop-off</h3>
+          <div class="filter-bar" style="flex-wrap:wrap; gap:0.5rem;">
+            <input class="filter-input" id="dropoffOrderNo" type="text" placeholder="Order number, e.g. VD261115-073" style="min-width:230px;" onkeydown="if(event.key==='Enter'){lookupDropoffOrder();}" />
+            <button class="btn btn-ghost btn-sm" type="button" onclick="lookupDropoffOrder()">Find Order</button>
+          </div>
+          <div id="dropoffOrderInfo" style="margin:0.5rem 0; color:var(--grey); font-size:0.85rem;">Enter an order number and press Find Order.</div>
+          <div id="dropoffFormFields" style="display:none;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:0.6rem;">
+              <label>Driver<select class="filter-select" id="dropoffDriver" style="width:100%;"></select></label>
+              <label>Drop-off date<input class="filter-input" id="dropoffDate" type="date" style="width:100%;" /></label>
+              <label>Driver fee (TTD)<input class="filter-input" id="dropoffFee" type="number" min="0" step="0.01" placeholder="Enter amount, 0 if none" style="width:100%;" /></label>
+              <label>Client contact name<input class="filter-input" id="dropoffContact" type="text" style="width:100%;" /></label>
+              <label>Client contact phone<input class="filter-input" id="dropoffPhone" type="text" style="width:100%;" /></label>
+              <label>Address<input class="filter-input" id="dropoffAddress" type="text" placeholder="Street, area" style="width:100%;" /></label>
+              <label>Maps link (optional)<input class="filter-input" id="dropoffMaps" type="text" style="width:100%;" /></label>
+              <label>Instructions for driver<input class="filter-input" id="dropoffNotes" type="text" maxlength="200" style="width:100%;" /></label>
+            </div>
+            <div style="margin-top:0.7rem;"><button class="btn btn-primary btn-sm" type="button" onclick="assignDropoff()">Assign Drop-off</button></div>
+          </div>
+        </div>
+        <div class="filter-bar">
+          <select class="filter-select" id="dropoffFilter" onchange="renderDropoffs()">
+            <option value="assigned">Open</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="all">All</option>
+          </select>
+        </div>
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Order / Client</th><th>Address</th><th>Driver / Date</th><th>Fee</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="dropoffBody"><tr><td colspan="6">No drop-offs yet.</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -2603,6 +2652,7 @@
       scanner: 'Scanner',
       'parcel-checkin': 'Parcel Check-In',
       'pickup-management': 'Pickup Management',
+      dropoffs: 'Driver Drop-offs',
       'zone-confirm': 'Zone Confirmation',
       'sorting-manifests': 'Sorting',
       'returns-redelivery': 'Delivery Exceptions',
@@ -11615,6 +11665,148 @@
       });
     };
 
+    // ── Driver Drop-offs: send a driver to hand a parcel back to the client ──
+    let dropoffOrder = null;
+
+    window.lookupDropoffOrder = async function() {
+      const number = document.getElementById('dropoffOrderNo')?.value.trim() || '';
+      const info = document.getElementById('dropoffOrderInfo');
+      const fields = document.getElementById('dropoffFormFields');
+      dropoffOrder = null;
+      fields.style.display = 'none';
+      if (!number) { info.textContent = 'Enter an order number first.'; return; }
+      info.textContent = 'Looking up...';
+      try {
+        const { data, error } = await supabase.from('orders')
+          .select('id, order_number, business_client_id, customer_name, external_item_number, order_status, parcel_status, dropoff_status, pickup_contact_name, pickup_contact_phone, pickup_street_name, pickup_area_name, pickup_maps_link')
+          .ilike('order_number', number).limit(2);
+        if (error) throw error;
+        if (!data || !data.length) { info.textContent = 'No order found with that number.'; return; }
+        const o = data[0];
+        if (o.order_status === 'delivered' || ['delivered', 'returned_to_client'].includes(o.parcel_status)) {
+          info.textContent = `${o.order_number} is already ${o.order_status === 'delivered' ? 'delivered' : 'returned'}, so it cannot be dropped off.`;
+          return;
+        }
+        let client = null;
+        if (o.business_client_id) {
+          const res = await supabase.from('business_clients')
+            .select('business_name, contact_name, phone, default_pickup_street_name, default_pickup_area_name, default_pickup_maps_link')
+            .eq('id', o.business_client_id).limit(1);
+          client = Array.isArray(res.data) ? res.data[0] : null;
+        }
+        dropoffOrder = o;
+        const clientLabel = client?.business_name || 'Business client';
+        info.innerHTML = `<strong>${escapeHtml(o.order_number)}</strong> · ${escapeHtml(clientLabel)} · ${escapeHtml(o.external_item_number || o.customer_name || '')} · status: ${escapeHtml(o.order_status || '')} / ${escapeHtml(o.parcel_status || '')}${o.dropoff_status === 'assigned' ? ' · <span style="color:#b33a3a;font-weight:700;">already has an open drop-off (assigning again will replace it)</span>' : ''}`;
+        const street = o.pickup_street_name || client?.default_pickup_street_name || '';
+        const area = o.pickup_area_name || client?.default_pickup_area_name || '';
+        document.getElementById('dropoffDriver').innerHTML = driverOptions();
+        document.getElementById('dropoffDate').value = todayDateInputValue();
+        document.getElementById('dropoffDate').min = todayDateInputValue();
+        document.getElementById('dropoffFee').value = '';
+        document.getElementById('dropoffContact').value = o.pickup_contact_name || client?.contact_name || '';
+        document.getElementById('dropoffPhone').value = o.pickup_contact_phone || client?.phone || '';
+        document.getElementById('dropoffAddress').value = [street, area].filter(Boolean).join(', ');
+        document.getElementById('dropoffMaps').value = o.pickup_maps_link || client?.default_pickup_maps_link || '';
+        document.getElementById('dropoffNotes').value = '';
+        fields.style.display = '';
+      } catch (error) {
+        console.error('Drop-off lookup error:', error);
+        info.textContent = error.message || 'Could not look up that order.';
+      }
+    };
+
+    window.assignDropoff = function() {
+      if (!dropoffOrder) return showToast('Find an order first.');
+      const driverId = document.getElementById('dropoffDriver')?.value || '';
+      const date = document.getElementById('dropoffDate')?.value || '';
+      const feeText = document.getElementById('dropoffFee')?.value.trim() || '';
+      const address = document.getElementById('dropoffAddress')?.value.trim() || '';
+      const maps = document.getElementById('dropoffMaps')?.value.trim() || '';
+      if (!driverId) return showToast('Choose a driver.');
+      if (!date) return showToast('Choose a drop-off date.');
+      if (feeText === '' || Number(feeText) < 0) return showToast('Enter the driver fee (0 if none).');
+      if (!address && !maps) return showToast('Enter the client address or a maps link.');
+      const order = dropoffOrder;
+      const driverLabelText = document.getElementById('dropoffDriver').selectedOptions[0]?.textContent || 'the driver';
+      showModal('Assign Drop-off', `Send ${driverLabelText} to drop ${order.order_number} off at the client on ${date}? The driver will be paid TTD ${Number(feeText).toFixed(2)}.`, async () => {
+        try {
+          const { error } = await supabase.rpc('admin_assign_order_dropoff', {
+            p_order_id: order.id, p_driver_id: driverId, p_date: date, p_fee: Number(feeText),
+            p_address: address || null, p_maps_link: maps || null,
+            p_contact_name: document.getElementById('dropoffContact')?.value.trim() || null,
+            p_contact_phone: document.getElementById('dropoffPhone')?.value.trim() || null,
+            p_instructions: document.getElementById('dropoffNotes')?.value.trim() || null
+          });
+          if (error) throw error;
+          showToast(`${order.order_number} drop-off assigned to ${driverLabelText}.`);
+          dropoffOrder = null;
+          document.getElementById('dropoffFormFields').style.display = 'none';
+          document.getElementById('dropoffOrderNo').value = '';
+          document.getElementById('dropoffOrderInfo').textContent = 'Enter an order number and press Find Order.';
+          await softRefresh();
+        } catch (error) {
+          console.error('Drop-off assignment error:', error);
+          window.vdNotify('Drop-off Not Assigned', error.message || 'Could not assign this drop-off.', 'error');
+        }
+      });
+    };
+
+    window.renderDropoffs = function() {
+      const body = document.getElementById('dropoffBody');
+      if (!body) return;
+      const filter = document.getElementById('dropoffFilter')?.value || 'assigned';
+      const all = orders.filter(o => o.dropoff_status);
+      const open = all.filter(o => o.dropoff_status === 'assigned').length;
+      const badge = document.querySelector('[data-panel="dropoffs"] .nav-badge');
+      if (badge) { badge.textContent = open; badge.classList.toggle('alert', open > 0); }
+      const rows = all.filter(o => filter === 'all' || o.dropoff_status === filter)
+        .sort((a, b) => String(b.dropoff_assigned_at || '').localeCompare(String(a.dropoff_assigned_at || '')));
+      const badgeFor = s => s === 'completed' ? '<span class="badge badge-confirmed">Completed</span>' : s === 'cancelled' ? '<span class="badge badge-unpaid">Cancelled</span>' : '<span class="badge badge-pending">Open</span>';
+      body.innerHTML = rows.map(o => `
+        <tr>
+          <td><div class="td-id">${escapeHtml(o.order_number)}</div><div class="td-name">${escapeHtml(clientName(o))}</div><div class="td-sub">${escapeHtml(o.dropoff_contact_name || '')}${o.dropoff_contact_phone ? ' · ' + escapeHtml(o.dropoff_contact_phone) : ''}</div></td>
+          <td><div class="td-name">${escapeHtml(o.dropoff_address || 'See maps link')}</div>${o.dropoff_instructions ? `<div class="td-sub">${escapeHtml(o.dropoff_instructions)}</div>` : ''}</td>
+          <td><div class="td-name">${escapeHtml(driverName(o.dropoff_driver_id))}</div><div class="td-sub">${o.dropoff_date ? new Date(o.dropoff_date + 'T12:00:00').toLocaleDateString('en-TT') : ''}${o.dropoff_completed_at ? ' · done ' + new Date(o.dropoff_completed_at).toLocaleString('en-TT') : ''}</div></td>
+          <td>${moneyFull(o.dropoff_fee)}</td>
+          <td>${badgeFor(o.dropoff_status)}${o.dropoff_status === 'assigned' && o.dropoff_failed_reason ? `<div class="td-sub" style="color:#b33a3a;font-weight:700;">Driver reported: ${escapeHtml(o.dropoff_failed_reason)}</div>` : ''}</td>
+          <td>${o.dropoff_status === 'completed' ? `<button class="btn btn-primary btn-sm" onclick="viewDropoffSignature('${o.id}')">View Signature</button>` : o.dropoff_status === 'assigned' ? `<button class="btn btn-ghost btn-sm" onclick="cancelDropoff('${o.id}')">Cancel</button>` : '—'}</td>
+        </tr>`).join('') || '<tr><td colspan="6">No drop-offs in this view.</td></tr>';
+    };
+
+    window.cancelDropoff = function(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return showToast('Drop-off not found. Refresh and try again.');
+      showModal('Cancel Drop-off', `Cancel the drop-off for ${order.order_number}? The parcel goes back to how it was before.`, async () => {
+        try {
+          const { error } = await supabase.rpc('admin_cancel_order_dropoff', { p_order_id: orderId });
+          if (error) throw error;
+          showToast(`${order.order_number} drop-off cancelled.`);
+          await softRefresh();
+        } catch (error) {
+          window.vdNotify('Drop-off Not Cancelled', error.message || 'Could not cancel this drop-off.', 'error');
+        }
+      });
+    };
+
+    window.viewDropoffSignature = async function(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      try {
+        const { data, error } = await supabase.rpc('admin_get_dropoff_proof', { p_order_id: orderId });
+        if (error) throw error;
+        if (!data) return showToast('No signature found for this drop-off.');
+        showModal(`Signature, ${order?.order_number || ''}`, '', () => true);
+        document.getElementById('modalBody').innerHTML = `
+          <div style="text-align:left;">
+            <p style="margin:0 0 0.5rem;">Received by <strong>${escapeHtml(data.received_by)}</strong><br><span style="color:var(--grey);font-size:0.85rem;">${new Date(data.signed_at).toLocaleString('en-TT')}${data.driver ? ' · driver ' + escapeHtml(data.driver) : ''}</span></p>
+            <img alt="Client signature" src="${escapeHtml(data.signature_data_url)}" style="width:100%;max-width:420px;border:1px solid var(--grey-mid);border-radius:8px;background:#fff;">
+          </div>`;
+        document.getElementById('modalConfirm').textContent = 'Close';
+        document.getElementById('modalCancel').style.display = 'none';
+      } catch (error) {
+        window.vdNotify('Signature Not Loaded', error.message || 'Could not load the signature.', 'error');
+      }
+    };
+
     function showZoneMessage(message, showLoginButton = false) {
       const zonePanel = document.getElementById('panel-zone-confirm');
       zonePanel.querySelectorAll('.zone-card, .card[data-live-empty]').forEach(card => card.remove());
@@ -11719,6 +11911,7 @@
       renderDriversMgmt();
       renderParcelCheckin();
       renderPickupManagement();
+      renderDropoffs();
       renderSortingQueue();
       renderManifests();
       loadAllDriversCashSummary();
@@ -12280,6 +12473,7 @@
         renderDriversMgmt();
         renderParcelCheckin();
         renderPickupManagement();
+        renderDropoffs();
         renderSortingQueue();
         renderManifests();
         renderReturnManagement();
