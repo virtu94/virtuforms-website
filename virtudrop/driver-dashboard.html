@@ -292,8 +292,8 @@
     /* ── Compact card: drag handle | stop, customer, phone, address |
        business, amount, item | menu and arrow, with Arrived underneath.
        Tapping anywhere else on the card opens Delivery Detail. ── */
-    .vc-row { padding: 0.55rem 0.55rem 0.4rem 0.3rem; cursor: pointer; }
-    .vc-head { display: flex; align-items: center; gap: 0.35rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--grey-mid); }
+    .vc-row { padding: 0.45rem 0.55rem 0.3rem 0.3rem; cursor: pointer; }
+    .vc-head { display: flex; align-items: center; gap: 0.35rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--grey-mid); }
     .vc-handle { display: flex; align-items: center; justify-content: center; gap: 0.3rem; min-width: 16px; flex-shrink: 0; }
     .vc-handle .drag-handle { font-size: 1.15rem; padding: 0.3rem 0.1rem; margin: 0; }
     .vc-handle .select-checkbox-wrap { margin: 0; }
@@ -311,21 +311,22 @@
     .vc-addr svg { flex-shrink: 0; margin-top: 0.1rem; color: var(--teal-mid); }
     .vc-addr-text { overflow-wrap: anywhere; min-width: 0; }
     .vc-addr.can-nav .vc-addr-text { text-decoration: underline; }
-    .vc-body { padding: 0.35rem 0 0 0.3rem; }
-    .vc-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; margin-top: 0.15rem; }
+    .vc-body { padding: 0.3rem 0 0 0.3rem; }
+    .vc-line { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.1rem; }
+    .vc-clientline { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; }
     .vc-line .vc-addr { flex: 1 1 0; min-width: 0; }
     .vc-client { font-size: 0.68rem; font-weight: 800; color: var(--grey); text-transform: uppercase; letter-spacing: 0.2px; overflow-wrap: anywhere; }
     .vc-pill { padding: 0.15rem 0.5rem; border-radius: 20px; font-size: 0.72rem; font-weight: 800; white-space: nowrap; flex-shrink: 0; }
     .vc-pill.cod { background: var(--red-pale); color: #b33a3a; }
     .vc-pill.prepaid { background: var(--blue-pale); color: #004085; }
-    .vc-item { flex: 0 1 45%; display: flex; align-items: flex-start; justify-content: flex-end; text-align: right; gap: 0.3rem; font-size: 0.72rem; color: var(--black); line-height: 1.35; }
+    .vc-item { flex: 0 1 55%; margin-left: auto; display: flex; align-items: flex-start; justify-content: flex-end; text-align: right; gap: 0.3rem; font-size: 0.72rem; color: var(--black); line-height: 1.35; }
     .vc-item svg { flex-shrink: 0; margin-top: 0.1rem; }
     .vc-item span { overflow-wrap: anywhere; min-width: 0; }
     .vc-ctrl { display: flex; align-items: center; flex-shrink: 0; }
     .vc-ctrl .quick-move-btn { padding: 0.2rem 0.3rem; margin: 0; }
-    .vc-ctrl .card-collapse-toggle { margin: 0; font-size: 1.4rem; padding: 0 0.25rem; }
-    .vc-foot { display: flex; justify-content: center; padding: 0 0.6rem 0.55rem; }
-    .vc-foot .action-btn { flex: 1 1 100%; min-height: 36px; margin: 0; padding: 0.4rem 0.6rem; font-size: 0.82rem; }
+    .vc-ctrl .card-collapse-toggle, .vc-line .card-collapse-toggle { margin: 0; font-size: 1.4rem; line-height: 1; padding: 0 0.25rem; flex-shrink: 0; }
+    .vc-foot { display: flex; justify-content: center; padding: 0 0.6rem 0.45rem; }
+    .vc-foot .action-btn { flex: 1 1 100%; min-height: 34px; margin: 0; padding: 0.3rem 0.6rem; font-size: 0.82rem; }
     /* Pickups share the delivery list, in orange so they stand apart. */
     #pickupList { padding-bottom: 0; }
     #pickupList:empty { display: none; }
@@ -1378,6 +1379,8 @@
 
     // A navigation-arrow glyph (replaces the 🧭 compass emoji on Navigate
     // buttons, both the icon-only one and the full-width "Navigate" button).
+    const ARROW_ICON = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><path d="M7 17 17 7M8 7h9v9"/></svg>';
+    const TICK_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
     const PIN_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
     const PHONE_ICON = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.2.4 2.4.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg>';
     const BOX_ICON ='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 21 7.5v9L12 21l-9-4.5v-9L12 3z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>';
@@ -1521,18 +1524,18 @@
                   ${pickup.pickup_contact_phone ? `<button class="vc-phone" type="button" onclick="event.stopPropagation(); callCustomer('${phone}')"><span>${escapeHtml(displayPhone(pickup.pickup_contact_phone))}</span></button>` : ''}
                 </div>
                 <span class="vc-pill pickup">${parcels} parcel${parcels === 1 ? '' : 's'}</span>
-                <div class="vc-ctrl">
-                  <button class="card-collapse-toggle" type="button" title="View pickup details">›</button>
-                </div>
               </div>
               <div class="vc-body">
-                <div class="vc-client">${escapeHtml(pickup.business_name || '')}</div>
+                <div class="vc-clientline">
+                  <div class="vc-client">${escapeHtml(pickup.business_name || '')}</div>
+                  <div class="vc-item"><span>${escapeHtml(scheduledDate)}${(pickup.pickup_scheduled_window || pickup.pickup_window) ? ' · ' + escapeHtml(pickup.pickup_scheduled_window || pickup.pickup_window) : ''}</span></div>
+                </div>
                 <div class="vc-line">
                   <div class="vc-addr can-nav" onclick="event.stopPropagation(); openMaps('${maps}')">
                     ${PIN_ICON}
-                    <span class="vc-addr-text">${escapeHtml(pickupAddress || 'Address missing')}&nbsp;↗</span>
+                    <span class="vc-addr-text">${escapeHtml(pickupAddress || 'Address missing')}&nbsp;${ARROW_ICON}</span>
                   </div>
-                  <div class="vc-item"><span>${escapeHtml(scheduledDate)}<br>${escapeHtml(pickup.pickup_scheduled_window || pickup.pickup_window || '')}</span></div>
+                  <button class="card-collapse-toggle" type="button" title="View pickup details">›</button>
                 </div>
               </div>
             </div>
@@ -1657,23 +1660,25 @@
                 ${collect > 0 ? `<span class="vc-pill cod">${money(collect)}</span>` : `<span class="vc-pill prepaid">${escapeHtml(paymentLabel(order))}</span>`}
                 <div class="vc-ctrl" onclick="event.stopPropagation()">
                   <button class="quick-move-btn" type="button" onclick="openCardMenu(event, '${order.id}')" title="More options">⋮</button>
-                  <button class="card-collapse-toggle" type="button" onclick="openDeliveryDetail('${order.id}')" title="View delivery details">›</button>
                 </div>
               </div>
               <div class="vc-body">
-                <div class="vc-client">${escapeHtml(clientName(order))}</div>
+                <div class="vc-clientline">
+                  <div class="vc-client">${escapeHtml(clientName(order))}</div>
+                  ${readCustomerNote(order).item ? `<div class="vc-item"><span>${escapeHtml(readCustomerNote(order).item)}</span></div>` : ''}
+                </div>
                 <div class="vc-line">
                   <div class="vc-addr${canNavigate ? ' can-nav' : ''}" ${canNavigate ? `onclick="event.stopPropagation(); openMaps('${maps.replaceAll("'", "\\'")}')"` : ''}>
                     ${PIN_ICON}
-                    <span class="vc-addr-text">${escapeHtml(addressLabel(order))}${canNavigate ? '&nbsp;↗' : ''}</span>
+                    <span class="vc-addr-text">${escapeHtml(addressLabel(order))}${canNavigate ? '&nbsp;' + ARROW_ICON : ''}</span>
                   </div>
-                  ${readCustomerNote(order).item ? `<div class="vc-item"><span>${escapeHtml(readCustomerNote(order).item)}</span></div>` : ''}
+                  <button class="card-collapse-toggle" type="button" onclick="event.stopPropagation(); openDeliveryDetail('${order.id}')" title="View delivery details">›</button>
                 </div>
               </div>
             </div>
             <div class="vc-foot">
               ${reorderable
-                ? `<button class="action-btn btn-unavailable" type="button" onclick="event.stopPropagation(); showArrivalPrompt('${order.id}', {manual:true})">✓ Arrived</button>`
+                ? `<button class="action-btn btn-unavailable" type="button" onclick="event.stopPropagation(); showArrivalPrompt('${order.id}', {manual:true})">${TICK_ICON} Arrived</button>`
                 : statusBadge(status)}
             </div>
           </div>
