@@ -13812,6 +13812,9 @@
         return;
       }
       box.style.display = '';
+      openScanView();
+      // If Back is tapped while the camera is still starting, this run is abandoned.
+      const run = scanState.camRun = (scanState.camRun || 0) + 1;
       note.textContent = 'Asking to use the camera… tap Allow when your browser asks.';
       const video = document.getElementById('scanVideo');
       let lastSeen = '', lastAt = 0;
@@ -13825,6 +13828,7 @@
       };
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (run !== scanState.camRun) { stream.getTracks().forEach(t => t.stop()); return; }
         document.getElementById('scanCameraBtn').textContent = 'Stop camera';
         if ('BarcodeDetector' in window) {
           scanState.cameraStream = stream;
@@ -13849,12 +13853,15 @@
               document.head.appendChild(sc);
             });
           }
+          if (run !== scanState.camRun) return;
           const reader = new ZXing.BrowserMultiFormatReader();
           scanState.zxingReader = reader;
           note.textContent = 'Point at the barcode or QR code.';
-          reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, video, (result) => { if (result) handle(result.getText()); });
+          reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, video, (result) => { if (result && run === scanState.camRun) handle(result.getText()); })
+            .then(() => { if (run !== scanState.camRun) reader.reset(); });
         }
       } catch (e) {
+        if (run !== scanState.camRun) return;
         stopScanCamera();
         box.style.display = '';
         note.textContent = (e && e.name === 'NotAllowedError')
@@ -13863,6 +13870,8 @@
       }
     };
     function stopScanCamera() {
+      scanState.camRun = (scanState.camRun || 0) + 1;
+      closeScanView();
       if (scanState.cameraTimer) clearInterval(scanState.cameraTimer);
       scanState.cameraTimer = null;
       if (scanState.cameraStream) scanState.cameraStream.getTracks().forEach(t => t.stop());
@@ -13872,6 +13881,66 @@
       const btn = document.getElementById('scanCameraBtn'); if (btn) btn.textContent = 'Camera';
       setScanTorchBtn(false);
     }
+
+    // Full-screen camera view: camera on the top half, results underneath, Back to return to typing.
+    function openScanView() {
+      if (document.getElementById('scanCamView')) return;
+      if (!document.getElementById('scanCamStyle')) {
+        const css = document.createElement('style');
+        css.id = 'scanCamStyle';
+        css.textContent = `
+          #scanCamView { position:fixed; inset:0; z-index:9000; display:flex; flex-direction:column; background:#fff; color:#14201f; }
+          #scanCamTop { flex:1 1 0; min-height:0; position:relative; background:#000; }
+          #scanCamTop #scanCameraBox { display:block !important; margin:0 !important; height:100%; }
+          #scanCamTop #scanVideo { display:block; width:100%; height:100%; max-height:none !important; border-radius:0 !important; object-fit:cover; }
+          #scanCamTop #scanTorchBtn { position:absolute; right:0.6rem; top:0.6rem; width:auto !important; margin:0 !important; }
+          #scanCamTop #scanCameraNote { position:absolute; left:0.6rem; right:0.6rem; bottom:0.6rem; background:rgba(0,0,0,0.65); color:#fff; padding:0.35rem 0.6rem; border-radius:8px; text-align:center; }
+          #scanCamBack { position:absolute; left:0.6rem; top:0.6rem; z-index:1; }
+          #scanCamBottom { flex:1 1 0; min-height:0; overflow:auto; padding:0.8rem; }`;
+        document.head.appendChild(css);
+      }
+      const view = document.createElement('div');
+      view.id = 'scanCamView';
+      view.innerHTML = '<div id="scanCamTop"><button class="btn" type="button" id="scanCamBack" onclick="closeScanCameraView()">&larr; Back</button></div><div id="scanCamBottom"><div class="td-sub" id="scanCamMode"></div></div>';
+      document.body.appendChild(view);
+      const modeBtn = { check_in: 'scanModeIn', check_out: 'scanModeOut', driver_in: 'scanModeRet', bulk: 'scanModeBulk' }[scanState.mode];
+      view.querySelector('#scanCamMode').textContent = `${document.getElementById(modeBtn)?.textContent || 'Scanning'}: results show here.`;
+      // Borrow the live pieces of the page, leaving a marker so each one goes back where it came from.
+      scanState.camMoved = [];
+      const borrow = (id, into) => {
+        const el = document.getElementById(id); if (!el) return;
+        const mark = document.createComment(id);
+        el.before(mark); into.appendChild(el);
+        scanState.camMoved.push([el, mark]);
+      };
+      borrow('scanCameraBox', view.querySelector('#scanCamTop'));
+      borrow('scanResult', view.querySelector('#scanCamBottom'));
+      if (scanState.mode === 'driver_in') borrow('scanReturnBody', view.querySelector('#scanCamBottom'));
+      // Stop the phone keyboard popping up after every scan.
+      const input = document.getElementById('scanInput');
+      if (input) { input.setAttribute('inputmode', 'none'); input.blur(); }
+      const toast = document.getElementById('toast');
+      if (toast) { scanState.toastZ = toast.style.zIndex; toast.style.zIndex = '9100'; }
+      // Inside the business dashboard the scanner sits in a frame, so stretch the frame over the whole screen.
+      const frame = window.frameElement;
+      if (frame) {
+        scanState.frameStyle = frame.style.cssText;
+        frame.style.cssText += ';position:fixed;top:0;left:0;width:100%;height:100%;min-height:0;z-index:2147483000;border-radius:0;background:#fff;';
+      }
+    }
+    function closeScanView() {
+      const view = document.getElementById('scanCamView'); if (!view) return;
+      (scanState.camMoved || []).forEach(([el, mark]) => mark.replaceWith(el));
+      scanState.camMoved = [];
+      view.remove();
+      document.getElementById('scanInput')?.setAttribute('inputmode', 'text');
+      const toast = document.getElementById('toast'); if (toast) toast.style.zIndex = scanState.toastZ || '';
+      if (window.frameElement) window.frameElement.style.cssText = scanState.frameStyle || '';
+    }
+    window.closeScanCameraView = function() {
+      stopScanCamera();
+      document.getElementById('scanInput')?.focus();
+    };
 
     // Flash (torch) for scanning in the dark. Stopping the camera switches it off.
     function scanTorchTrack() {
