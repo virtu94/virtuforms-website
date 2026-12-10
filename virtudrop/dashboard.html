@@ -388,11 +388,15 @@
     body.dark-mode .biz-link-sub { color: #b8c8c4; }
     /* Side menu look (pill items) */
     .sidebar { background: linear-gradient(180deg, #123B36 0%, #0E2D2A 100%); box-shadow: 4px 0 24px rgba(0,0,0,0.25); }
-    .sidebar-nav { padding: 0.8rem 0.9rem; }
-    .sidebar-nav .nav-item { border-left: none; border-radius: 12px; margin-bottom: 0.2rem; padding: 0.8rem 1rem; color: rgba(255,255,255,0.82); font-size: 0.98rem; }
+    .sidebar-nav { padding: 0.5rem 0.8rem; }
+    .sidebar-nav .nav-item { border-left: none; border-radius: 10px; margin-bottom: 0.1rem; padding: 0.5rem 0.9rem; color: rgba(255,255,255,0.82); font-size: 0.9rem; }
+    .sidebar-brand { padding: 1rem 1.3rem; }
+    .sidebar-footer { padding: 0.5rem 1.3rem calc(0.5rem + env(safe-area-inset-bottom)); }
+    .sidebar-footer .logout-btn { padding: 0.3rem 0; }
+    @media (max-height: 700px) { .sidebar-brand { padding: 0.6rem 1.2rem; } .sidebar-brand img { height: 38px; } .sidebar-brand-text small { display: none; } .sidebar-nav .nav-item { padding: 0.3rem 0.9rem !important; font-size: 0.84rem !important; margin-bottom: 0 !important; } .sidebar-footer .logout-btn { padding: 0.2rem 0; font-size: 0.82rem; } }    @media (max-height: 760px) { .sidebar-nav { padding: 0.35rem 0.8rem; } .sidebar-nav .nav-item { padding: 0.38rem 0.9rem; font-size: 0.86rem; margin-bottom: 0.05rem; } .sidebar-nav .nav-icon svg { width: 18px !important; height: 18px !important; } }
     .sidebar-nav .nav-item:hover { background: rgba(255,255,255,0.09); color: #ffffff; }
     .sidebar-nav .nav-item.active { background: linear-gradient(135deg, #2FA866, #1F8F52); color: #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
-    .sidebar-nav .nav-icon svg { width: 21px; height: 21px; }
+    .sidebar-nav .nav-icon svg { width: 19px; height: 19px; }
     .sidebar-footer { background: rgba(0,0,0,0.18); }
     .nav-history-btns { display: flex; align-items: center; gap: 0.3rem; flex-shrink: 0; }
     .nav-history-btn {
@@ -3719,6 +3723,6 @@
 
 <script src="vd-modal.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script type="module" src="business-dashboard.js?v=20261210-histbulk2"></script>
+  <script type="module" src="business-dashboard.js?v=20261210-histbulk3"></script>
 </body>
 </html>
