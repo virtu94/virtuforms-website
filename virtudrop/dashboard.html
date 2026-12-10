@@ -699,7 +699,8 @@
     .no-card textarea.no-notes { min-height: 56px; height: 56px; }
     .no-catalog { padding: 0.55rem; background: #f8fbfa; border: 1px solid #dcecea; border-radius: 10px; }
     .no-catalog-top { display: flex; gap: 0.5rem; align-items: center; }
-    .no-small-btn { padding: 0.5rem 0.8rem; font-size: 0.82rem; width: auto; }
+    .no-small-btn, .no-catalog-top .btn { padding: 0.5rem 0.8rem; font-size: 0.82rem; width: auto !important; flex: 0 0 auto; }
+    .no-catalog-top .catalog-search-wrap { flex: 1 1 0; min-width: 0; }
     .no-catalog-list { display: grid; grid-template-columns: 1fr; gap: 0.35rem; margin-top: 0.5rem; max-height: 132px; overflow-y: auto; }
     .no-catalog-list .btn { padding: 0.4rem 0.65rem !important; font-size: 0.88rem; }
     .no-check { display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer; font-weight: 500; }
@@ -3723,6 +3724,6 @@
 
 <script src="vd-modal.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script type="module" src="business-dashboard.js?v=20261210-histbulk3"></script>
+  <script type="module" src="business-dashboard.js?v=20261210-histbulk4"></script>
 </body>
 </html>
