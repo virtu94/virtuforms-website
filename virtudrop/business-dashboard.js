@@ -3174,51 +3174,80 @@ function renderOverview() {
   const attnLocation = orders.filter(order => orderAttentionType(order) === 'location');
   const attnTotal = attnExceptions.length + attnZone.length + attnLocation.length;
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const heading = el('#panel-overview .section-heading');
-  if (heading?.childNodes?.[0]) heading.childNodes[0].nodeValue = `Good day, ${firstName()}! `;
-  setText('#panel-overview .section-sub', `Here is a live snapshot for ${business?.business_name || 'your business'}.`);
+  if (heading?.childNodes?.[0]) heading.childNodes[0].nodeValue = `${greeting}, ${firstName()}! `;
+  setText('#panel-overview .section-sub', `Here's what's happening with your deliveries.`);
 
-  const statValues = all('#panel-overview .stat-value');
-  const statNotes = all('#panel-overview .stat-note');
-  if (statValues[0]) statValues[0].textContent = orders.length;
-  if (statNotes[0]) statNotes[0].textContent = `${periodOrders.length} created ${periodLabel}`;
-  if (statValues[1]) statValues[1].textContent = active.length;
-  if (statValues[2]) statValues[2].textContent = deliveredAll.length;
-  if (statNotes[2]) statNotes[2].textContent = `${deliveredInPeriod.length} completed ${periodLabel}`;
+  const outForDelivery = orders.filter(order => order.order_status === 'out_for_delivery');
+  setText('#ovTotal', orders.length);
+  setText('#ovTotalNote', `${periodOrders.length} created ${periodLabel}`);
+  setText('#ovOut', outForDelivery.length);
+  setText('#ovOutNote', `${active.length} active in total`);
+  setText('#ovDelivered', deliveredAll.length);
+  setText('#ovDeliveredNote', `${deliveredInPeriod.length} completed ${periodLabel}`);
+  setText('#ovAttn', attnTotal);
+  const attnType = attnExceptions.length ? 'exceptions' : attnZone.length ? 'zone' : 'location';
+  const attnCard = el('#ovAttnCard');
+  if (attnCard) attnCard.dataset.attn = attnType;
+  const attnViewAll = el('#ovAttnViewAll');
+  if (attnViewAll) attnViewAll.dataset.attn = attnType;
 
-  const banner = el('#overviewAttentionBanner');
-  if (banner) {
-    banner.style.display = attnTotal > 0 ? 'block' : 'none';
-    // Clicking the box itself (not one of the labels) opens the most urgent group.
-    banner.dataset.attn = attnExceptions.length ? 'exceptions' : attnZone.length ? 'zone' : 'location';
-    setText('#overviewAttnCount', attnTotal);
-    const parts = [
-      ['zone', attnZone.length, 'Pending Zone'],
-      ['location', attnLocation.length, 'Need Location'],
-      ['exceptions', attnExceptions.length, `Exception${attnExceptions.length === 1 ? '' : 's'}`]
-    ].filter(([, count]) => count)
-      .map(([type, count, label]) => `<span data-attn="${type}" style="text-decoration:underline;">${count} ${label}</span>`);
-    const breakdown = el('#overviewAttnBreakdown');
-    if (breakdown) breakdown.innerHTML = parts.join('&nbsp; | &nbsp;');
+  const attnBadge = el('#ovAttnBadge');
+  if (attnBadge) {
+    attnBadge.textContent = attnTotal;
+    attnBadge.style.display = attnTotal > 0 ? 'inline-block' : 'none';
+  }
+  const attnIssue = order => {
+    const type = orderAttentionType(order);
+    if (type === 'zone') return 'Pending Zone';
+    if (type === 'location') return 'Needs Location';
+    return statusLabel(order.order_status);
+  };
+  const attnOrders = [...attnExceptions, ...attnZone, ...attnLocation];
+  const attnList = el('#ovAttnList');
+  if (attnList) {
+    attnList.innerHTML = attnOrders.length
+      ? `<table class="ov-table"><thead><tr><th>Order #</th><th>Customer</th><th>Issue</th><th></th></tr></thead><tbody>${
+          attnOrders.slice(0, 3).map(order => `
+            <tr class="ov-click" onclick="openActiveDelivery('${order.id}')">
+              <td class="ov-num">${escapeHtml(order.order_number)}</td>
+              <td>${escapeHtml(customerDisplayName(order))}</td>
+              <td><span class="ov-pill">${escapeHtml(attnIssue(order))}</span></td>
+              <td style="text-align:right;"><button type="button" class="ov-act" onclick="event.stopPropagation(); openActiveDelivery('${order.id}')">View</button></td>
+            </tr>`).join('')
+        }</tbody></table>`
+      : '<p class="ov-empty">Nothing needs your attention right now.</p>';
   }
 
-  const activeList = el('#overviewActiveList');
-  if (activeList) {
-    activeList.innerHTML = active.length
-      ? active.slice(0, 4).map(order => `
-          <div class="delivery-item order-clickable" role="button" tabindex="0" onclick="openActiveDelivery('${order.id}')" onkeydown="if (event.key === 'Enter') openActiveDelivery('${order.id}')">
-            <div class="delivery-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1F8F52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10l2 4v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7z"></path><path d="M9 7V5h6v2"></path><path d="M12 11v5"></path><path d="M10 13h4"></path></svg></div>
-            <div class="delivery-info">
-              <div class="delivery-route">${escapeHtml(customerDisplayName(order))}</div>
-              <div class="delivery-meta">Order ${escapeHtml(order.order_number)} · ${escapeHtml(orderLocationSummary(order))}</div>
-            </div>
-            <div class="delivery-status"><span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(statusLabel(order.order_status))}</span></div>
-          </div>
-        `).join('')
-      : '<p style="color:#6a6a6a;">No active deliveries right now.</p>';
+  const recent = [...orders]
+    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+    .slice(0, 3);
+  const recentList = el('#ovRecentList');
+  if (recentList) {
+    recentList.innerHTML = recent.length
+      ? `<table class="ov-table"><thead><tr><th>Order #</th><th>Customer</th><th class="ov-hide-sm">Amount</th><th>Status</th></tr></thead><tbody>${
+          recent.map(order => `
+            <tr class="ov-click" onclick="openOrderDetails('${order.id}')">
+              <td class="ov-num">${escapeHtml(order.order_number)}</td>
+              <td>${escapeHtml(customerDisplayName(order))}</td>
+              <td class="ov-hide-sm">${money(orderPackageAmount(order))}</td>
+              <td><span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(statusLabel(order.order_status))}</span></td>
+            </tr>`).join('')
+        }</tbody></table>`
+      : '<p class="ov-empty">No orders yet.</p>';
   }
+
+  // COD summary: same status rules as the COD Records page.
+  const codAll = codOrders();
+  const codSum = keys => codAll
+    .filter(order => keys.includes(codOrderStatusKey(order)))
+    .reduce((sum, order) => sum + collectionAmount(order), 0);
+  setText('#ovCodActive', money(codSum(['pending'])));
+  setText('#ovCodCollected', money(codSum(['awaiting', 'reconciled', 'disputed'])));
+  setText('#ovCodRemitted', money(codSum(['remitted'])));
 }
-
 function renderActive() {
   const activeCount = orders.filter(order => activeStatuses.includes(order.order_status)).length;
   const completedCount = orders.filter(order => order.order_status === 'delivered').length;
