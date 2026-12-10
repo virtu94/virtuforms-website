@@ -151,10 +151,72 @@
     .mobile-menu-btn {
       display: flex;
       align-items: center; justify-content: center;
-      background: none; border: none; cursor: pointer;
-      font-size: 1.4rem; color: #1a1a1a;
-      padding: 0.3rem;
+      background: linear-gradient(135deg, #1F8F52, #176F40); border: none; cursor: pointer;
+      font-size: 1.5rem; line-height: 1; color: #ffffff;
+      width: 44px; height: 44px; border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(31,143,82,0.35);
+      flex-shrink: 0;
     }
+    .mobile-menu-btn:hover { filter: brightness(1.08); }
+    .dl-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .dl-head .section-heading { margin-bottom: 0; }
+    #deliveryLinkDraftForm { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.8rem; }
+    #deliveryLinkDraftForm > * { grid-column: 1 / -1; }
+    #deliveryLinkDraftForm > .dl-half { grid-column: auto; min-width: 0; }
+    #deliveryLinkDraftForm .dl-o1 { order: 1; } #deliveryLinkDraftForm .dl-o2 { order: 2; } #deliveryLinkDraftForm .dl-o3 { order: 3; } #deliveryLinkDraftForm .dl-o4 { order: 4; } #deliveryLinkDraftForm .dl-o5 { order: 5; } #deliveryLinkDraftForm .dl-o6 { order: 6; } #deliveryLinkDraftForm .dl-o7 { order: 7; }
+    @media (max-width: 520px) { #deliveryLinkDraftForm > .dl-half { grid-column: 1 / -1; } }
+    .dl-search-row { display: flex; gap: 0.5rem; align-items: flex-start; }
+    .dl-search-wrap { position: relative; flex: 1; min-width: 0; }
+    .dl-browse-btn { white-space: nowrap; padding: 0.5rem 0.9rem; }
+    .dl-picker-list { max-height: 300px; overflow-y: auto; border: 1px solid #e3eee8; border-radius: 10px; }
+    .dl-picker-list .dl-suggest-item.picked { background: #E8F3EC; font-weight: 700; }
+    .dl-grand { display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.8rem; margin-top: 0.2rem; background: #E8F3EC; border-radius: 10px; font-size: 0.95rem; color: #122C2A; }
+    .dl-grand strong { font-size: 1.1rem; color: #1F8F52; }
+    body.dark-mode .dl-grand { background: #16302d; color: #fff; }
+    .dl-search-group { position: relative; }
+    .dl-suggest { display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin-top: 2px; background: #fff; border: 1.5px solid #CFE8D8; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.15); max-height: 190px; overflow-y: auto; }
+    .dl-suggest.open { display: block; }
+    .dl-suggest-item { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; width: 100%; padding: 0.5rem 0.8rem; background: none; border: none; border-bottom: 1px solid #eef4f1; text-align: left; cursor: pointer; font-size: 0.9rem; color: #122C2A; }
+    .dl-suggest-item:hover { background: #E8F3EC; }
+    .dl-suggest-item small { color: #6a6a6a; white-space: nowrap; }
+    .dl-suggest-empty { padding: 0.6rem 0.8rem; color: #6a6a6a; font-size: 0.88rem; }
+    .dl-picked { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.4rem; }
+    .dl-total { font-size: 0.85rem; font-weight: 700; color: #122C2A; margin-top: 0.3rem; }
+    .dl-total:empty { display: none; }
+    body.dark-mode .dl-suggest { background: #0f2420; border-color: #2a5a4a; }
+    body.dark-mode .dl-suggest-item { color: #fff; border-color: #1c3a35; }
+    .dl-list { width: 100%; }
+    .dl-create-btn { white-space: nowrap; }
+    .dl-modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .dl-modal-x { background: none; border: none; font-size: 1.8rem; line-height: 1; cursor: pointer; color: #6a6a6a; }
+    .dl-modal { padding: 1.3rem 1.5rem; max-height: 96vh; }
+    .dl-modal .dl-modal-head { margin-bottom: 0.6rem; }
+    .dl-modal .form-group { margin-bottom: 0.55rem; }
+    .dl-modal label { margin-bottom: 0.2rem; font-size: 0.82rem; }
+    .dl-modal .input { padding: 0.5rem 0.75rem; }
+    .dl-modal textarea.input { min-height: 0; height: 52px; resize: none; }
+    .dl-modal .form-actions { margin-top: 0.5rem !important; }
+    .biz-link-card { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 1.2rem; background: linear-gradient(135deg,#F3FAF6,#ffffff); border: 1.5px solid #CFE8D8; }
+    .biz-link-icon { width: 46px; height: 46px; border-radius: 12px; background: #E3F4EA; color: #1F8F52; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .biz-link-icon svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .biz-link-body { flex: 1; min-width: 0; }
+    .biz-link-title { font-weight: 700; font-size: 1.05rem; color: #122C2A; }
+    .biz-link-sub { font-size: 0.85rem; color: #5a6a68; margin: 0.15rem 0 0.7rem; }
+    .biz-link-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+    .biz-link-row .input { flex: 1; min-width: 200px; }
+    .biz-link-row .btn { white-space: nowrap; }
+    .biz-link-row .btn.biz-link-wa { background: #1F8F52; color: #fff; border: none; }
+    body.dark-mode .biz-link-card { background: #16302d; border-color: #2a5a4a; }
+    body.dark-mode .biz-link-title { color: #fff; }
+    body.dark-mode .biz-link-sub { color: #b8c8c4; }
+    /* Side menu look (pill items) */
+    .sidebar { background: linear-gradient(180deg, #123B36 0%, #0E2D2A 100%); box-shadow: 4px 0 24px rgba(0,0,0,0.25); }
+    .sidebar-nav { padding: 0.8rem 0.9rem; }
+    .sidebar-nav .nav-item { border-left: none; border-radius: 12px; margin-bottom: 0.2rem; padding: 0.8rem 1rem; color: rgba(255,255,255,0.82); font-size: 0.98rem; }
+    .sidebar-nav .nav-item:hover { background: rgba(255,255,255,0.09); color: #ffffff; }
+    .sidebar-nav .nav-item.active { background: linear-gradient(135deg, #2FA866, #1F8F52); color: #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+    .sidebar-nav .nav-icon svg { width: 21px; height: 21px; }
+    .sidebar-footer { background: rgba(0,0,0,0.18); }
     .nav-history-btns { display: flex; align-items: center; gap: 0.3rem; flex-shrink: 0; }
     .nav-history-btn {
       width: 30px; height: 30px;
@@ -427,6 +489,71 @@
 
     textarea.input { resize: vertical; min-height: 100px; }
 
+    /* ── New Order: three compact cards (customer, delivery, summary) ── */
+    .no-layout { display: grid; grid-template-columns: 1fr; gap: 1rem; align-items: start; }
+    @media (min-width: 1000px) { .no-layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 0.8fr); } }
+    #panel-new-order .section-heading { border-left: 6px solid #1F8F52; padding-left: 0.8rem; font-size: 1.5rem; line-height: 1.15; margin-bottom: 1rem; }
+    .no-card { background: #ffffff; border: 1.5px solid #1F8F52; border-radius: 14px; padding: 0 0 1rem; box-shadow: 0 2px 12px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; overflow: hidden; }
+    .no-card > *:not(.no-card-title) { margin-left: 1rem; margin-right: 1rem; }
+    .no-card-title { display: flex; align-items: center; gap: 0.7rem; background: linear-gradient(90deg, #1F8F52, #3a9a35); color: #ffffff; font-weight: 800; font-size: 1.02rem; text-transform: uppercase; letter-spacing: 0.2px; padding: 0.8rem 1rem; }
+    .no-summary-card { border-color: #0f7b7a; }
+    .no-summary-card .no-card-title { background: linear-gradient(90deg, #1F8F52, #0f7b7a); }
+    #orderCatalogTotal { background: #E8F3EC; padding: 0.55rem 0.7rem; border-radius: 8px; }
+    .no-bulk-strip { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; padding: 0.8rem 1.1rem; background: #E8F3EC; border-radius: 12px; flex-wrap: wrap; }
+    .no-bulk-text { flex: 1; min-width: 220px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 1rem; }
+    .no-bulk-text strong { font-size: 1.02rem; color: #122C2A; }
+    .no-bulk-text span { font-size: 0.86rem; color: #4a4a4a; }
+    .no-bulk-btn { padding: 0.6rem 1rem; font-size: 0.86rem; width: auto; }
+    body.dark-mode .no-bulk-strip { background: #14352f; }
+    body.dark-mode .no-bulk-text strong { color: #e0e0e0; }
+    body.dark-mode .no-bulk-text span { color: #aac0ba; }
+    body.dark-mode .no-card { border-color: #1F8F52; }
+    .no-card .form-group { gap: 0.3rem; }
+    .no-card .input { padding: 0.55rem 0.75rem; font-size: 0.92rem; }
+    .no-card select.input { padding-right: 2.2rem; }
+    .no-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+    @media (max-width: 520px) { .no-row2 { grid-template-columns: 1fr; } }
+    .no-card .form-grid.no-pickup-grid { grid-template-columns: 1fr 1fr; gap: 0.6rem; padding: 0.7rem; background: #f8fbfa; border: 1px solid #dcecea; border-radius: 8px; }
+    .no-card textarea.input { min-height: 70px; }
+    .no-card textarea.no-notes { min-height: 56px; height: 56px; }
+    .no-catalog { padding: 0.55rem; background: #f8fbfa; border: 1px solid #dcecea; border-radius: 10px; }
+    .no-catalog-top { display: flex; gap: 0.5rem; align-items: center; }
+    .no-small-btn { padding: 0.5rem 0.8rem; font-size: 0.82rem; width: auto; }
+    .no-catalog-list { display: grid; grid-template-columns: 1fr; gap: 0.35rem; margin-top: 0.5rem; max-height: 132px; overflow-y: auto; }
+    .no-catalog-list .btn { padding: 0.4rem 0.65rem !important; font-size: 0.88rem; }
+    .no-check { display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer; font-weight: 500; }
+    .no-check input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; accent-color: #1F8F52; flex: none; }
+    .no-check-text { font-size: 0.9rem; color: #1a1a1a; }
+    .no-check-text small { display: block; font-size: 0.78rem; color: #6a6a6a; margin-top: 0.1rem; }
+    .no-sub { font-size: 0.88rem; font-weight: 700; color: #1a1a1a; margin-bottom: -0.3rem; }
+    .no-hint { font-size: 0.76rem; color: #6a6a6a; line-height: 1.4; }
+    .no-gps-btn { width: 100%; padding: 0.55rem; background: #F1F7F3; border: 2px solid #1F8F52; border-radius: 10px; color: #1F8F52; font-family: 'Inter', sans-serif; font-size: 0.86rem; font-weight: 700; cursor: pointer; }
+    .no-seg { display: flex; background: #F1F7F3; border-radius: 10px; padding: 3px; margin-bottom: 0.5rem; }
+    .no-minilabel { font-size: 0.82rem; font-weight: 600; color: #1a1a1a; margin-bottom: 0.25rem; display: block; }
+    .no-minilabel span { font-weight: 400; color: #aaa; }
+    .no-how { font-size: 0.8rem; color: #6a6a6a; }
+    .no-how summary { cursor: pointer; font-weight: 600; color: #1F8F52; }
+    .no-how div { margin-top: 0.35rem; line-height: 1.5; }
+    .no-info { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; font-size: 0.82rem; color: #6a6a6a; }
+    .no-info-icon { width: 18px; height: 18px; border: 1.5px solid #8a8a8a; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; flex: none; }
+    .no-sum-row { display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.9rem; padding-bottom: 0.45rem; border-bottom: 1px solid #edf1ef; }
+    .no-sum-row strong { text-align: right; }
+    .no-sum-pay { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; background: #E8F3EC; border-radius: 8px; padding: 0.6rem 0.8rem; font-weight: 800; }
+    .no-sum-pay strong { color: #176B42; font-size: 1.05rem; }
+    .no-estimate { background: #122C2A; border-radius: 12px; padding: 0.9rem; }
+    .no-actions { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.2rem; }
+    .no-actions .btn { width: 100%; justify-content: center; padding: 0.75rem 1rem; }
+    .no-clear { background: #ffffff; border-color: #e0e0e0; color: #1a1a1a; }
+    body.dark-mode .no-card { background: #0f2420; box-shadow: 0 2px 12px rgba(0,0,0,0.2); }
+    body.dark-mode .no-card-title { background: #14352f; color: #6FD39A; }
+    body.dark-mode .no-catalog, body.dark-mode .no-card .form-grid.no-pickup-grid { background: #14302b; border-color: #2a4a44; }
+    body.dark-mode .no-check-text, body.dark-mode .no-minilabel, body.dark-mode .no-sub { color: #e0e0e0; }
+    body.dark-mode .no-sum-row { border-bottom-color: #1a3330; }
+    body.dark-mode .no-sum-pay { background: #14352f; }
+    body.dark-mode .no-sum-pay strong { color: #6FD39A; }
+    body.dark-mode .no-seg { background: #14302b; }
+    body.dark-mode .no-clear { background: #0f2420; border-color: #2a4a44; color: #e0e0e0; }
+
     /* Live price preview */
     .price-preview {
       background: #122C2A;
@@ -481,6 +608,16 @@
     .btn-ghost:hover { background: #f0f0f0; border-color: #f0f0f0; color: #1a1a1a; }
 
     /* ── Settings form ── */
+    .settings-card { max-width: 900px; }
+    .settings-tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; border-bottom: 2px solid #e3efe8; margin-bottom: 1.4rem; }
+    .settings-tab { flex: 1 1 auto; padding: 0.7rem 1rem; border: none; border-radius: 10px 10px 0 0; background: #f1f5f3; color: #4a4a4a; font-family: 'Inter', sans-serif; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+    .settings-tab.active { background: #1F8F52; color: #ffffff; }
+    .settings-pane { display: none; }
+    .settings-pane.active { display: block; }
+    .dark-toggle-row.settings-pane.active { display: flex; }
+    body.dark-mode .settings-tabs { border-bottom-color: #1a3330; }
+    body.dark-mode .settings-tab { background: #14302b; color: #c9d6d2; }
+    body.dark-mode .settings-tab.active { background: #1F8F52; color: #ffffff; }
     .settings-section { margin-bottom: 2rem; }
     .settings-section-title { font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #1F8F52; margin-bottom: 1.2rem; padding-bottom: 0.5rem; border-bottom: 2px solid #f0f0f0; }
 
@@ -1736,9 +1873,18 @@
     <button class="nav-item active" data-panel="overview">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="5" height="8" rx="1"></rect><rect x="10" y="8" width="5" height="12" rx="1"></rect><rect x="17" y="4" width="4" height="16" rx="1"></rect></svg></span> Overview
     </button>
+    <button class="nav-item" data-panel="new-order">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"></rect><path d="M12 8v8"></path><path d="M8 12h8"></path></svg></span> New Order
+    </button>
     <button class="nav-item" data-panel="active">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3z"></path><path d="M14 10h4l3 3v3h-7z"></path><circle cx="7" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></span> Orders
       <span class="nav-badge" style="display:none;">0</span>
+    </button>
+    <button class="nav-item" data-panel="delivery-link">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"></path><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.1-1.1"></path></svg></span> Delivery Links
+    </button>
+    <button class="nav-item" data-panel="catalog">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5z"></path><path d="m3 12 9 5 9-5"></path><path d="m3 16 9 5 9-5"></path></svg></span> Catalogue
     </button>
     <button class="nav-item" data-panel="history">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"></rect><path d="M9 4.5h6"></path><path d="M9 10h6"></path><path d="M9 14h6"></path></svg></span> Order History
@@ -1765,7 +1911,7 @@
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h1a3 3 0 0 0 6 0h4a3 3 0 0 0 6 0h1v-6l-3-5H8L5 11z"></path><circle cx="7.5" cy="17" r="1.8"></circle><circle cx="17.5" cy="17" r="1.8"></circle></svg></span> Switch to Driver View
     </button>
     <button class="nav-item" data-panel="settings">
-      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a8 8 0 0 0 .1-2l2-1.5-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 5.5h-6l-.4 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a8 8 0 0 0 .1 2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.6h6l.4-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4z"></path></svg></span> Business Profile / Settings
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a8 8 0 0 0 .1-2l2-1.5-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 5.5h-6l-.4 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.5a8 8 0 0 0 .1 2l-2 1.5 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.6h6l.4-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4z"></path></svg></span> Settings
     </button>
   </nav>
 
@@ -1801,7 +1947,7 @@
   </button>
   <button class="bottom-nav-item" data-panel="delivery-link">
     <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"></path><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.1-1.1"></path></svg></span>
-    Links
+    Delivery Link
   </button>
   <button class="bottom-nav-item" data-panel="catalog">
     <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l3 3v17H6z"></path><path d="M14 2v5h5"></path><path d="M9 12h6"></path><path d="M9 16h6"></path></svg></span>
@@ -1815,7 +1961,7 @@
   <!-- Top Bar -->
   <div class="topbar">
     <div class="topbar-left">
-      <button class="mobile-menu-btn" id="mobileMenuBtn">☰</button>
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"><path d="M4 7h16"></path><path d="M4 12h16"></path><path d="M4 17h16"></path></svg></button>
       <div class="nav-history-btns">
         <button class="nav-history-btn" id="navBackBtn" onclick="window.vdNavBack()" title="Back" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg>
@@ -1914,62 +2060,68 @@
         <div class="section-sub">Fill in the customer's delivery details below.</div>
       </div>
 
-      <div class="card">
-        <form id="orderForm" autocomplete="off">
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="recipientName">Customer Name <span>(required)</span></label>
-              <div style="position:relative;">
-                <input class="input" type="text" id="recipientName" placeholder="Full name" required autocomplete="off" oninput="renderCustomerSuggestions()" onfocus="renderCustomerSuggestions()" onblur="hideCustomerSuggestionsSoon()" />
-                <div id="recipientNameSuggestions" class="customer-suggest-dropdown"></div>
+      <form id="orderForm" autocomplete="off">
+        <div class="no-layout">
+
+          <!-- 01 CUSTOMER & PACKAGE -->
+          <div class="no-card">
+            <div class="no-card-title"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"></path></svg>01 — Customer &amp; Package</div>
+            <div class="no-row2">
+              <div class="form-group">
+                <label for="recipientName">Customer Name <span>(required)</span></label>
+                <div style="position:relative;">
+                  <input class="input" type="text" id="recipientName" placeholder="Full name" required autocomplete="off" oninput="renderCustomerSuggestions()" onfocus="renderCustomerSuggestions()" onblur="hideCustomerSuggestionsSoon()" />
+                  <div id="recipientNameSuggestions" class="customer-suggest-dropdown"></div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="recipientPhone">Customer Phone <span>(868-XXX-XXXX)</span></label>
+                <input class="input" type="tel" id="recipientPhone" placeholder="XXX-XXXX" maxlength="8" required autocomplete="off" />
               </div>
             </div>
             <div class="form-group">
-              <label for="recipientPhone">Customer Phone <span>(868-XXX-XXXX)</span></label>
-              <input class="input" type="tel" id="recipientPhone" placeholder="XXX-XXXX" maxlength="8" required autocomplete="off" />
-            </div>
-            <div class="form-group full">
-              <label for="orderCatalogSearch">Catalog Items <span>(optional)</span></label>
-              <div style="padding:1rem; background:#f8fbfa; border:1px solid #dcecea; border-radius:10px;">
-                <div style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:center; margin-bottom:0.85rem;">
-                  <div class="catalog-search-wrap" style="flex:1; min-width:220px;">
-                    <input class="input" id="orderCatalogSearch" type="text" placeholder="Search active catalog items" oninput="renderOrderCatalogSelector()" />
+              <label for="orderCatalogSearch">Catalogue Items <span>(optional)</span></label>
+              <div class="no-catalog">
+                <div class="no-catalog-top">
+                  <div class="catalog-search-wrap" style="flex:1; min-width:0;">
+                    <input class="input" id="orderCatalogSearch" type="text" placeholder="Search or select products" oninput="renderOrderCatalogSelector()" />
                     <button type="button" class="catalog-search-clear" aria-label="Clear search" onclick="clearOrderCatalogSearchText()">&times;</button>
                   </div>
-                  <button type="button" class="btn btn-ghost" style="padding:0.7rem 1rem; font-size:0.86rem;" onclick="clearOrderCatalogSelection()">Clear Items</button>
+                  <button type="button" class="btn btn-ghost no-small-btn" onclick="clearOrderCatalogSelection()">Clear</button>
                 </div>
-                <div id="orderCatalogSelector" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:0.65rem;"></div>
-                <div id="orderCatalogSelected" style="margin-top:0.9rem; display:flex; flex-direction:column; gap:0.55rem;"></div>
-                <div id="orderCatalogTotal" style="margin-top:0.85rem; font-size:0.9rem; font-weight:700; color:#122C2A;">No catalog items selected.</div>
+                <div id="orderCatalogSelector" class="no-catalog-list"></div>
+                <div id="orderCatalogSelected" style="margin-top:0.5rem; display:flex; flex-direction:column; gap:0.4rem;"></div>
+                <div id="orderCatalogTotal" style="margin-top:0.5rem; font-size:0.85rem; font-weight:700; color:#122C2A;">No catalog items selected.</div>
               </div>
             </div>
-            <div class="form-group full">
+            <div class="form-group">
               <label for="packageDesc">Package Description <span>(required)</span></label>
               <input class="input" type="text" id="packageDesc" placeholder="e.g. Clothing items, 2 bags" required autocomplete="off" />
             </div>
-            <div class="form-group full">
-              <label style="display:flex; align-items:center; gap:0.65rem; cursor:pointer;">
-                <input type="checkbox" id="printLabelRequested" style="width:18px; height:18px; accent-color:#1F8F52;" />
-                I'd like VirtuDrop to print and stick on a label
-              </label>
-              <div class="pickup-fee-callout">
-                <strong>TTD $2 label fee</strong>
-                <span>We'll print and attach the delivery label for this package.</span>
+            <label class="no-check">
+              <input type="checkbox" id="printLabelRequested" />
+              <span class="no-check-text">Print and attach delivery label <strong>(+TTD $2)</strong></span>
+            </label>
+          </div>
+
+          <!-- 02 DELIVERY & PAYMENT -->
+          <div class="no-card">
+            <div class="no-card-title"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 6h13v10H1z"></path><path d="M14 9h4l4 4v3h-8z"></path><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>02 — Delivery &amp; Payment</div>
+            <div class="no-row2">
+              <div class="form-group">
+                <label for="paymentType">Payment Type</label>
+                <select class="input" id="paymentType" onchange="window.vdSyncBusinessAmountField && window.vdSyncBusinessAmountField()">
+                  <option value="">— Select —</option>
+                  <option value="cod">COD/Linx — Customer pays at door</option>
+                  <option value="cod-client-delivery">COD/Linx — customer pays package, business pays delivery</option>
+                  <option value="pkg-online">Package paid online, collect delivery fee</option>
+                  <option value="all-online">Package paid online — business pays delivery</option>
+                </select>
               </div>
-            </div>
-            <div class="form-group">
-              <label for="paymentType">Payment Type</label>
-              <select class="input" id="paymentType" onchange="window.vdSyncBusinessAmountField && window.vdSyncBusinessAmountField()">
-                <option value="">— Select —</option>
-                <option value="cod">COD/Linx — Customer pays at door</option>
-                <option value="cod-client-delivery">COD/Linx — customer pays package, business pays delivery</option>
-                <option value="pkg-online">Package paid online, collect delivery fee</option>
-                <option value="all-online">Package paid online — business pays delivery</option>
-              </select>
-            </div>
-            <div class="form-group" id="codAmountBlock">
-              <label for="codAmount" id="codAmountLabel">Package Value (TTD)</label>
-              <input class="input" type="number" id="codAmount" placeholder="e.g. 350.00" min="0" step="0.01" autocomplete="off" />
+              <div class="form-group" id="codAmountBlock">
+                <label for="codAmount" id="codAmountLabel">Package Value (TTD)</label>
+                <input class="input" type="number" id="codAmount" placeholder="e.g. 350.00" min="0" step="0.01" autocomplete="off" />
+              </div>
             </div>
             <div class="form-group" id="clientFeeSettlementBlock" style="display:none;">
               <label for="clientFeeSettlement">How will the business pay delivery?</label>
@@ -1979,18 +2131,15 @@
                 <option value="pay_separately">Pay separately</option>
               </select>
             </div>
-            <div class="form-group full">
-              <label style="display:flex; align-items:center; gap:0.65rem; cursor:pointer;">
-                <input type="checkbox" id="pickupRequired" style="width:18px; height:18px; accent-color:#1F8F52;" />
-                Pickup required from the business location
-              </label>
-              <div class="pickup-fee-callout">
-                <strong>TTD $20 pickup fee for 1-4 packages</strong>
-                <span>Pickup is free when collecting 5 or more packages.</span>
-              </div>
-            </div>
-            <div class="form-group full" id="pickupDetails" style="display:none;">
-              <div class="form-grid" style="padding:1rem; background:#f8fbfa; border:1px solid #dcecea; border-radius:8px;">
+
+            <div class="no-sub">Collection</div>
+            <label class="no-check">
+              <input type="checkbox" id="pickupRequired" />
+              <span class="no-check-text">Pickup required from the business location
+                <small>TTD $20 for 1–4 packages; free for 5 or more.</small></span>
+            </label>
+            <div class="form-group" id="pickupDetails" style="display:none;">
+              <div class="form-grid no-pickup-grid">
                 <div class="form-group">
                   <label for="pickupContactName">Pickup Contact</label>
                   <input class="input" id="pickupContactName" type="text" placeholder="Contact name" autocomplete="off" />
@@ -2014,15 +2163,15 @@
                 <div class="form-group full">
                   <label for="pickupMapsLink">Pickup Google Maps Link <span>(optional)</span></label>
                   <input class="input" id="pickupMapsLink" type="url" placeholder="https://maps.google.com/..." autocomplete="off" />
-                  <div style="font-size:0.76rem; color:#6a6a6a; margin-top:0.35rem;">Use this if the pickup location is easier to identify by pin. Street and area are still preferred when available.</div>
+                  <div class="no-hint">Use this if the pickup location is easier to identify by pin. Street and area are still preferred when available.</div>
                 </div>
                 <div class="form-group full">
-                  <button type="button" onclick="usePickupCurrentLocation()" style="width:100%; padding:0.8rem; background:#F1F7F3; border:2px solid #1F8F52; border-radius:10px; color:#1F8F52; font-family:'Inter',sans-serif; font-size:0.9rem; font-weight:700; cursor:pointer;">Use Current Location for Pickup</button>
-                  <div id="pickupGpsResult" style="display:none; padding:0.75rem 0.9rem; background:#E8F3EC; border-radius:8px; font-size:0.84rem; color:#122C2A; margin-top:0.7rem;"></div>
+                  <button type="button" onclick="usePickupCurrentLocation()" class="no-gps-btn">Use Current Location for Pickup</button>
+                  <div id="pickupGpsResult" style="display:none; padding:0.6rem 0.8rem; background:#E8F3EC; border-radius:8px; font-size:0.82rem; color:#122C2A; margin-top:0.5rem;"></div>
                   <input type="hidden" id="pickupLatitude" />
                   <input type="hidden" id="pickupLongitude" />
                 </div>
-                <div class="form-group full" style="font-size:0.8rem; color:#6a6a6a;">Pickup is available only in primary and extended delivery zones.</div>
+                <div class="form-group full no-hint">Pickup is available only in primary and extended delivery zones.</div>
                 <div class="form-group">
                   <label for="pickupWindow">Available Pickup Window</label>
                   <input class="input" id="pickupWindow" type="text" placeholder="e.g. 9:00 AM–11:00 AM" autocomplete="off" />
@@ -2031,7 +2180,7 @@
                   <label for="pickupParcelCount">Number of Parcels</label>
                   <input class="input" id="pickupParcelCount" type="number" min="1" step="1" value="1" />
                 </div>
-                <div class="form-group" id="pickupFeeSettlementBlock">
+                <div class="form-group full" id="pickupFeeSettlementBlock">
                   <label for="pickupFeeSettlement">How will the pickup fee be paid?</label>
                   <select class="input" id="pickupFeeSettlement">
                     <option value="deduct_from_remittance">Deduct from remittance</option>
@@ -2044,80 +2193,84 @@
                 </div>
               </div>
             </div>
-            <div class="form-group full">
+
+            <div class="form-group">
               <label>Customer Delivery Location <span>(required)</span></label>
-              <div style="display:flex; gap:0; background:#F1F7F3; border-radius:10px; padding:4px; margin-bottom:1rem;">
-                <button type="button" class="loc-tab active" onclick="switchLocTab('share', this)" style="flex:1; padding:0.65rem 1rem; border-radius:8px; border:none; font-family:'Inter',sans-serif; font-size:0.88rem; font-weight:600; cursor:pointer; transition:all 0.25s; background:#122C2A; color:#ffffff;">Maps Link</button>
-                <button type="button" class="loc-tab" onclick="switchLocTab('manual', this)" style="flex:1; padding:0.65rem 1rem; border-radius:8px; border:none; font-family:'Inter',sans-serif; font-size:0.88rem; font-weight:600; cursor:pointer; transition:all 0.25s; background:transparent; color:#4a4a4a;">Enter Address</button>
+              <div class="no-seg">
+                <button type="button" class="loc-tab active" onclick="switchLocTab('share', this)" style="flex:1; padding:0.5rem 0.8rem; border-radius:8px; border:none; font-family:'Inter',sans-serif; font-size:0.86rem; font-weight:600; cursor:pointer; transition:all 0.25s; background:#122C2A; color:#ffffff;">Maps Link</button>
+                <button type="button" class="loc-tab" onclick="switchLocTab('manual', this)" style="flex:1; padding:0.5rem 0.8rem; border-radius:8px; border:none; font-family:'Inter',sans-serif; font-size:0.86rem; font-weight:600; cursor:pointer; transition:all 0.25s; background:transparent; color:#4a4a4a;">Enter Address</button>
               </div>
               <div id="loc-share" class="loc-panel">
-                <label style="font-size:0.85rem; font-weight:600; color:#1a1a1a; margin-bottom:0.4rem; display:block;">Paste a Google Maps link:</label>
-                <input class="input" type="url" id="mapsLink" placeholder="Paste a maps.app.goo.gl or Google Maps link" autocomplete="off" style="margin-bottom:0.6rem;" />
-                <div id="gpsResult" style="display:none; padding:0.8rem 1rem; background:#E8F3EC; border-radius:8px; font-size:0.88rem; color:#122C2A; margin-bottom:1rem;"></div>
-                <div style="padding:0.9rem 1rem; background:#f8f9fa; border-radius:8px; font-size:0.82rem; color:#6a6a6a; line-height:1.7;">
-                  <strong style="color:#1a1a1a;">How to get your link:</strong><br>
-                  1. Open Google Maps → 2. Search address or long-press location → 3. Tap Share → 4. Copy link and paste above
-                </div>
+                <input class="input" type="url" id="mapsLink" placeholder="Paste Google Maps link" autocomplete="off" style="margin-bottom:0.5rem;" />
+                <div id="gpsResult" style="display:none; padding:0.6rem 0.8rem; background:#E8F3EC; border-radius:8px; font-size:0.84rem; color:#122C2A; margin-bottom:0.5rem;"></div>
+                <details class="no-how">
+                  <summary>How to get Google link</summary>
+                  <div>1. Open Google Maps → 2. Search address or long-press location → 3. Tap Share → 4. Copy link and paste above</div>
+                </details>
               </div>
               <div id="loc-manual" class="loc-panel" style="display:none;">
-                <div style="display:grid; grid-template-columns:1fr 2fr; gap:0.8rem; margin-bottom:0.8rem;">
+                <div style="display:grid; grid-template-columns:1fr 2fr; gap:0.6rem; margin-bottom:0.6rem;">
                   <div>
-                    <label style="font-size:0.85rem; font-weight:600; color:#1a1a1a; margin-bottom:0.3rem; display:block;">House / Apt # <span style="font-weight:400; color:#aaa;">(optional)</span></label>
+                    <label class="no-minilabel">House / Apt # <span>(optional)</span></label>
                     <input class="input" type="text" id="houseNum" placeholder="e.g. 15A" autocomplete="off" />
                   </div>
                   <div>
-                    <label style="font-size:0.85rem; font-weight:600; color:#1a1a1a; margin-bottom:0.3rem; display:block;">Street Name <span style="color:#e05555;">*</span></label>
+                    <label class="no-minilabel">Street Name <span style="color:#e05555;">*</span></label>
                     <input class="input" type="text" id="streetName" placeholder="e.g. Bamboo Drive" autocomplete="off" />
-                    <div style="font-size:0.76rem; color:#6a6a6a; margin-top:0.3rem;">Enter the actual street, road, building or landmark, not the area name. Incorrect street details may delay the 1-2 business day delivery service.</div>
                     <div id="streetNameErr" style="display:none; font-size:0.78rem; color:#e05555; font-weight:600;"></div>
                   </div>
                 </div>
+                <div class="no-hint" style="margin:-0.2rem 0 0.6rem;">Enter the actual street, road, building or landmark, not the area name. Incorrect street details may delay the 1-2 business day delivery service.</div>
                 <div>
-                  <label style="font-size:0.85rem; font-weight:600; color:#1a1a1a; margin-bottom:0.3rem; display:block;">Area / Community <span style="color:#e05555;">*</span></label>
+                  <label class="no-minilabel">Area / Community <span style="color:#e05555;">*</span></label>
                   <input class="input" type="text" id="areaName" placeholder="e.g. Arima" autocomplete="off" />
                 </div>
               </div>
-              <div style="margin-top:0.8rem; padding:0.8rem 1rem; background:#fff8f0; border-left:3px solid #e07a3a; border-radius:8px; font-size:0.85rem; color:#7a4a1a; line-height:1.5;">
-                <strong>Zone will be confirmed</strong> by our team before your order is accepted. An estimated price will be shown once the zone is assigned.
-              </div>
+              <div class="no-info"><span class="no-info-icon">i</span> Zone and delivery fee subject to confirmation.</div>
             </div>
 
-            <!-- Delivery Fee Estimate -->
-            <div class="form-group full" id="bizEstimateBlock" style="display:none;">
-              <div style="background:#122C2A; border-radius:12px; padding:1.4rem;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.8rem; flex-wrap:wrap; gap:0.5rem;">
-                  <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:rgba(255,255,255,0.45);">Estimated Delivery Fee</span>
-                  <span style="padding:0.25rem 0.7rem; background:rgba(31,143,82,0.15); border-radius:20px; font-size:0.78rem; font-weight:700; color:#6FD39A;">Estimate</span>
-                </div>
-                <div style="font-size:2rem; font-weight:800; color:#6FD39A; margin-bottom:0.4rem;" id="bizEstimateAmount">Calculating...</div>
-                <div style="font-size:0.8rem; color:rgba(255,255,255,0.5); margin-bottom:0.8rem;" id="bizEstimateRoute">Enter location to calculate</div>
-                <div id="bizEstimateBreakdown" style="border-top:1px solid rgba(255,255,255,0.08); padding-top:0.8rem; display:flex; flex-direction:column; gap:0.3rem;"></div>
-              </div>
-              <p style="font-size:0.8rem; color:#7a4a1a; background:#fff8f0; border-left:3px solid #e07a3a; border-radius:8px; padding:0.7rem 1rem; margin-top:0.6rem; line-height:1.5;">
-                <strong>Estimated price only.</strong> Subject to confirmation by VirtuDrop.
-              </p>
-            </div>
-            <div class="form-group full">
+            <div class="form-group">
               <label for="specialNotes">Special Instructions <span>(optional)</span></label>
-              <textarea class="input" id="specialNotes" placeholder="e.g. Call customer before arrival, leave at gate, fragile items..." autocomplete="off"></textarea>
+              <textarea class="input no-notes" id="specialNotes" placeholder="Add instructions..." autocomplete="off"></textarea>
             </div>
           </div>
 
-          <div class="form-actions">
-            <button type="button" id="submitOrderBtn" class="btn btn-primary">Submit Order</button>
-            <button type="reset" class="btn btn-ghost" onclick="resetOrderForm()">Clear Form</button>
-          </div>
-        </form>
-      </div>
+          <!-- 03 ORDER SUMMARY -->
+          <div class="no-card no-summary-card">
+            <div class="no-card-title"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h9l5 5v15H6z"></path><path d="M14 2v6h6"></path><path d="M9 13h8M9 17h8"></path></svg>03 — Order Summary</div>
+            <div class="no-sum-row"><span>Item total</span><strong id="nsItemTotal">TTD $0.00</strong></div>
+            <div class="no-sum-row"><span>Estimated delivery fee</span><strong id="nsDeliveryFee">Add a location</strong></div>
+            <div class="no-sum-pay"><span id="nsPayLabel">Amount payable</span><strong id="nsPayAmount">TTD $0.00</strong></div>
 
-      <div class="card" style="margin-top:1.2rem;">
-        <div style="display:flex; justify-content:space-between; gap:1rem; align-items:center; flex-wrap:wrap;">
-          <div>
-            <div class="card-title" style="margin-bottom:0.25rem;">Got a lot of deliveries to enter?</div>
-            <div style="font-size:0.88rem; color:#6a6a6a;">Upload a CSV and create several orders at once, with a chance to review before anything is created.</div>
+            <div class="form-group full" id="bizEstimateBlock" style="display:none;">
+              <div class="no-estimate">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem; flex-wrap:wrap; gap:0.4rem;">
+                  <span style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:rgba(255,255,255,0.45);">Estimated Delivery Fee</span>
+                  <span style="padding:0.15rem 0.6rem; background:rgba(31,143,82,0.15); border-radius:20px; font-size:0.74rem; font-weight:700; color:#6FD39A;">Estimate</span>
+                </div>
+                <div style="font-size:1.5rem; font-weight:800; color:#6FD39A; margin-bottom:0.25rem;" id="bizEstimateAmount">Calculating...</div>
+                <div style="font-size:0.78rem; color:rgba(255,255,255,0.5); margin-bottom:0.5rem;" id="bizEstimateRoute">Enter location to calculate</div>
+                <div id="bizEstimateBreakdown" style="border-top:1px solid rgba(255,255,255,0.08); padding-top:0.5rem; display:flex; flex-direction:column; gap:0.25rem;"></div>
+              </div>
+              <p class="no-hint" style="margin-top:0.4rem;"><strong>Estimated price only.</strong> Subject to confirmation by VirtuDrop.</p>
+            </div>
+
+            <div class="no-actions">
+              <button type="button" id="submitOrderBtn" class="btn btn-primary no-submit">✓ Submit Order</button>
+              <button type="reset" class="btn no-clear" onclick="resetOrderForm()">Clear Form</button>
+            </div>
           </div>
-          <button type="button" class="btn btn-primary" style="padding:0.75rem 1rem; font-size:0.86rem;" onclick="switchPanel('bulk-orders')">Go to Bulk Orders →</button>
+
         </div>
+      </form>
+
+      <div class="no-bulk-strip">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#1F8F52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M3 17.5l9 5 9-5"></path></svg>
+        <div class="no-bulk-text">
+          <strong>Got a lot of deliveries to enter?</strong>
+          <span>Upload a CSV and create several orders at once, with a chance to review before anything is created.</span>
+        </div>
+        <button type="button" class="btn btn-primary no-bulk-btn" onclick="switchPanel('bulk-orders')">Go to Bulk Orders →</button>
       </div>
     </div>
 
@@ -2256,64 +2409,32 @@
 
     <!-- MY DELIVERY LINK -->
     <div class="panel" id="panel-delivery-link">
-      <div class="section-heading">
-        My Delivery Link
-        <div class="section-sub">Create item-specific customer links, then review completed submissions before they become live orders.</div>
+      <div class="dl-head">
+        <div class="section-heading">
+          Delivery Links
+          <div class="section-sub">Let your customers enter their own delivery details.</div>
+        </div>
+        <button type="button" class="btn btn-primary dl-create-btn" onclick="openDeliveryLinkModal()">+ Create New Link</button>
       </div>
 
-      <div class="catalog-grid">
-        <div class="card">
-          <div class="card-title">Create Delivery Link</div>
-          <form id="deliveryLinkDraftForm">
-            <div class="form-group">
-              <label for="linkCatalogSearch">Catalog Items <span>(optional)</span></label>
-              <div style="padding:1rem; background:#f8fbfa; border:1px solid #dcecea; border-radius:10px;">
-                <div style="display:flex; gap:0.65rem; flex-wrap:wrap; align-items:center; margin-bottom:0.85rem;">
-                  <input class="input" id="linkCatalogSearch" type="search" placeholder="Search active catalog items" style="flex:1; min-width:210px;" oninput="renderLinkCatalogSelector()" />
-                  <button type="button" class="btn btn-ghost" style="padding:0.65rem 0.9rem; font-size:0.84rem;" onclick="clearLinkCatalogSelection()">Clear</button>
-                </div>
-                <div id="linkCatalogSelector" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:0.65rem;"></div>
-                <div id="linkCatalogSelected" style="margin-top:0.9rem; display:flex; flex-direction:column; gap:0.55rem;"></div>
-                <div id="linkCatalogTotal" style="margin-top:0.85rem; font-size:0.9rem; font-weight:700; color:#122C2A;">No catalog items selected.</div>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="linkManualItemName">Manual Item / Package Details</label>
-              <input class="input" id="linkManualItemName" type="text" maxlength="180" placeholder="Use this if not selecting from catalog" />
-            </div>
-            <div class="form-group">
-              <label for="linkPackageAmount">Package Amount (TTD)</label>
-              <input class="input" id="linkPackageAmount" type="number" min="0" step="0.01" placeholder="0.00" />
-            </div>
-            <div class="form-group">
-              <label for="linkItemNotes">Item Notes <span>(optional)</span></label>
-              <textarea class="input" id="linkItemNotes" maxlength="500" placeholder="Size, color, handling notes, etc."></textarea>
-            </div>
-            <div class="form-group">
-              <label for="linkPaymentOption">Payment Arrangement</label>
-              <select class="input" id="linkPaymentOption" required>
-                <option value="">— Select —</option>
-                <option value="pkg-online">Customer already paid online; customer pays delivery only</option>
-                <option value="cod">Customer pays package and delivery</option>
-                <option value="cod-client-delivery">Customer pays package only; business pays delivery</option>
-                <option value="all-online">Business pays delivery/all online</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="linkInternalNotes">Internal Notes <span>(not shown to customer)</span></label>
-              <textarea class="input" id="linkInternalNotes" maxlength="500" placeholder="Reference, customer context, special business notes"></textarea>
-            </div>
-            <div class="form-actions" style="justify-content:flex-start; margin-top:1rem;">
-              <button type="submit" class="btn btn-primary" id="createDeliveryLinkBtn">Create Delivery Link</button>
-              <button type="button" class="btn btn-ghost" onclick="resetDeliveryLinkDraftForm()">Clear</button>
-            </div>
-          </form>
+      <div class="card biz-link-card" id="bizLinkCard">
+        <div class="biz-link-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1"></path><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1.1-1.1"></path></svg></div>
+        <div class="biz-link-body">
+          <div class="biz-link-title">Your Delivery Link</div>
+          <div class="biz-link-sub">Share this link with your customers to collect delivery details.</div>
+          <div class="biz-link-row">
+            <input class="input" id="bizLinkInput" type="text" readonly value="" />
+            <button type="button" class="btn btn-ghost" id="bizLinkCopyBtn">Copy Link</button>
+            <button type="button" class="btn biz-link-wa" id="bizLinkWaBtn">Share on WhatsApp</button>
+          </div>
         </div>
+      </div>
+
+      <div class="dl-list">
 
         <div class="card">
           <div style="display:flex; justify-content:space-between; gap:0.9rem; align-items:center; flex-wrap:wrap; margin-bottom:1rem;">
-            <div class="card-title" style="margin-bottom:0;">Delivery Links</div>
+            <div class="card-title" style="margin-bottom:0;">Your Links</div>
             <select class="input" id="deliveryLinkStatusFilter" style="width:190px;" onchange="renderDeliveryLink()">
               <option value="active">Active / Pending Review</option>
               <option value="draft_created">Waiting on Customer</option>
@@ -2342,6 +2463,69 @@
             <p style="color:#6a6a6a;">Loading delivery links...</p>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Create Delivery Link pop-up -->
+    <div class="modal-overlay" id="deliveryLinkModal">
+      <div class="modal dl-modal" style="max-width:640px; text-align:left;">
+        <div class="dl-modal-head"><h3 style="margin:0;">Create Delivery Link</h3><button type="button" class="dl-modal-x" onclick="closeDeliveryLinkModal()" aria-label="Close">&times;</button></div>
+          <form id="deliveryLinkDraftForm">
+            <div class="form-group dl-search-group">
+              <label for="linkCatalogSearch">Search your catalogue <span>(optional)</span></label>
+              <div class="dl-search-row">
+                <div class="dl-search-wrap">
+                  <input class="input" id="linkCatalogSearch" type="search" autocomplete="off" placeholder="Start typing an item name..." oninput="renderLinkCatalogSelector()" onfocus="renderLinkCatalogSelector()" />
+                  <div id="linkCatalogSelector" class="dl-suggest"></div>
+                </div>
+                <button type="button" class="btn btn-ghost dl-browse-btn" onclick="openLinkCatalogPicker()">Browse catalogue</button>
+              </div>
+              <div id="linkCatalogSelected" class="dl-picked"></div>
+              <div id="linkCatalogTotal" class="dl-total"></div>
+            </div>
+
+            <div class="form-group dl-o1">
+              <label for="linkManualItemName">Manual Item / Package Details</label>
+              <input class="input" id="linkManualItemName" type="text" maxlength="180" placeholder="Use this if not selecting from catalog" />
+            </div>
+            <div class="form-group dl-o2 dl-half">
+              <label for="linkPackageAmount">Package Amount (TTD)</label>
+              <input class="input" id="linkPackageAmount" oninput="syncLinkCatalogFields()" type="number" min="0" step="0.01" placeholder="0.00" />
+            </div>
+            <div class="form-group dl-o4 dl-half">
+              <label for="linkItemNotes">Item Notes <span>(optional)</span></label>
+              <textarea class="input" id="linkItemNotes" rows="2" maxlength="500" placeholder="Size, color, handling notes, etc."></textarea>
+            </div>
+            <div class="form-group dl-o3 dl-half">
+              <label for="linkPaymentOption">Payment Arrangement</label>
+              <select class="input" id="linkPaymentOption" required>
+                <option value="">— Select —</option>
+                <option value="pkg-online">Customer already paid online; customer pays delivery only</option>
+                <option value="cod">Customer pays package and delivery</option>
+                <option value="cod-client-delivery">Customer pays package only; business pays delivery</option>
+                <option value="all-online">Business pays delivery/all online</option>
+              </select>
+            </div>
+            <div class="form-group dl-o5 dl-half">
+              <label for="linkInternalNotes">Internal Notes <span>(not shown to customer)</span></label>
+              <textarea class="input" id="linkInternalNotes" rows="2" maxlength="500" placeholder="Reference, customer context, special business notes"></textarea>
+            </div>
+            <div class="dl-grand dl-o6" id="linkGrandTotal"><span>Link total</span><strong id="linkGrandTotalValue">TTD $0.00</strong></div>
+            <div class="form-actions dl-o7" style="justify-content:flex-start; margin-top:1rem;">
+              <button type="submit" class="btn btn-primary" id="createDeliveryLinkBtn">Create Delivery Link</button>
+              <button type="button" class="btn btn-ghost" onclick="resetDeliveryLinkDraftForm()">Clear</button>
+            </div>
+          </form>
+      </div>
+    </div>
+
+    <!-- Small catalogue window -->
+    <div class="modal-overlay" id="linkCatalogPicker" style="z-index:510;">
+      <div class="modal" style="max-width:420px; text-align:left; padding:1.1rem 1.2rem;">
+        <div class="dl-modal-head"><h3 style="margin:0; font-size:1.15rem;">Your catalogue</h3><button type="button" class="dl-modal-x" onclick="closeLinkCatalogPicker()" aria-label="Close">&times;</button></div>
+        <input class="input" id="linkPickerSearch" type="search" autocomplete="off" placeholder="Search..." oninput="renderLinkCatalogPicker()" style="margin-bottom:0.6rem;" />
+        <div id="linkPickerList" class="dl-picker-list"></div>
+        <div class="form-actions" style="justify-content:flex-end; margin-top:0.7rem;"><button type="button" class="btn btn-primary" onclick="closeLinkCatalogPicker()">Done</button></div>
       </div>
     </div>
 
@@ -2886,11 +3070,19 @@
     <!-- SETTINGS -->
     <div class="panel" id="panel-settings">
       <div class="section-heading">
-        Business Profile / Settings
+        Settings
         <div class="section-sub">Manage your business information and preferences.</div>
       </div>
-      <div class="card">
-        <div class="dark-toggle-row">
+      <div class="card settings-card">
+        <div class="settings-tabs" role="tablist">
+          <button type="button" class="settings-tab active" data-pane="business" onclick="switchSettingsTab('business')">Business</button>
+          <button type="button" class="settings-tab" data-pane="pickup" onclick="switchSettingsTab('pickup')">Pickup Location</button>
+          <button type="button" class="settings-tab" data-pane="bank" onclick="switchSettingsTab('bank')">Bank Details</button>
+          <button type="button" class="settings-tab" data-pane="personal" onclick="switchSettingsTab('personal')">Personal</button>
+          <button type="button" class="settings-tab" data-pane="security" onclick="switchSettingsTab('security')">Security</button>
+          <button type="button" class="settings-tab" data-pane="preferences" onclick="switchSettingsTab('preferences')">Preferences</button>
+        </div>
+        <div class="dark-toggle-row settings-pane" data-pane="preferences">
           <span class="dark-toggle-label">Dark Mode</span>
           <label class="toggle-switch">
             <input type="checkbox" id="darkModeToggle" />
@@ -2899,7 +3091,7 @@
         </div>
 
         <form id="settingsForm">
-          <div class="settings-section">
+          <div class="settings-section settings-pane active" data-pane="business">
             <div class="settings-section-title">Business Information</div>
             <div class="form-grid">
               <div class="form-group">
@@ -2935,7 +3127,7 @@
             </div>
           </div>
 
-          <div class="settings-section">
+          <div class="settings-section settings-pane" data-pane="pickup">
             <div class="settings-section-title">Default Pickup Location</div>
             <div class="section-sub" style="margin:-0.7rem 0 1.2rem;">Used to pre-fill where drivers collect from. You can still set a different pickup per order.</div>
             <div class="form-grid">
@@ -2958,8 +3150,34 @@
             </div>
           </div>
 
+          <div class="settings-section settings-pane" data-pane="bank">
+            <div class="settings-section-title">Bank Details</div>
+            <div class="section-sub" style="margin:-0.7rem 0 1.2rem;">Where VirtuDrop sends your collected cash on delivery payments. Only you and VirtuDrop can see these details.</div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="settBankAccountName">Name on Account <span>(optional)</span></label>
+                <input class="input" type="text" id="settBankAccountName" autocomplete="off" />
+              </div>
+              <div class="form-group">
+                <label for="settBankName">Bank Name <span>(optional)</span></label>
+                <input class="input" type="text" id="settBankName" placeholder="e.g. Republic Bank" autocomplete="off" />
+              </div>
+              <div class="form-group">
+                <label for="settBankAccountType">Account Type <span>(optional)</span></label>
+                <select class="input" id="settBankAccountType">
+                  <option value="">Select account type...</option>
+                  <option value="chequing">Chequing</option>
+                  <option value="savings">Savings</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="settBankAccountNumber">Account Number <span>(optional)</span></label>
+                <input class="input" type="text" inputmode="numeric" id="settBankAccountNumber" autocomplete="off" />
+              </div>
+            </div>
+          </div>
 
-          <div class="settings-section">
+          <div class="settings-section settings-pane" data-pane="personal">
             <div class="settings-section-title">Personal Information</div>
             <div class="form-grid">
               <div class="form-group">
@@ -2981,13 +3199,13 @@
             </div>
           </div>
 
-          <div class="form-actions">
+          <div class="form-actions" id="settFormActions">
             <button class="btn btn-primary" type="submit" id="settSaveBtn">Save Changes</button>
             <button class="btn btn-ghost" type="button" onclick="renderSettings()">Cancel</button>
           </div>
         </form>
 
-        <div class="settings-section" style="margin-top:0.6rem;">
+        <div class="settings-section settings-pane" data-pane="security" style="margin-top:0.6rem;">
           <div class="settings-section-title">Change Password</div>
           <form id="settingsPasswordForm">
             <div class="form-grid">
@@ -3172,6 +3390,38 @@
   </div>
 </div>
 
+<!-- New Order: keeps the Order Summary card in step with the form -->
+<script>
+  (function () {
+    function num(value) { var n = parseFloat(String(value || '').replace(/[^0-9.]/g, '')); return isFinite(n) ? n : null; }
+    function money(n) { return 'TTD $' + n.toFixed(2); }
+    function update() {
+      var itemEl = document.getElementById('nsItemTotal');
+      if (!itemEl) return;
+      var pay = (document.getElementById('paymentType') || {}).value || '';
+      var item = pay === 'cod' || pay === 'cod-client-delivery' ? (num((document.getElementById('codAmount') || {}).value) || 0) : 0;
+      var feeText = ((document.getElementById('bizEstimateAmount') || {}).textContent || '').trim();
+      var block = document.getElementById('bizEstimateBlock');
+      var fee = block && block.style.display !== 'none' && /^\$?\s*[0-9]/.test(feeText) ? num(feeText) : null;
+      itemEl.textContent = money(item);
+      var feeEl = document.getElementById('nsDeliveryFee');
+      feeEl.textContent = fee !== null ? money(fee) : (block && block.style.display !== 'none' && feeText ? feeText : 'Add a location');
+      var customerPays = null, label = 'Amount payable';
+      if (pay === 'cod') customerPays = item + (fee || 0);
+      else if (pay === 'cod-client-delivery') customerPays = item;
+      else if (pay === 'pkg-online') customerPays = fee || 0;
+      else if (pay === 'all-online') customerPays = 0;
+      document.getElementById('nsPayLabel').textContent = label;
+      document.getElementById('nsPayAmount').textContent = customerPays === null ? 'Select payment type' : money(customerPays);
+    }
+    document.addEventListener('input', update);
+    document.addEventListener('change', update);
+    document.addEventListener('click', function () { setTimeout(update, 50); });
+    setInterval(update, 700);
+    document.addEventListener('DOMContentLoaded', update);
+  })();
+</script>
+
 <!-- Business amount field visibility fallback - Codex -->
 <script>
   window.vdSyncBusinessAmountField = function () {
@@ -3285,6 +3535,6 @@
 
 <script src="vd-modal.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script type="module" src="business-dashboard.js?v=20261209-invoice2"></script>
+  <script type="module" src="business-dashboard.js?v=20261210-menu5"></script>
 </body>
 </html>

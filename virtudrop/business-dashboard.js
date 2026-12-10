@@ -3810,6 +3810,31 @@ window.clearAllNotifications = async function() {
   if (error) console.warn('Could not clear notifications:', error);
 };
 
+// Settings tabs: one section at a time. The Save button is shown only on the
+// tabs that use it (Security has its own button; Preferences saves instantly).
+window.switchSettingsTab = function(pane) {
+  document.querySelectorAll('#panel-settings .settings-tab').forEach(tab => tab.classList.toggle('active', tab.dataset.pane === pane));
+  document.querySelectorAll('#panel-settings .settings-pane').forEach(section => section.classList.toggle('active', section.dataset.pane === pane));
+  const actions = el('#settFormActions');
+  if (actions) actions.style.display = ['security', 'preferences'].includes(pane) ? 'none' : '';
+};
+
+// Bank details sit in their own private table (only this business and admins
+// can read them), so they are fetched separately from the business profile.
+async function loadBankDetails() {
+  if (!business?.id) return;
+  const { data, error } = await supabase
+    .from('business_bank_details')
+    .select('account_name, bank_name, account_type, account_number')
+    .eq('business_client_id', business.id)
+    .maybeSingle();
+  if (error) console.warn('Could not load bank details:', error);
+  if (el('#settBankAccountName')) el('#settBankAccountName').value = data?.account_name || '';
+  if (el('#settBankName')) el('#settBankName').value = data?.bank_name || '';
+  if (el('#settBankAccountType')) el('#settBankAccountType').value = data?.account_type || '';
+  if (el('#settBankAccountNumber')) el('#settBankAccountNumber').value = data?.account_number || '';
+}
+
 function renderSettings() {
   const first = el('#settFirstName');
   const last = el('#settLastName');
@@ -3840,6 +3865,7 @@ function renderSettings() {
   if (pickupMapsLink) pickupMapsLink.value = business?.default_pickup_maps_link || '';
   if (pickupHours) pickupHours.value = business?.default_pickup_hours || '';
   if (remittanceFrequency) remittanceFrequency.value = business?.remittance_frequency || '';
+  loadBankDetails();
 
   // Password fields are never pre-filled -- always start blank.
   if (el('#settCurrentPass')) el('#settCurrentPass').value = '';
@@ -3873,9 +3899,31 @@ async function saveSettingsForm(event) {
     p_personal_phone: formatPhone(el('#settPhone')?.value.trim() || '') || null
   });
 
-  if (saveBtn) saveBtn.disabled = false;
   if (error) {
+    if (saveBtn) saveBtn.disabled = false;
     window.vdNotify('Settings Not Saved', error.message || 'Could not save your settings.', 'error');
+    return;
+  }
+
+  // Bank details are saved by their own function, so the older settings
+  // function above stays exactly as it was.
+  const bankNumber = (el('#settBankAccountNumber')?.value || '').replace(/[\s-]+/g, '');
+  if (bankNumber && !/^\d{4,20}$/.test(bankNumber)) {
+    if (saveBtn) saveBtn.disabled = false;
+    window.vdNotify('Bank Details Not Saved', 'The account number should be digits only (4 to 20 digits). Your other settings were saved.', 'warning');
+    await loadBusinessData();
+    return;
+  }
+  const { error: bankError } = await supabase.rpc('business_update_bank_details', {
+    p_account_name: el('#settBankAccountName')?.value.trim() || null,
+    p_bank_name: el('#settBankName')?.value.trim() || null,
+    p_account_type: el('#settBankAccountType')?.value || null,
+    p_account_number: bankNumber || null
+  });
+  if (saveBtn) saveBtn.disabled = false;
+  if (bankError) {
+    await loadBusinessData();
+    window.vdNotify('Bank Details Not Saved', (bankError.message || 'Could not save your bank details.') + ' Your other settings were saved.', 'error');
     return;
   }
 
@@ -3959,15 +4007,16 @@ function linkCatalogTotal() {
 function syncLinkCatalogFields() {
   const selected = selectedLinkCatalogItems();
   const total = linkCatalogTotal();
-  const manualName = el('#linkManualItemName');
-  const amount = el('#linkPackageAmount');
+  // Catalogue picks are kept separate: the manual item and amount fields stay blank
+  // (they are for extra, non-catalogue items) and are combined when the link is created.
   const totalEl = el('#linkCatalogTotal');
+  const extra = Number(el('#linkPackageAmount')?.value || 0);
+  const grandEl = el('#linkGrandTotalValue');
+  if (grandEl) grandEl.textContent = money(total + (Number.isFinite(extra) && extra > 0 ? extra : 0));
   if (selected.length) {
-    if (manualName) manualName.value = selected.map(entry => entry.item.item_name + (entry.quantity > 1 ? ' x' + entry.quantity : '')).join(', ');
-    if (amount) amount.value = total.toFixed(2);
-    if (totalEl) totalEl.textContent = 'Selected link total: ' + money(total);
+    if (totalEl) totalEl.textContent = 'Catalogue total: ' + money(total);
   } else if (totalEl) {
-    totalEl.textContent = 'No catalog items selected.';
+    totalEl.textContent = '';
   }
 }
 
@@ -3982,13 +4031,19 @@ function renderLinkCatalogSelector() {
     .sort((a, b) => String(a.item_name || '').localeCompare(String(b.item_name || '')))
     .slice(0, 18);
 
-  target.innerHTML = available.map(item => {
-    const selected = linkCatalogSelection.has(item.id);
-    return '<button type="button" class="btn" style="justify-content:space-between; padding:0.7rem 0.8rem; border-color:' + (selected ? '#1F8F52' : '#dcecea') + '; background:' + (selected ? '#E8F3EC' : '#ffffff') + '; color:#122C2A; text-align:left;" onclick="toggleLinkCatalogItem(\'' + item.id + '\')">'
-      + '<span style="min-width:0;"><span style="display:block; font-weight:700; overflow-wrap:anywhere;">' + escapeHtml(item.item_name) + '</span><span style="display:block; font-size:0.78rem; color:#6a6a6a;">' + money(item.item_cost) + '</span></span>'
-      + '<span style="font-weight:800; color:#1F8F52;">' + (selected ? '✓' : '+') + '</span>'
-      + '</button>';
-  }).join('') || '<div style="padding:0.8rem; color:#6a6a6a; background:#fff; border:1px solid #edf3f2; border-radius:8px;">No active catalog items found.</div>';
+  // Type-ahead: the list only appears while the client is typing, and only shows matches.
+  if (!search) {
+    target.classList.remove('open');
+    target.innerHTML = '';
+  } else {
+    target.innerHTML = available.map(item => (
+      '<button type="button" class="dl-suggest-item" onmousedown="event.preventDefault()" onclick="toggleLinkCatalogItem(\'' + item.id + '\')">'
+      + '<span style="min-width:0; overflow-wrap:anywhere; font-weight:600;">' + escapeHtml(item.item_name) + (linkCatalogSelection.has(item.id) ? ' ✓' : '') + '</span>'
+      + '<small>' + money(item.item_cost) + '</small>'
+      + '</button>'
+    )).join('') || '<div class="dl-suggest-empty">No matching items in your catalogue.</div>';
+    target.classList.add('open');
+  }
 
   selectedTarget.innerHTML = selectedLinkCatalogItems().map(entry => {
     const item = entry.item;
@@ -4004,7 +4059,41 @@ window.renderLinkCatalogSelector = renderLinkCatalogSelector;
 window.toggleLinkCatalogItem = function(itemId) {
   if (linkCatalogSelection.has(itemId)) linkCatalogSelection.delete(itemId);
   else linkCatalogSelection.set(itemId, 1);
+  // Picked from the type-ahead: clear the search so the list closes.
+  if (el('#linkCatalogSearch')) el('#linkCatalogSearch').value = '';
   renderLinkCatalogSelector();
+  renderLinkCatalogPicker();
+};
+
+function renderLinkCatalogPicker() {
+  const list = el('#linkPickerList');
+  if (!list) return;
+  const search = String(el('#linkPickerSearch')?.value || '').trim().toLowerCase();
+  const rows = catalogItems
+    .filter(item => item.active)
+    .filter(item => !search || [item.item_name, item.additional_notes].some(value => String(value || '').toLowerCase().includes(search)))
+    .sort((a, b) => String(a.item_name || '').localeCompare(String(b.item_name || '')));
+  list.innerHTML = rows.map(item => {
+    const picked = linkCatalogSelection.has(item.id);
+    return '<button type="button" class="dl-suggest-item' + (picked ? ' picked' : '') + '" onclick="pickLinkCatalogItem(\'' + item.id + '\')">'
+      + '<span style="min-width:0; overflow-wrap:anywhere;">' + escapeHtml(item.item_name) + (picked ? ' ✓' : '') + '</span>'
+      + '<small>' + money(item.item_cost) + '</small></button>';
+  }).join('') || '<div class="dl-suggest-empty">No active items in your catalogue.</div>';
+}
+window.renderLinkCatalogPicker = renderLinkCatalogPicker;
+window.pickLinkCatalogItem = function(itemId) {
+  if (linkCatalogSelection.has(itemId)) linkCatalogSelection.delete(itemId);
+  else linkCatalogSelection.set(itemId, 1);
+  renderLinkCatalogSelector();
+  renderLinkCatalogPicker();
+};
+window.openLinkCatalogPicker = function() {
+  if (el('#linkPickerSearch')) el('#linkPickerSearch').value = '';
+  renderLinkCatalogPicker();
+  el('#linkCatalogPicker')?.classList.add('active');
+};
+window.closeLinkCatalogPicker = function() {
+  el('#linkCatalogPicker')?.classList.remove('active');
 };
 window.setLinkCatalogQuantity = function(itemId, value, commit) {
   if (!linkCatalogSelection.has(itemId)) return;
@@ -4039,6 +4128,19 @@ function resetDeliveryLinkDraftForm() {
   renderLinkCatalogSelector();
 }
 window.resetDeliveryLinkDraftForm = resetDeliveryLinkDraftForm;
+window.syncLinkCatalogFields = syncLinkCatalogFields;
+
+window.openDeliveryLinkModal = function() {
+  renderLinkCatalogSelector();
+  el('#deliveryLinkModal')?.classList.add('active');
+};
+window.closeDeliveryLinkModal = function() {
+  el('#deliveryLinkModal')?.classList.remove('active');
+};
+document.addEventListener('click', (event) => {
+  if (event.target && event.target.id === 'deliveryLinkModal') window.closeDeliveryLinkModal();
+  if (!event.target.closest?.('.dl-search-group')) el('#linkCatalogSelector')?.classList.remove('open');
+});
 
 // Shared by both the desktop table row and the mobile card below, so the
 // Copy/WhatsApp/Review/Cancel buttons for a delivery-link draft are built
@@ -4077,7 +4179,27 @@ function deliveryLinkCardHtml(draft) {
   `;
 }
 
+function renderBusinessLinkBox() {
+  const input = el('#bizLinkInput');
+  if (!input) return;
+  const slug = business?.slug || '';
+  const link = slug ? `${window.location.origin}/virtudrop/delivery-form.html?business=${encodeURIComponent(slug)}` : '';
+  input.value = link;
+  const copyBtn = el('#bizLinkCopyBtn');
+  const waBtn = el('#bizLinkWaBtn');
+  if (copyBtn) copyBtn.onclick = async () => {
+    if (!link) return window.vdNotify('No link yet', 'Your business link is not ready yet.', 'info');
+    try { await navigator.clipboard.writeText(link); } catch (_) { input.select(); document.execCommand('copy'); }
+    window.vdNotify('Link copied', 'Your delivery link is copied. Paste it anywhere.', 'success');
+  };
+  if (waBtn) waBtn.onclick = () => {
+    if (!link) return window.vdNotify('No link yet', 'Your business link is not ready yet.', 'info');
+    window.open('https://wa.me/?text=' + encodeURIComponent('Please enter your delivery details here: ' + link), '_blank', 'noopener');
+  };
+}
+
 function renderDeliveryLink() {
+  renderBusinessLinkBox();
   renderLinkCatalogSelector();
   const body = el('#deliveryLinkDraftsBody');
   if (!body) return;
@@ -6046,8 +6168,11 @@ async function createDeliveryLinkDraft(event) {
   event.preventDefault();
   if (!business?.id) return window.vdNotify('Link Not Ready', 'Business account is still loading.', 'warning');
   const selected = selectedLinkCatalogItems();
-  const itemName = el('#linkManualItemName')?.value.trim() || '';
-  const packageAmount = Number(el('#linkPackageAmount')?.value || 0);
+  const manualItem = el('#linkManualItemName')?.value.trim() || '';
+  const manualAmount = Number(el('#linkPackageAmount')?.value || 0);
+  const catalogName = selected.map(entry => entry.item.item_name + (entry.quantity > 1 ? ' x' + entry.quantity : '')).join(', ');
+  const itemName = [catalogName, manualItem].filter(Boolean).join(', ');
+  const packageAmount = (Number.isFinite(manualAmount) ? manualAmount : NaN) + linkCatalogTotal();
   const paymentOption = el('#linkPaymentOption')?.value || '';
   const itemNotes = el('#linkItemNotes')?.value.trim() || null;
   const internalNotes = el('#linkInternalNotes')?.value.trim() || null;
@@ -6083,6 +6208,7 @@ async function createDeliveryLinkDraft(event) {
     if (itemError) window.vdNotify('Link Created, Items Not Saved', itemError.message || 'Catalog item snapshots could not be saved.', 'warning');
   }
   resetDeliveryLinkDraftForm();
+  window.closeDeliveryLinkModal();
   await loadBusinessData();
   window.switchPanel('delivery-link');
   window.vdNotify('Delivery Link Created', 'Link copied to your list. Use Copy to send it to the customer.', 'success');
