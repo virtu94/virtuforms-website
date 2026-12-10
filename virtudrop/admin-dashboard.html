@@ -4779,12 +4779,20 @@
       const finance = driverFinanceFor(driver.id);
       const cashRows = driverUnreconciledCollections(driver.id);
       const cashOwed = cashRows.reduce((sum, order) => sum + driverCollects(order), 0);
-      const batchPay = batchRows.filter(row => row.order_status === 'delivered').reduce((sum, row) => sum + Number(row.driver_delivery_pay || 0), 0);
+      // Pay for the batches ticked: delivered orders plus approved failed-attempt pay on those same orders.
+      const batchOrderIds = new Set(batchRows.map(row => row.id));
+      const batchDeliveryPay = batchRows.filter(row => row.order_status === 'delivered').reduce((sum, row) => sum + Number(row.driver_delivery_pay || 0), 0);
+      const batchFailedPay = (typeof failedClaims === 'undefined' ? [] : failedClaims)
+        .filter(claim => claim.status === 'approved' && claim.driver_id === driver.id && batchOrderIds.has(claim.order_id))
+        .reduce((sum, claim) => sum + Number(claim.pay_amount || 0), 0);
+      const batchPay = batchDeliveryPay + batchFailedPay;
       const otherOpen = allRows.filter(row => !driverRowsInBatch([row], driverView.batch, info).length && !row.order_closed_at && ['awaiting_handover', 'out_for_delivery', 'failed'].includes(driverRowStatus(row))).length;
       const statusTile = (key, label, cls) => `<div class="stat-card ${cls || ''}" onclick="setDriverStatusFilter('${key}')" title="Click to show only these"><div class="stat-label">${label}</div><div class="stat-val">${counts[key]}</div><div class="stat-sub">in this view</div></div>`;
       tiles.innerHTML = `
         <div class="stat-card warn"><div class="stat-label">Cash owed to VirtuDrop</div><div class="stat-val">${moneyFull(cashOwed)}</div><div class="stat-sub">${cashRows.length} order${cashRows.length === 1 ? '' : 's'} not yet reconciled (all batches)</div></div>
-        <div class="stat-card blue"><div class="stat-label">Pay &mdash; selected batches</div><div class="stat-val">${moneyFull(batchPay)}</div><div class="stat-sub">Delivered orders in this view</div></div>
+        <div class="stat-card blue"><div class="stat-label">Pay due now</div><div class="stat-val">${moneyFull(finance?.outstanding_balance || 0)}</div><div class="stat-sub">Earned minus paid (same as Accounts)</div></div>
+        <div class="stat-card blue"><div class="stat-label">Pay &mdash; selected batches</div><div class="stat-val">${moneyFull(batchPay)}</div><div class="stat-sub">Deliveries${batchFailedPay ? ' and failed attempts' : ''} in this view</div></div>
+        <div class="stat-card blue"><div class="stat-label">Pickups &amp; drop-offs</div><div class="stat-val">${moneyFull(finance?.pickup_pay_cycle || 0)}</div><div class="stat-sub">${Number(finance?.pickups_cycle || 0)} done this cycle</div></div>
         <div class="stat-card blue"><div class="stat-label">Pay &mdash; this cycle</div><div class="stat-val">${moneyFull(finance?.earned_cycle || 0)}</div><div class="stat-sub">${finance?.cycle?.cycle_start ? `${finance.cycle.cycle_start} to ${finance.cycle.cycle_end}` : 'Current pay cycle'}</div></div>
         ${statusTile('all', 'Assigned', '')}
         ${statusTile('awaiting_handover', 'Not yet handed over', 'warn')}
@@ -4864,6 +4872,19 @@
         ${doneRows.length ? `<div class="rc-staged">
           <div class="rc-staged-head"><strong>Ticked as handed over <span class="rc-count">${doneRows.length}</span></strong><span class="td-sub">Untick a parcel to move it back to the list above.</span></div>
           <div class="table-wrap"><table>${rowsHead(false)}<tbody>${doneRows.map(driverRowHtml).join('')}</tbody></table></div>
+        </div>` : ''}
+        ${(finance?.recent_pickups || []).length ? `<div class="card" style="margin-top:1rem;">
+          <h3 style="margin:0 0 0.5rem;">Pickups &amp; drop-offs done <span class="td-sub">(${Number(finance.pickups_all_time || 0)} in total, ${moneyFull(finance.pickup_pay_all_time || 0)})</span></h3>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Date</th><th>Order</th><th>Client</th><th>Details</th><th class="nw">Pay</th></tr></thead>
+            <tbody>${finance.recent_pickups.map(item => `<tr>
+              <td class="nw">${item.pay_date ? escapeHtml(new Date(item.pay_date + 'T12:00:00').toLocaleDateString('en-TT')) : '—'}</td>
+              <td class="td-id">${escapeHtml(item.order_number || '—')}</td>
+              <td>${escapeHtml(item.business_name || '—')}</td>
+              <td>${escapeHtml(item.notes || '')}</td>
+              <td class="nw">${moneyFull(item.amount)}</td>
+            </tr>`).join('')}</tbody>
+          </table></div>
         </div>` : ''}`;
       updateDriverHandoverBar();
     }
@@ -9800,9 +9821,14 @@
       panel.querySelectorAll('.zone-card').forEach(card => card.remove());
       const pending = orders.filter(o => {
         if (isCancelledOrder(o)) return false;
+        // Orders where the client (YD Harvest) already set the delivery price and zone
+        // come straight into Zone Confirmation, before the parcel is checked in.
+        const clientPreset = Boolean(o.client_set_zone_id)
+          && (o.zone_status === 'pending' || o.order_status === 'zone_pending')
+          && !['rejected'].includes(o.order_status);
         const needsFirstConfirmation =
           (o.zone_status === 'pending' || o.order_status === 'zone_pending')
-          && ['parcel_received', 'legacy_untracked'].includes(o.parcel_status);
+          && (clientPreset || ['parcel_received', 'legacy_untracked'].includes(o.parcel_status));
         const needsZoneRecovery =
           o.zone_status === 'confirmed'
           && !orderDeliveryZoneCode(o)
@@ -9849,6 +9875,7 @@
                 <label class="bulk-order-check"><input class="zone-confirm-bulk-check" type="checkbox" value="${order.id}" ${zoneConfirmSelection.has(order.id) ? 'checked' : ''} onchange="toggleZoneConfirmBulk('${order.id}', this.checked)"><span class="zone-card-order">${order.order_number}</span></label>
                 <span class="badge badge-pending">Pending</span>
                 <span class="badge badge-confirmed">${rateLabel}</span>
+                ${order.client_set_zone_id ? '<span class="badge badge-confirmed">Price and zone set by client</span>' : ''}
                 ${locationStatusBadge(order)}
               </div>
               <div class="zone-card-client">${clientName(order)} &middot; Customer: ${order.customer_name || '—'} &middot; ${formatPhoneDisplay(order.customer_phone)}${order.backup_phone ? ` &middot; Backup: ${formatPhoneDisplay(order.backup_phone)}` : ''}</div>
@@ -9888,6 +9915,10 @@
             </div>
           </div>
         `);
+        if (order.client_set_zone_id) {
+          const presetSelect = panel.querySelector(`.zone-card[data-order-id="${order.id}"] select.zone-select`);
+          if (presetSelect) { presetSelect.value = order.client_set_zone_id; presetSelect.dataset.userSet = '1'; }
+        }
       });
       applyCachedZoneSuggestions();
       applyZoneConfirmFilter();

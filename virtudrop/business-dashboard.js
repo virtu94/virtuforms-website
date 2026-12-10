@@ -479,7 +479,58 @@ function applyBusinessRate(estimate, rates, sourceText) {
   };
 }
 
-async function estimateDeliveryZone({
+// YD Harvest sets its own delivery price and zone on every order. When both are filled in,
+// the estimate is exactly what they chose, so the estimate box, the order summary and the
+// submitted order all agree. Everyone else keeps the normal automatic estimate.
+function ydPriceZone() {
+  if (!isYdHarvestIdentity(business)) return null;
+  const price = Number(el('#ydDeliveryPrice')?.value);
+  const zoneId = el('#ydDeliveryZone')?.value || '';
+  const zone = (zonesForOrdersFilter || []).find(item => item.id === zoneId);
+  if (!zone || el('#ydDeliveryPrice')?.value === '' || !Number.isFinite(price) || price < 0) return null;
+  return { price: Math.round(price * 100) / 100, zone };
+}
+
+async function estimateDeliveryZone(input) {
+  const preset = ydPriceZone();
+  if (preset) {
+    return {
+      status: 'standard',
+      fee: preset.price,
+      zoneCode: String(preset.zone.code || '').toUpperCase(),
+      zoneName: preset.zone.name || preset.zone.code,
+      region: 'Set by you',
+      matchedArea: '',
+      rateBand: 'override',
+      feeLabel: `$${preset.price.toFixed(2)} TTD`,
+      message: 'Delivery price and zone set by you',
+      label: 'Set by you',
+      debug: { source: 'client_preset', hasCoordinates: true, addressFound: true, zonesLoaded: true }
+    };
+  }
+  return estimateDeliveryZoneBase(input);
+}
+
+window.ydPriceZoneChanged = function() {
+  try { window.updateBizEstimate?.(); } catch (_) { /* estimate refresh is optional */ }
+};
+
+async function setupYdPriceZone() {
+  const block = el('#ydPriceZoneBlock');
+  if (!block) return;
+  const isYd = isYdHarvestIdentity(business);
+  block.style.display = isYd ? '' : 'none';
+  if (!isYd) return;
+  await ensureZonesForOrdersFilter();
+  const select = el('#ydDeliveryZone');
+  if (!select || select.dataset.populated === 'true' || !(zonesForOrdersFilter || []).length) return;
+  const current = select.value;
+  select.innerHTML = '<option value="">Select zone</option>' + zonesForOrdersFilter.map(zone => `<option value="${escapeHtml(zone.id)}">${escapeHtml(zone.name || zone.code)}</option>`).join('');
+  select.value = current;
+  select.dataset.populated = 'true';
+}
+
+async function estimateDeliveryZoneBase({
   businessClientId = null,
   houseNumber = '',
   streetName = '',
@@ -2990,12 +3041,46 @@ window.saveBusinessOrderEdit = async function(orderId) {
   }
 };
 
+// Customer phone to WhatsApp format (Trinidad and Tobago: 1868 + 7 digits). Empty if not usable.
+function whatsappNumberFor(phone) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length === 7) digits = '1868' + digits;
+  else if (digits.length === 10 && digits.startsWith('868')) digits = '1' + digits;
+  return digits.length === 11 && digits.startsWith('1868') ? digits : '';
+}
+
+// Message that opens in the customer's WhatsApp chat after an invoice is generated.
+function invoiceWhatsAppMessage(order, invoiceNumber) {
+  const firstName = String(order.customer_name || 'there').trim().split(/\s+/)[0] || 'there';
+  const packageText = order.external_item_number || customerNotesParts(order).packageText || 'Your order';
+  const link = trackingLink(order);
+  return [
+    `Hi ${firstName}, thank you for your order with ${business?.business_name || 'YD Harvest'}.`,
+    `Please see the attached invoice (${invoiceNumber}) for your order.`,
+    '',
+    `Customer: ${order.customer_name || firstName}`,
+    `Package: ${packageText}`,
+    `Delivery price: ${money(orderDeliveryCost(order))}`,
+    `Order number: ${order.order_number}`,
+    `Tracking number: ${order.order_number}`,
+    link ? `Track your delivery: ${link}` : ''
+  ].filter((line, index, all) => line !== '' || (index > 0 && all[index - 1] !== '')).join('\n');
+}
+
 // Invoices (YD Harvest first): the number comes from the database, the PDF is
 // drawn in the browser from the order. The same order always gets the same number.
 window.generateInvoice = async function(orderId) {
   const order = orders.find(item => item.id === orderId);
   if (!order) return window.vdNotify('Invoice Not Created', 'Order not found.', 'error');
   if (!isYdHarvestIdentity(business)) return window.vdNotify('Invoice Not Created', 'Invoices are not switched on for this business yet.', 'warning');
+
+  // Open the WhatsApp tab straight away (inside the tap) so phone browsers do not block it
+  // later, once the invoice has been made.
+  const waNumber = whatsappNumberFor(order.customer_phone);
+  let waWindow = null;
+  if (waNumber) {
+    try { waWindow = window.open('', '_blank'); } catch (_) { waWindow = null; }
+  }
 
   const button = el('#generateInvoiceBtn');
   const buttonText = button?.textContent;
@@ -3029,8 +3114,16 @@ window.generateInvoice = async function(orderId) {
     const doc = await makeInvoicePdf(invoice);
     const safeName = String(order.customer_name || 'Customer').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     doc.save(`Invoice ${invoice.invoiceNumber} - ${safeName}.pdf`);
-    window.vdNotify('Invoice Ready', `Invoice ${invoice.invoiceNumber} was saved as a PDF.`, 'success');
+    const waUrl = waNumber ? `https://wa.me/${waNumber}?text=${encodeURIComponent(invoiceWhatsAppMessage(order, invoice.invoiceNumber))}` : '';
+    if (waUrl) {
+      if (waWindow && !waWindow.closed) waWindow.location.href = waUrl;
+      else window.location.href = waUrl;
+      window.vdNotify('Invoice Ready', `Invoice ${invoice.invoiceNumber} was saved as a PDF. WhatsApp is opening with the message to the customer. Attach the PDF in the chat before you send.`, 'success');
+    } else {
+      window.vdNotify('Invoice Ready', `Invoice ${invoice.invoiceNumber} was saved as a PDF. This order has no valid customer phone number, so WhatsApp was not opened.`, 'warning');
+    }
   } catch (error) {
+    if (waWindow && !waWindow.closed) waWindow.close();
     console.error('Invoice failed:', error);
     window.vdNotify('Invoice Not Created', error?.message || 'The invoice could not be made. Please try again.', 'error');
   } finally {
@@ -6038,6 +6131,7 @@ function renderAll() {
   renderDashboardSection('Settings', renderSettings);
   renderDashboardSection('Delivery links', renderDeliveryLink);
   renderDashboardSection('Catalog', renderCatalog);
+  renderDashboardSection('YD Harvest price and zone', setupYdPriceZone);
   renderDashboardSection('Order catalog selector', renderOrderCatalogSelector);
   renderDashboardSection('Link catalog selector', renderLinkCatalogSelector);
   updateNotificationBadge();
@@ -6870,6 +6964,14 @@ async function submitBusinessOrder(event) {
     return;
   }
 
+  const ydChoice = ydPriceZone();
+  if (isYdHarvestIdentity(business) && !ydChoice) {
+    window.vdNotify('Check This Order', 'Enter the delivery price and choose the delivery zone.', 'warning');
+    el('#ydDeliveryPrice')?.focus();
+    isSubmittingBusinessOrder = false;
+    return;
+  }
+
   const submitBtn = el('#submitOrderBtn');
   const originalText = submitBtn?.textContent || 'Submit Order';
   const paymentValue = el('#paymentType')?.value || '';
@@ -6920,7 +7022,8 @@ async function submitBusinessOrder(event) {
     pickup_longitude: pickupRequired && pickupHasGps ? Number(el('#pickupLongitude')?.value) : null,
     pickup_window: pickupRequired ? el('#pickupWindow')?.value.trim() : null,
     pickup_instructions: pickupRequired ? el('#pickupInstructions')?.value.trim() : null,
-    customer_notes: [`Package: ${packageDescription}`, specialNotes].filter(Boolean).join('\n') || null
+    customer_notes: [`Package: ${packageDescription}`, specialNotes].filter(Boolean).join('\n') || null,
+    ...(ydChoice ? { client_zone_id: ydChoice.zone.id, client_delivery_fee: ydChoice.price } : {})
   };
 
   const validationError = validateOrderForm(requestData, {
