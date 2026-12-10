@@ -806,8 +806,8 @@
     .order-more-details { margin-top: 0.9rem; }
     /* Compact order card: fits one screen without scrolling. dvh is the
        height actually visible on a phone, with the browser bars showing. */
-    .modal.order-detail-modal { padding: 0.9rem 1.1rem; max-height: calc(100vh - 1rem); max-height: calc(100dvh - 1rem); }
-    .order-detail-modal .order-detail-divider { margin: 0.55rem 0; }
+    .modal.order-detail-modal { padding: 0.45rem 1.1rem 0.9rem; max-height: calc(100vh - 0.5rem); max-height: calc(100dvh - 0.5rem); }
+    .order-detail-modal .order-detail-divider { margin: 0.4rem 0; }
     .order-detail-modal .order-detail-ordernum2 { margin-top: 0.1rem; }
     .order-detail-modal .order-detail-line-row { margin-bottom: 0.3rem; }
     .order-detail-modal .order-items-section { margin: 0; }
@@ -818,9 +818,9 @@
     .order-detail-modal .order-item-qty { margin-top: 0.05rem; }
     .order-detail-modal .order-amount-rows-flat { gap: 0.15rem; margin: 0.5rem 0 0; }
     .order-detail-modal .order-pays-highlight { padding: 0.45rem 0.9rem; margin-top: 0.35rem; }
-    .order-detail-modal .order-detail-twocol { margin: 0.55rem 0; }
+    .order-detail-modal .order-detail-twocol { margin: 0.4rem 0; }
     .order-detail-modal .order-detail-tracking,
-    .order-detail-modal .order-more-details { margin-top: 0.55rem; }
+    .order-detail-modal .order-more-details { margin-top: 0.4rem; }
     .order-detail-modal .order-track-status { margin-top: 0.15rem; }
     .order-detail-modal .business-track-message { margin-top: 0.15rem; }
     .order-detail-modal .business-track-details { margin-top: 0.45rem; }
@@ -830,7 +830,7 @@
     /* Order card buttons: two columns, tight top and bottom so the card keeps its height. */
     .order-detail-modal .order-action-grid { display: flex; flex-wrap: nowrap; gap: 0.3rem; margin-top: 0.3rem; }
     .order-detail-modal .order-action-grid .order-action-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
-    .order-detail-modal .order-action-grid .order-action-col .btn { width: 100%; flex: none; justify-content: center; padding: 0.12rem 0.15rem; line-height: 1.15; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .order-detail-modal .order-action-grid .order-action-col .btn { width: 100%; flex: none; justify-content: center; padding: 0.45rem 0.15rem; line-height: 1.15; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .btn-outline { background: #ffffff; color: #1F8F52; border-color: #1F8F52; }
     .btn-outline:hover { background: #F1F7F3; border-color: #176B42; color: #176B42; }
     body.dark-mode .btn-outline { background: transparent; color: #6FD39A; border-color: #1F8F52; }
@@ -3285,6 +3285,6 @@
 
 <script src="vd-modal.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script type="module" src="business-dashboard.js?v=20261209-invoice"></script>
+  <script type="module" src="business-dashboard.js?v=20261209-invoice2"></script>
 </body>
 </html>
