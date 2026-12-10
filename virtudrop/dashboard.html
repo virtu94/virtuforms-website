@@ -251,11 +251,11 @@
       .ov-title svg { display: none; }
       .ov-title { font-size: 0.88rem; }
       .ov-card .card-title-row { margin-bottom: 0; }
-      .ov-table thead { display: none; }
+      #panel-overview .ov-table thead { display: none; }
       .ov-table td { padding: 0.3rem 0.35rem; font-size: 0.8rem; }
-      .ov-table td:last-child:not(:nth-child(4)):not(:nth-child(3)) { display: none; }
+      #panel-overview .ov-table td:last-child:not(:nth-child(4)):not(:nth-child(3)) { display: none; }
       #ovAttnList .ov-table td:nth-child(4) { display: none; }
-      .ov-table tbody tr:nth-child(n+3) { display: none; }
+      #panel-overview .ov-table tbody tr:nth-child(n+3) { display: none; }
       .card.ov-links-card { padding: 0.3rem 0.5rem; }
       .ov-links-title, .ov-links-text { display: none; }
       .ov-links-btns { flex-wrap: nowrap; gap: 0.4rem; }
@@ -265,13 +265,56 @@
       .card.ov-card { padding: 0.35rem 0.7rem; }
       .ov-cod-row { padding: 0.2rem 0.4rem; }
       .ov-cod-row.highlight { margin-top: 0.1rem; }
-      .ov-table td { padding: 0.12rem 0.35rem; }
+      #panel-overview .ov-table td { padding: 0.12rem 0.35rem; }
       .ov-cod-row { padding: 0.12rem 0.4rem !important; }
       .card.ov-card { padding: 0.3rem 0.7rem; }
       .view-all-link { font-size: 0.75rem; }
       .ov-grid, .ov-col { gap: 0.4rem; }
       .stats-grid.ov-stats { gap: 0.4rem; margin-bottom: 0.4rem; }
     }
+    /* Compact list pages (Delivery Exceptions, Order History) */
+    #panel-history .section-heading { border-left: 6px solid #1F8F52; padding-left: 0.8rem; font-size: 1.4rem; line-height: 1.15; margin-bottom: 0.6rem; }
+    .card.list-card { padding: 0.7rem 0.9rem; }
+    .list-toolbar { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.5rem; }
+    #ordersToolbar .orders-filter { width: 150px; max-width: none; padding: 0.45rem 2rem 0.45rem 0.7rem; font-size: 0.85rem; }
+    #ordersToolbar .orders-filter-clear { padding: 0.2rem; }
+    @media (max-width: 768px) { #ordersToolbar .orders-filter { flex: 1 1 100px; width: auto; } #panel-active > .order-cards { display: none !important; } }
+    .cat-add-btn { padding: 0.45rem 0.9rem; font-size: 0.85rem; white-space: nowrap; }
+    .cat-name { display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-weight: 700; }
+    .cat-status { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.74rem; font-weight: 500; color: #6a6a6a; }
+    .cat-bulk { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.6rem; font-size: 0.82rem; }
+    .cat-bulk-title { font-weight: 700; margin-right: 0.3rem; }
+    .cat-bulk-btn { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+    .cat-bulk-note { color: #6a6a6a; font-size: 0.76rem; }
+    #panel-history > .order-cards { display: none !important; }
+    @media (max-width: 768px) { .cat-bulk-note { display: none; } }    .list-toolbar .list-search { flex: 1 1 220px; min-width: 0; padding: 0.45rem 0.8rem; }
+    .list-toolbar .list-select { width: 150px; padding: 0.45rem 0.7rem; font-size: 0.85rem; }
+    .list-pager { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding-top: 0.5rem; font-size: 0.82rem; color: #6a6a6a; }
+    .list-pager:empty { display: none; }
+    .pg-btns { display: flex; gap: 0.3rem; }
+    .pg-btn { min-width: 30px; height: 30px; border: 1.5px solid #d8e6de; background: #fff; border-radius: 8px; font-weight: 600; cursor: pointer; color: #1F8F52; }
+    .pg-btn.active { background: #1F8F52; color: #fff; border-color: #1F8F52; }
+    .pg-btn:disabled { opacity: 0.4; cursor: default; }
+    .list-note { font-size: 0.78rem; color: #6a6a6a; margin-top: 0.5rem; }
+    .ex-pill { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 8px; font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+    .ex-pill.no_answer { background: #FFF1D6; color: #9A6212; }
+    .ex-pill.rescheduled { background: #E3EEFF; color: #2F5DA8; }
+    .ex-pill.cancelled { background: #FDE3E0; color: #B3322A; }
+    .ex-pill.address_issue { background: #E6F0FB; color: #2A5C9A; }
+    .ex-pill.other { background: #EEE; color: #555; }
+    .ov-view { border: 1.5px solid #1F8F52; color: #1F8F52; background: #fff; border-radius: 8px; padding: 0.2rem 0.7rem; font-weight: 600; font-size: 0.8rem; cursor: pointer; }
+    .rd-order { font-weight: 700; color: #122C2A; margin-bottom: 0.5rem; }
+    .rd-notice { padding: 0.6rem 0.8rem; border-radius: 10px; font-size: 0.88rem; line-height: 1.45; margin-bottom: 0.7rem; }
+    .rd-notice.fee { background: #FFF4E0; border: 1.5px solid #F0CF8E; color: #7A4F0A; }
+    .rd-notice.nofee { background: #E8F3EC; border: 1.5px solid #BFE0CB; color: #17603A; }
+    .ov-redeliver { border: none; background: #1F8F52; color: #fff; border-radius: 8px; padding: 0.22rem 0.7rem; font-weight: 600; font-size: 0.8rem; cursor: pointer; }
+    .ex-requested { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 8px; background: #E3EEFF; color: #2F5DA8; font-size: 0.74rem; font-weight: 600; }
+    body.dark-mode .rd-order { color: #fff; }
+    @media (max-width: 520px) { .ov-redeliver, .ov-view { padding: 0.2rem 0.45rem; font-size: 0.74rem; } .ex-requested { font-size: 0.68rem; padding: 0.1rem 0.35rem; } }
+    .ex-pill-sm { display: none; margin-top: 2px; }
+    .ex-next { color: #6a6a6a; font-size: 0.8rem; }
+    body.dark-mode .list-pager { color: #b8c8c4; } body.dark-mode .pg-btn { background: #0f2420; border-color: #1f4a40; }
+    @media (max-width: 768px) { .ex-pill-sm { display: block; } #ordersExceptionsView .list-note { display: none; } .ex-hide-sm { display: none; } .list-toolbar .list-select { flex: 1 1 100px; width: auto; } }
     .dl-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
     .dl-head .section-heading { margin-bottom: 0; }
     #deliveryLinkDraftForm { display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.8rem; }
@@ -2007,10 +2050,7 @@
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10l2 4v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7z"></path><path d="M9 7V5h6v2"></path><path d="M12 11v5"></path><path d="M10 13h4"></path></svg></span> COD Records
       <span class="nav-badge" style="display:none;">0</span>
     </button>
-    <button class="nav-item" data-panel="failed">
-      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6"></path><path d="m15 9-6 6"></path></svg></span> Delivery Exceptions
-      <span class="nav-badge" style="display:none;">0</span>
-    </button>
+
     <button class="nav-item" data-panel="notifications">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg></span> Notifications
       <span class="nav-badge">0</span>
@@ -2495,43 +2535,34 @@
         <div class="section-sub">Manage the items and package values your business uses for delivery orders.</div>
       </div>
 
-      <div style="display:flex; justify-content:flex-end; margin-bottom:1rem;">
-        <button type="button" class="btn btn-primary" onclick="openCatalogAddModal()">+ Add Item</button>
-      </div>
-
-      <div class="history-search-row">
-        <input class="input" id="catalogSearch" type="search" placeholder="Search products..." oninput="renderCatalog()" />
-      </div>
-      <div class="history-filters-row">
-        <select class="input history-filter" id="catalogStatusFilter" onchange="renderCatalog()">
-          <option value="active">Status: Active</option>
-          <option value="all">Status: All</option>
-          <option value="inactive">Status: Inactive</option>
-        </select>
-        <select class="input history-filter" id="catalogSortFilter" onchange="renderCatalog()">
-          <option value="name_asc">Sort: Name A-Z</option>
-          <option value="price_asc">Sort: Price Low-High</option>
-          <option value="price_desc">Sort: Price High-Low</option>
-        </select>
-      </div>
-
-      <div class="catalog-items-list" id="catalogItemsList"></div>
-
-      <div class="notice-box">
-        <strong>Inactive items are hidden from customers</strong> when they're selecting items, but remain in your catalog for future use.
-      </div>
-
-      <div class="card" style="margin-top:1.2rem;">
-        <div class="card-title" style="margin-bottom:0.9rem;">Bulk Import / Export</div>
-        <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
-          <button type="button" class="btn" style="padding:0.75rem 1.1rem; font-size:0.88rem; background:#122C2A; border-color:#122C2A; color:#ffffff;" onclick="downloadCatalogTemplate()">Download Template</button>
-          <button type="button" class="btn" style="padding:0.75rem 1.1rem; font-size:0.88rem; background:#122C2A; border-color:#122C2A; color:#ffffff;" onclick="openCatalogUpload()">Import from CSV</button>
-          <button type="button" class="btn btn-primary" style="padding:0.75rem 1.1rem; font-size:0.88rem;" onclick="exportCatalogCsv()">Export Catalog</button>
-          <input id="catalogUploadInput" type="file" accept=".csv,text/csv" style="display:none;" />
+      <div class="card list-card" id="catalogListCard">
+        <div class="list-toolbar">
+          <input class="input list-search" id="catalogSearch" type="search" placeholder="Search products..." oninput="renderCatalog()" />
+          <select class="input list-select" id="catalogStatusFilter" onchange="renderCatalog()">
+            <option value="active">Status: Active</option>
+            <option value="all">Status: All</option>
+            <option value="inactive">Status: Inactive</option>
+          </select>
+          <select class="input list-select" id="catalogSortFilter" onchange="renderCatalog()">
+            <option value="name_asc">Sort: Name A-Z</option>
+            <option value="price_asc">Sort: Price Low-High</option>
+            <option value="price_desc">Sort: Price High-Low</option>
+          </select>
+          <button type="button" class="btn btn-primary cat-add-btn" onclick="openCatalogAddModal()">+ Add Item</button>
         </div>
+        <div id="catalogItemsList"></div>
+        <div class="list-pager" id="catalogPager"></div>
+      </div>
+
+      <div class="cat-bulk">
+        <span class="cat-bulk-title">Bulk Import / Export</span>
+        <button type="button" class="btn cat-bulk-btn" style="background:#122C2A; border-color:#122C2A; color:#ffffff;" onclick="downloadCatalogTemplate()">Download Template</button>
+        <button type="button" class="btn cat-bulk-btn" style="background:#122C2A; border-color:#122C2A; color:#ffffff;" onclick="openCatalogUpload()">Import from CSV</button>
+        <button type="button" class="btn btn-primary cat-bulk-btn" onclick="exportCatalogCsv()">Export Catalog</button>
+        <input id="catalogUploadInput" type="file" accept=".csv,text/csv" style="display:none;" />
+        <span class="cat-bulk-note">Inactive items are hidden from customers but stay in your catalog.</span>
       </div>
     </div>
-
     <!-- MY DELIVERY LINK -->
     <div class="panel" id="panel-delivery-link">
       <div class="dl-head">
@@ -2644,6 +2675,42 @@
       </div>
     </div>
 
+    <!-- Request redelivery pop-up -->
+    <div class="modal-overlay" id="redeliveryRequestModal">
+      <div class="modal dl-modal" style="max-width:460px; text-align:left;">
+        <div class="dl-modal-head"><h3 style="margin:0; font-size:1.2rem;">Request Redelivery</h3><button type="button" class="dl-modal-x" onclick="closeRedeliveryRequest()" aria-label="Close">&times;</button></div>
+        <div id="rdOrderLine" class="rd-order"></div>
+        <div id="rdFeeNotice" class="rd-notice"></div>
+        <div id="rdPayWrap">
+          <div class="form-group" style="margin-bottom:0.5rem;">
+            <label for="rdPayer">Who pays the redelivery fee?</label>
+            <select class="input" id="rdPayer" onchange="syncRedeliverySettlementChoice()">
+              <option value="customer">Customer</option>
+              <option value="client">My business</option>
+            </select>
+          </div>
+          <div class="form-group" id="rdSettlementWrap" style="margin-bottom:0.5rem; display:none;">
+            <label for="rdSettlement">How will your business pay it?</label>
+            <select class="input" id="rdSettlement">
+              <option value="deduct_from_remittance">Deduct from my payout</option>
+              <option value="pay_separately">Pay separately</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:0.5rem;">
+          <label for="rdDate">Preferred date <span>(optional)</span></label>
+          <input class="input" type="date" id="rdDate" />
+        </div>
+        <div class="form-group" style="margin-bottom:0.5rem;">
+          <label for="rdNote">Note for VirtuDrop <span>(optional)</span></label>
+          <textarea class="input" id="rdNote" rows="2" maxlength="300" placeholder="e.g. Customer says call before arriving" style="height:56px; resize:none;"></textarea>
+        </div>
+        <div class="form-actions" style="justify-content:flex-end; margin-top:0.6rem;">
+          <button type="button" class="btn btn-ghost" onclick="closeRedeliveryRequest()">Cancel</button>
+          <button type="button" class="btn btn-primary" id="rdSubmit" onclick="submitRedeliveryRequest()">Request Redelivery</button>
+        </div>
+      </div>
+    </div>
     <!-- Small catalogue window -->
     <div class="modal-overlay" id="linkCatalogPicker" style="z-index:510;">
       <div class="modal" style="max-width:420px; text-align:left; padding:1.1rem 1.2rem;">
@@ -2856,62 +2923,6 @@
       </div>
     </div>
 
-    <!-- DELIVERY EXCEPTIONS -->
-    <div class="panel" id="panel-failed">
-      <div class="section-heading">
-        Delivery Exceptions
-        <div class="section-sub">Orders that couldn't be delivered, and what VirtuDrop is doing next.</div>
-      </div>
-
-      <div class="exception-tabs" id="exceptionTabs">
-        <button type="button" class="exception-tab active" data-exception-tab="all">All <span class="exception-tab-count" id="exceptionTabCountAll">0</span></button>
-        <button type="button" class="exception-tab" data-exception-tab="no_answer">No Answer <span class="exception-tab-count" id="exceptionTabCountNoAnswer">0</span></button>
-        <button type="button" class="exception-tab" data-exception-tab="rescheduled">Rescheduled <span class="exception-tab-count" id="exceptionTabCountRescheduled">0</span></button>
-        <button type="button" class="exception-tab" data-exception-tab="cancelled">Refused / Cancelled <span class="exception-tab-count" id="exceptionTabCountCancelled">0</span></button>
-        <button type="button" class="exception-tab" data-exception-tab="address_issue">Address Issue <span class="exception-tab-count" id="exceptionTabCountAddressIssue">0</span></button>
-      </div>
-
-      <div class="history-search-row">
-        <input class="input" type="text" id="exceptionSearch" placeholder="Search by order #, customer, phone or area..." />
-      </div>
-      <div class="history-filters-row">
-        <select class="input history-filter" id="exceptionFilterDate">
-          <option value="">All time</option>
-          <option value="today">Today</option>
-          <option value="7d">Last 7 days</option>
-          <option value="30d">Last 30 days</option>
-          <option value="month">This month</option>
-        </select>
-        <button type="button" class="history-filter-clear" id="exceptionFilterClear">Clear filters</button>
-      </div>
-
-      <div class="card desktop-only">
-        <div style="overflow-x:auto;">
-          <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
-            <thead>
-              <tr>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Order ID</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Customer</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Area</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Item</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Attempt Date</th>
-                <th style="text-align:center; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">Status</th>
-                <th style="text-align:left; padding:0.8rem 1rem; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#6a6a6a; border-bottom:2px solid #f0f0f0;">What Happens Next</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td colspan="7" style="padding:1rem; color:#6a6a6a;">Loading delivery exceptions...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <div class="mobile-only order-cards"></div>
-
-      <div class="notice-box">
-        <strong>Redelivery requires a new delivery fee.</strong> Contact VirtuDrop to confirm next steps for failed deliveries.
-      </div>
-    </div>
-
     <!-- ORDERS (ACTIVE / COMPLETED / EXCEPTIONS / ALL) -->
     <div class="panel" id="panel-active">
       <div class="section-heading">
@@ -2926,11 +2937,12 @@
         <button type="button" class="orders-tab" data-order-tab="all">All</button>
       </div>
 
-      <div class="orders-search-row">
+      <div class="card list-card" id="ordersListCard">
+        <div class="list-toolbar" id="ordersToolbar">
+      <div class="orders-search-row" style="flex:1 1 220px; min-width:0; margin:0;">
         <input class="input" type="text" id="ordersSearch" placeholder="Search order, customer, phone or area...">
       </div>
-
-      <div class="orders-filters-row">
+      <div class="orders-filters-row" style="display:contents;">
         <select class="input orders-filter" id="ordersFilterStatus">
           <option value="">Status</option>
           <option value="zone_pending">Pending Zone</option>
@@ -2962,8 +2974,46 @@
         </select>
         <button type="button" class="orders-filter-clear" id="ordersFilterClear">Clear</button>
       </div>
+        </div>
+        <div id="ordersList"></div>
+        <div class="list-pager" id="ordersPager"></div>
+      </div>
 
-      <div class="card desktop-only">
+      <div id="ordersExceptionsView" style="display:none;">
+      <div class="exception-tabs" id="exceptionTabs" style="display:none;">
+        <button type="button" class="exception-tab active" data-exception-tab="all">All <span class="exception-tab-count" id="exceptionTabCountAll">0</span></button>
+        <button type="button" class="exception-tab" data-exception-tab="no_answer">No Answer <span class="exception-tab-count" id="exceptionTabCountNoAnswer">0</span></button>
+        <button type="button" class="exception-tab" data-exception-tab="rescheduled">Rescheduled <span class="exception-tab-count" id="exceptionTabCountRescheduled">0</span></button>
+        <button type="button" class="exception-tab" data-exception-tab="cancelled">Refused / Cancelled <span class="exception-tab-count" id="exceptionTabCountCancelled">0</span></button>
+        <button type="button" class="exception-tab" data-exception-tab="address_issue">Address Issue <span class="exception-tab-count" id="exceptionTabCountAddressIssue">0</span></button>
+      </div>
+
+      <div class="card list-card">
+        <div class="list-toolbar">
+          <input class="input list-search" type="text" id="exceptionSearch" placeholder="Search by order, name or phone..." />
+          <select class="input list-select" id="exceptionReason">
+            <option value="all">All Reasons</option>
+            <option value="no_answer">No Answer</option>
+            <option value="rescheduled">Rescheduled</option>
+            <option value="cancelled">Refused / Cancelled</option>
+            <option value="address_issue">Address Issue</option>
+          </select>
+          <select class="input list-select" id="exceptionFilterDate">
+            <option value="">All time</option>
+            <option value="today">Today</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+            <option value="month">This month</option>
+          </select>
+          <button type="button" class="history-filter-clear" id="exceptionFilterClear">Clear</button>
+        </div>
+        <div id="exceptionList"><p class="ov-empty">Loading delivery exceptions...</p></div>
+        <div class="list-pager" id="exceptionPager"></div>
+      </div>
+      <div class="list-note">Redelivery requires a new delivery fee. Contact VirtuDrop to confirm next steps for failed deliveries.</div>
+      </div>
+
+      <div class="card desktop-only" style="display:none !important;">
         <div class="table-wrap">
           <table>
             <thead>
@@ -3082,7 +3132,8 @@
         </div>
         <div class="section-sub" id="historyBusinessReportSummary" style="margin-top:0.9rem;">Exports use the selected period and include only your business data.</div>
       </div>
-      <div class="card desktop-only">
+      <div class="card list-card" id="historyListCard"><div id="historyList"><p class="ov-empty">Loading order history...</p></div></div>
+      <div class="card desktop-only" style="display:none !important;">
         <div class="table-wrap">
           <table>
             <thead>
@@ -3660,6 +3711,6 @@
 
 <script src="vd-modal.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script type="module" src="business-dashboard.js?v=20261210-overview3"></script>
+  <script type="module" src="business-dashboard.js?v=20261210-redeliver4"></script>
 </body>
 </html>

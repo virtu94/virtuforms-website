@@ -9721,6 +9721,80 @@
       applyZoneConfirmFilter();
     }
 
+    // Client redelivery requests, shown at the top of Zone Confirmation with the
+    // redelivery fee ready to confirm: no fee for No Answer / Rescheduled, the
+    // confirmed delivery fee for a failed attempt. Scheduling uses the same
+    // admin_schedule_order_redelivery function as the Return Decisions screen.
+    function renderRedeliveryRequestCards(panel, requests) {
+      requests.forEach(order => {
+        const fee = Number(order.redelivery_request_fee || 0);
+        const atHub = ['returned_to_hub', 'held_for_client_instructions'].includes(order.parcel_status);
+        const preferred = order.redelivery_request_date || new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+        const payer = order.redelivery_fee_payer === 'client' ? 'client' : 'customer';
+        const feeReason = fee > 0
+          ? 'Failed delivery attempt: the confirmed delivery fee applies. The client was told about this fee.'
+          : 'No Answer / Rescheduled: no redelivery fee.';
+        panel.insertAdjacentHTML('afterbegin', `
+          <div class="zone-card redelivery-card" data-redelivery-id="${order.id}" style="border-left:4px solid #1F8F52;">
+            <div>
+              <div style="display:flex; gap:0.8rem; align-items:center; margin-bottom:0.4rem; flex-wrap:wrap;">
+                <span class="zone-card-order">${escapeHtml(order.order_number)}</span>
+                <span class="badge badge-confirmed">Redelivery requested</span>
+                ${atHub ? '' : '<span class="badge badge-pending">Parcel not back at hub yet</span>'}
+              </div>
+              <div class="zone-card-client">${escapeHtml(clientName(order))} &middot; Customer: ${escapeHtml(order.customer_name || '—')} &middot; ${formatPhoneDisplay(order.customer_phone)}</div>
+              <div class="zone-card-address">${escapeHtml(orderLabelAddress(order))}</div>
+              <div style="margin-top:0.55rem; display:flex; gap:0.8rem; flex-wrap:wrap; font-size:0.8rem; color:var(--grey);">
+                <span><strong>Requested:</strong> ${escapeHtml(new Date(order.redelivery_requested_at || order.updated_at).toLocaleDateString())}</span>
+                <span><strong>Preferred date:</strong> ${order.redelivery_request_date ? escapeHtml(order.redelivery_request_date) : 'None given'}</span>
+                <span><strong>Confirmed delivery fee:</strong> ${moneyFull(order.delivery_fee)}</span>
+              </div>
+              ${order.redelivery_request_note ? `<div style="margin-top:0.4rem; font-size:0.82rem;"><strong>Client note:</strong> ${escapeHtml(order.redelivery_request_note)}</div>` : ''}
+              <div style="margin-top:0.4rem; font-size:0.78rem; color:var(--grey);">${feeReason}</div>
+            </div>
+            <div class="zone-card-actions">
+              <input class="zone-select" type="date" data-rd="date" min="${new Date().toISOString().slice(0, 10)}" value="${escapeHtml(preferred)}" title="Redelivery date" />
+              <input class="zone-select" type="number" min="0" step="0.01" data-rd="fee" value="${fee.toFixed(2)}" title="Redelivery fee" />
+              <select class="zone-select" data-rd="payer" onchange="this.closest('.redelivery-card').querySelector('[data-rd=settle]').style.display = this.value === 'client' ? '' : 'none'">
+                <option value="customer" ${payer === 'customer' ? 'selected' : ''}>Customer pays</option>
+                <option value="client" ${payer === 'client' ? 'selected' : ''}>Business pays</option>
+              </select>
+              <select class="zone-select" data-rd="settle" style="${payer === 'client' ? '' : 'display:none;'}">
+                <option value="deduct_from_remittance" ${order.redelivery_fee_settlement !== 'pay_separately' ? 'selected' : ''}>Deduct from remittance</option>
+                <option value="pay_separately" ${order.redelivery_fee_settlement === 'pay_separately' ? 'selected' : ''}>Pay separately</option>
+              </select>
+              <button class="btn btn-primary btn-sm" onclick="scheduleRedeliveryRequest('${order.id}')">Schedule Redelivery</button>
+              <button class="btn btn-ghost btn-sm" onclick="whatsappClient('${order.id}')">💬 WhatsApp Client</button>
+            </div>
+          </div>
+        `);
+      });
+    }
+
+    window.scheduleRedeliveryRequest = function(orderId) {
+      const card = document.querySelector(`.redelivery-card[data-redelivery-id="${orderId}"]`);
+      const order = orders.find(o => o.id === orderId);
+      if (!card || !order) return showToast('Could not find this order. Refresh with Ctrl + F5, then try again.');
+      const date = card.querySelector('[data-rd=date]').value;
+      const fee = Number(card.querySelector('[data-rd=fee]').value || 0);
+      const payer = card.querySelector('[data-rd=payer]').value;
+      const settlement = payer === 'client' ? card.querySelector('[data-rd=settle]').value : null;
+      if (!date) return showToast('Choose the redelivery date.');
+      if (!Number.isFinite(fee) || fee < 0) return showToast('Enter a valid redelivery fee.');
+      showModal('Schedule Redelivery', `Schedule ${order.order_number} for ${date} with a redelivery fee of ${moneyFull(fee)} (${payer === 'client' ? 'business pays' : 'customer pays'})?`, async () => {
+        try {
+          const { error } = await supabase.rpc('admin_schedule_order_redelivery', {
+            p_order_id: orderId, p_delivery_date: date, p_fee: fee, p_payer: payer, p_settlement: settlement, p_notes: order.redelivery_request_note || null
+          });
+          if (error) throw error;
+          showToast(`${order.order_number} scheduled for redelivery.`);
+          await softRefresh();
+        } catch (error) {
+          window.vdNotify('Redelivery Not Scheduled', error.message || 'Could not schedule redelivery.', 'error');
+        }
+      });
+    };
+
     function renderZoneConfirm() {
       const panel = document.getElementById('panel-zone-confirm');
       panel.querySelectorAll('.zone-card').forEach(card => card.remove());
@@ -9737,8 +9811,11 @@
       });
 
       zoneConfirmVisibleIds = pending.map(order => order.id);
+      panel.querySelectorAll('.redelivery-card').forEach(card => card.remove());
+      const redeliveryRequests = orders.filter(o => o.redelivery_request_status === 'requested' && o.redelivery_status !== 'scheduled' && !isCancelledOrder(o));
+      renderRedeliveryRequestCards(panel, redeliveryRequests);
       if (!pending.length) {
-        panel.insertAdjacentHTML('beforeend', '<div class="card" data-live-empty="true"><p>No orders are waiting for zone confirmation.</p></div>');
+        if (!redeliveryRequests.length) panel.insertAdjacentHTML('beforeend', '<div class="card" data-live-empty="true"><p>No orders are waiting for zone confirmation.</p></div>');
         applyZoneConfirmFilter();
         return;
       }

@@ -1193,7 +1193,6 @@ const panelTitles = {
   active: 'Orders',
   history: 'Order History',
   'cod-records': 'COD Records',
-  failed: 'Delivery Exceptions',
   notifications: 'Notifications',
   reports: 'Reports',
   scanner: 'Scanner',
@@ -1320,7 +1319,7 @@ let historyTab = 'all';
 let historySearchText = '';
 let historyFilterDateFrom = '';
 let historyFilterDateTo = '';
-const HISTORY_PAGE_SIZE = 10;
+const HISTORY_PAGE_SIZE = 40;
 let historyVisibleCount = HISTORY_PAGE_SIZE;
 
 function baseHistoryOrders() {
@@ -1488,6 +1487,7 @@ function exceptionNextStepsText(order) {
     const label = order.order_status === 'cancelled' ? 'Cancelled' : 'Rejected';
     return order.rejection_reason ? `${label} — ${order.rejection_reason}` : `${label}. Contact VirtuDrop for details.`;
   }
+  if (order.redelivery_request_status === 'requested') return order.redelivery_request_date ? `Redelivery requested for ${formatDate(order.redelivery_request_date)}. VirtuDrop will confirm.` : 'Redelivery requested. VirtuDrop will confirm the date.';
   if (order.redelivery_scheduled_at) return `Second attempt scheduled ${formatDate(order.redelivery_scheduled_at)}.`;
   if (order.redelivery_requested_date) return `Customer requested ${formatDate(order.redelivery_requested_date)}.`;
   if (order.delivery_outcome_notes) return order.delivery_outcome_notes;
@@ -3248,10 +3248,14 @@ function renderOverview() {
   setText('#ovCodCollected', money(codSum(['awaiting', 'reconciled', 'disputed'])));
   setText('#ovCodRemitted', money(codSum(['remitted'])));
 }
+let ordersPage = 1;
+let ordersLastKey = '';
+window.goToOrdersPage = function(page) { ordersPage = page; renderActive(); };
+
 function renderActive() {
   const activeCount = orders.filter(order => activeStatuses.includes(order.order_status)).length;
   const completedCount = orders.filter(order => order.order_status === 'delivered').length;
-  const exceptionsCount = orders.filter(order => failedStatuses.includes(order.order_status)).length;
+  const exceptionsCount = baseExceptionOrders().length;
 
   setText('#ordersTabCountActive', activeCount > 9 ? '9+' : activeCount);
   setText('#ordersTabCountCompleted', completedCount > 99 ? '99+' : completedCount);
@@ -3264,6 +3268,22 @@ function renderActive() {
     });
   }
 
+  // Exceptions tab: show the exceptions list (search, reason, redeliver) instead of the orders table.
+  const showExceptions = ordersTab === 'exceptions';
+  const exView = el('#ordersExceptionsView');
+  if (exView) exView.style.display = showExceptions ? '' : 'none';
+  ['#ordersListCard'].forEach(selector => {
+    const node = el(selector);
+    if (node) node.style.display = showExceptions ? 'none' : '';
+  });
+  if (showExceptions) {
+    setText('#panel-active .section-sub', exceptionsCount + ' exception order' + (exceptionsCount === 1 ? '' : 's') + '.');
+    renderFailed();
+    const badgeEx = el('[data-panel="active"] .nav-badge');
+    if (badgeEx) { badgeEx.textContent = activeCount > 9 ? '9+' : activeCount; badgeEx.style.display = activeCount > 0 ? 'flex' : 'none'; }
+    return;
+  }
+
   const filtered = filteredOrdersForOrdersPanel();
   const filtersActive = Boolean(ordersSearchText || ordersFilterStatus || ordersFilterZone || ordersFilterDate || ordersFilterPayment);
   const tabNoun = { active: 'active order', completed: 'completed order', exceptions: 'exception order', all: 'order' }[ordersTab] || 'order';
@@ -3271,11 +3291,30 @@ function renderActive() {
   setText('#panel-active .section-sub', `${filtered.length} ${tabNoun}${filtered.length === 1 ? '' : 's'}${attentionNote ? `${attentionNote}. Press Clear to see all` : filtersActive ? ' matching your filters' : ''}.`);
 
   const emptyMessage = filtersActive ? 'No orders match your current filters.' : `No ${ordersTab === 'all' ? '' : ordersTab + ' '}orders yet.`;
-  const tbody = el('#panel-active table tbody');
-  if (tbody) tbody.innerHTML = filtered.length ? filtered.map(order => orderTableRow(order)).join('') : emptyRow(7, emptyMessage);
-  const cards = el('#panel-active .order-cards');
-  if (cards) cards.innerHTML = filtered.length ? filtered.map(orderCard).join('') : `<p style="color:#6a6a6a;">${escapeHtml(emptyMessage)}</p>`;
-
+  const ordersKey = [ordersTab, ordersSearchText, ordersFilterStatus, ordersFilterZone, ordersFilterDate, ordersFilterPayment, ordersAttention].join('|');
+  if (ordersKey !== ordersLastKey) { ordersLastKey = ordersKey; ordersPage = 1; }
+  const ordersSize = window.innerWidth <= 768 ? listPageSize(500, 54) : listPageSize(450);
+  const ordersPages = Math.max(1, Math.ceil(filtered.length / ordersSize));
+  ordersPage = Math.min(Math.max(ordersPage, 1), ordersPages);
+  const ordersSlice = filtered.slice((ordersPage - 1) * ordersSize, ordersPage * ordersSize);
+  const ordersList = el('#ordersList');
+  if (ordersList) {
+    ordersList.innerHTML = ordersSlice.length
+      ? `<table class="ov-table"><thead><tr><th>Order #</th><th>Customer</th><th class="ex-hide-sm">Amount</th><th class="ex-hide-sm">Date</th><th>Status</th><th></th></tr></thead><tbody>${
+          ordersSlice.map(order => `
+            <tr class="ov-click" onclick="openOrderDetails('${order.id}')">
+              <td class="ov-num">${escapeHtml(order.order_number)}</td>
+              <td>${escapeHtml(customerDisplayName(order))}</td>
+              <td class="ex-hide-sm">${money(orderAmountSummary(order).total)}</td>
+              <td class="ex-hide-sm">${formatDate(order.created_at)}</td>
+              <td><span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(deliveryOutcomeLabel(order))}</span></td>
+              <td style="text-align:right; white-space:nowrap;"><button type="button" class="ov-view" onclick="event.stopPropagation(); openOrderDetails('${order.id}')">View</button></td>
+            </tr>`).join('')
+        }</tbody></table>`
+      : `<p class="ov-empty">${escapeHtml(emptyMessage)}</p>`;
+  }
+  const ordersPager = el('#ordersPager');
+  if (ordersPager) ordersPager.innerHTML = listPagerHtml(ordersPage, ordersPages, filtered.length, ordersSize, 'goToOrdersPage');
   const badge = el('[data-panel="active"] .nav-badge');
   if (badge) {
     badge.textContent = activeCount > 9 ? '9+' : activeCount;
@@ -3316,11 +3355,22 @@ function renderHistory() {
   const filtersActive = Boolean(historySearchText || historyFilterDateFrom || historyFilterDateTo || historyTab !== 'all');
   const emptyMessage = filtersActive ? 'No orders match your current filters.' : 'No completed or past deliveries yet.';
 
-  const tbody = el('#panel-history table tbody');
-  if (tbody) tbody.innerHTML = visible.length ? visible.map(order => orderTableRow(order)).join('') : emptyRow(7, emptyMessage);
-  const cards = el('#panel-history .order-cards');
-  if (cards) cards.innerHTML = visible.length ? visible.map(orderCard).join('') : `<p style="color:#6a6a6a;">${escapeHtml(emptyMessage)}</p>`;
-
+  const historyList = el('#historyList');
+  if (historyList) {
+    historyList.innerHTML = visible.length
+      ? `<table class="ov-table"><thead><tr><th>Order #</th><th>Customer</th><th class="ex-hide-sm">Amount</th><th class="ex-hide-sm">Date</th><th>Status</th><th></th></tr></thead><tbody>${
+          visible.map(order => `
+            <tr class="ov-click" onclick="openOrderDetails('${order.id}')">
+              <td class="ov-num">${escapeHtml(order.order_number)}</td>
+              <td>${escapeHtml(customerDisplayName(order))}</td>
+              <td class="ex-hide-sm">${money(orderAmountSummary(order).total)}</td>
+              <td class="ex-hide-sm">${formatDate(order.created_at)}</td>
+              <td><span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(deliveryOutcomeLabel(order))}</span></td>
+              <td style="text-align:right; white-space:nowrap;"><button type="button" class="ov-view" onclick="event.stopPropagation(); openOrderDetails('${order.id}')">View</button></td>
+            </tr>`).join('')
+        }</tbody></table>`
+      : `<p class="ov-empty">${escapeHtml(emptyMessage)}</p>`;
+  }
   const loadMoreBtn = el('#historyLoadMore');
   if (loadMoreBtn) {
     const remaining = filtered.length - visible.length;
@@ -3636,6 +3686,115 @@ function renderCodStatement() {
 }
 
 
+// Redelivery requests (Delivery Exceptions). Rules mirror the database function
+// business_request_redelivery: no fee for No Answer or Rescheduled; a failed attempt
+// costs the confirmed delivery fee; cancelled, rejected, refused or delivered orders
+// cannot be redelivered.
+function canRequestRedelivery(order) {
+  if (['delivered', 'cancelled', 'rejected'].includes(order.order_status) || order.delivery_outcome === 'refused') return false;
+  if (!(['failed', 'rescheduled'].includes(order.order_status) || ['no_response', 'reschedule_requested'].includes(order.delivery_outcome))) return false;
+  if (order.redelivery_status === 'scheduled') return false;
+  return true;
+}
+
+function redeliveryFeeFor(order) {
+  if (['no_response', 'reschedule_requested'].includes(order.delivery_outcome) || order.order_status === 'rescheduled') return 0;
+  const fee = Number(order.delivery_fee ?? order.estimated_fee ?? 0);
+  return Number.isFinite(fee) && fee > 0 ? fee : 0;
+}
+
+let redeliveryRequestOrderId = null;
+
+window.openRedeliveryRequest = function(orderId) {
+  const order = orders.find(item => item.id === orderId);
+  if (!order || !canRequestRedelivery(order)) return window.vdNotify('Redelivery', 'This order cannot be redelivered.', 'warning');
+  redeliveryRequestOrderId = orderId;
+  const fee = redeliveryFeeFor(order);
+  setText('#rdOrderLine', `${order.order_number} · ${customerDisplayName(order)}`);
+  const notice = el('#rdFeeNotice');
+  if (notice) {
+    notice.className = 'rd-notice ' + (fee > 0 ? 'fee' : 'nofee');
+    notice.innerHTML = fee > 0
+      ? `<strong>A redelivery fee of ${money(fee)} applies.</strong><br>This was a failed delivery attempt, so the delivery fee is charged again. Choose who pays it below.`
+      : `<strong>No redelivery fee applies.</strong><br>${order.order_status === 'rescheduled' || order.delivery_outcome === 'reschedule_requested' ? 'This delivery was rescheduled.' : 'The customer did not answer.'}`;
+  }
+  el('#rdPayWrap').style.display = fee > 0 ? '' : 'none';
+  if (el('#rdPayer')) el('#rdPayer').value = 'customer';
+  if (el('#rdSettlement')) el('#rdSettlement').value = 'deduct_from_remittance';
+  window.syncRedeliverySettlementChoice();
+  if (el('#rdDate')) { el('#rdDate').value = ''; el('#rdDate').min = new Date().toISOString().slice(0, 10); }
+  if (el('#rdNote')) el('#rdNote').value = '';
+  el('#redeliveryRequestModal')?.classList.add('active');
+};
+
+window.closeRedeliveryRequest = function() {
+  el('#redeliveryRequestModal')?.classList.remove('active');
+  redeliveryRequestOrderId = null;
+};
+
+window.syncRedeliverySettlementChoice = function() {
+  const wrap = el('#rdSettlementWrap');
+  if (wrap) wrap.style.display = el('#rdPayer')?.value === 'client' ? '' : 'none';
+};
+
+window.submitRedeliveryRequest = async function() {
+  const order = orders.find(item => item.id === redeliveryRequestOrderId);
+  if (!order) return;
+  const fee = redeliveryFeeFor(order);
+  const payer = fee > 0 ? el('#rdPayer')?.value || '' : null;
+  const settlement = fee > 0 && payer === 'client' ? el('#rdSettlement')?.value || '' : null;
+  const button = el('#rdSubmit');
+  if (button) { button.disabled = true; button.textContent = 'Sending...'; }
+  try {
+    const { error } = await supabase.rpc('business_request_redelivery', {
+      p_order_id: order.id,
+      p_preferred_date: el('#rdDate')?.value || null,
+      p_note: el('#rdNote')?.value.trim() || null,
+      p_payer: payer,
+      p_settlement: settlement
+    });
+    if (error) throw error;
+    window.closeRedeliveryRequest();
+    await loadBusinessData();
+    window.vdNotify('Redelivery Requested', fee > 0 ? `VirtuDrop will confirm the date. A fee of ${money(fee)} applies.` : 'VirtuDrop will confirm the date. No fee applies.', 'success');
+  } catch (error) {
+    window.vdNotify('Redelivery Not Requested', error.message || 'Could not request redelivery.', 'error');
+  } finally {
+    if (button) { button.disabled = false; button.textContent = 'Request Redelivery'; }
+  }
+};
+
+// How many list rows fit on screen without scrolling (list pages are paged, not scrolled).
+function listPageSize(reservedPx, rowPx = 42, min = 3) {
+  return Math.max(min, Math.floor((window.innerHeight - reservedPx) / rowPx));
+}
+
+// Shared pager: "Showing 1-5 of 12" plus Prev / numbers / Next. onPage is a window function name.
+function listPagerHtml(page, pages, total, size, onPage) {
+  if (total <= size) return total ? `<span>Showing ${total} of ${total}</span>` : '';
+  const from = (page - 1) * size + 1;
+  const to = Math.min(page * size, total);
+  const nums = [];
+  for (let n = 1; n <= pages; n++) {
+    if (pages > 5 && n !== 1 && n !== pages && Math.abs(n - page) > 1) {
+      if (nums[nums.length - 1] !== '…') nums.push('…');
+      continue;
+    }
+    nums.push(n);
+  }
+  return `<span>Showing ${from}-${to} of ${total}</span><div class="pg-btns">`
+    + `<button type="button" class="pg-btn" ${page <= 1 ? 'disabled' : ''} onclick="${onPage}(${page - 1})">&lsaquo;</button>`
+    + nums.map(n => n === '…' ? '<span style="padding:0 0.2rem;">…</span>' : `<button type="button" class="pg-btn${n === page ? ' active' : ''}" onclick="${onPage}(${n})">${n}</button>`).join('')
+    + `<button type="button" class="pg-btn" ${page >= pages ? 'disabled' : ''} onclick="${onPage}(${page + 1})">&rsaquo;</button></div>`;
+}
+
+let exceptionPage = 1;
+let exceptionLastKey = '';
+window.goToExceptionPage = function(page) {
+  exceptionPage = page;
+  renderFailed();
+};
+
 function renderFailed() {
   const base = baseExceptionOrders();
   const counts = { no_answer: 0, rescheduled: 0, cancelled: 0, address_issue: 0 };
@@ -3648,19 +3807,45 @@ function renderFailed() {
   setText('#exceptionTabCountRescheduled', counts.rescheduled);
   setText('#exceptionTabCountCancelled', counts.cancelled);
   setText('#exceptionTabCountAddressIssue', counts.address_issue);
+  const reasonSelect = el('#exceptionReason');
+  if (reasonSelect && reasonSelect.value !== exceptionTab) reasonSelect.value = exceptionTab;
 
   const filtered = filteredExceptionOrders();
+  const key = [exceptionTab, exceptionSearchText, exceptionFilterDate].join('|');
+  if (key !== exceptionLastKey) { exceptionLastKey = key; exceptionPage = 1; }
+  const size = (window.innerWidth <= 768 ? listPageSize(485, 54) : listPageSize(440));
+  const pages = Math.max(1, Math.ceil(filtered.length / size));
+  exceptionPage = Math.min(Math.max(exceptionPage, 1), pages);
+  const slice = filtered.slice((exceptionPage - 1) * size, exceptionPage * size);
+
   const filtersActive = Boolean(exceptionSearchText || exceptionFilterDate || exceptionTab !== 'all');
   const emptyMessage = exceptionTab === 'address_issue'
-    ? 'No address-issue exceptions yet — this category is ready and will populate once VirtuDrop starts flagging that outcome.'
+    ? 'No address-issue exceptions yet.'
     : filtersActive ? 'No exceptions match your current filters.' : 'No delivery exceptions right now.';
 
-  const tbody = el('#panel-failed table tbody');
-  if (tbody) tbody.innerHTML = filtered.length ? filtered.map(exceptionTableRow).join('') : emptyRow(7, emptyMessage);
-  const cards = el('#panel-failed .order-cards');
-  if (cards) cards.innerHTML = filtered.length ? filtered.map(exceptionCardHtml).join('') : `<p style="color:#6a6a6a;">${escapeHtml(emptyMessage)}</p>`;
+  const list = el('#exceptionList');
+  if (list) {
+    list.innerHTML = slice.length
+      ? `<table class="ov-table"><thead><tr><th>Order #</th><th>Customer</th><th class="ex-hide-sm">Reason</th><th class="ex-hide-sm">Date</th><th class="ex-hide-sm">What happens next</th><th></th></tr></thead><tbody>${
+          slice.map(order => {
+            const cat = exceptionCategory(order);
+            const label = cat === 'other' ? deliveryOutcomeLabel(order) : exceptionCategoryLabels[cat];
+            return `
+            <tr class="ov-click" onclick="openOrderDetails('${order.id}')">
+              <td class="ov-num">${escapeHtml(order.order_number)}</td>
+              <td>${escapeHtml(customerDisplayName(order))}<div class="ex-pill-sm"><span class="ex-pill ${cat}">${escapeHtml(label)}</span></div></td>
+              <td class="ex-hide-sm"><span class="ex-pill ${cat}">${escapeHtml(label)}</span></td>
+              <td class="ex-hide-sm">${formatDate(order.updated_at || order.created_at)}</td>
+              <td class="ex-hide-sm ex-next">${escapeHtml(exceptionNextStepsText(order))}</td>
+              <td style="text-align:right; white-space:nowrap;">${order.redelivery_request_status === 'requested' ? '<span class="ex-requested">Requested</span> ' : canRequestRedelivery(order) ? `<button type="button" class="ov-redeliver" onclick="event.stopPropagation(); openRedeliveryRequest('${order.id}')">Redeliver</button> ` : ''}<button type="button" class="ov-view" onclick="event.stopPropagation(); openOrderDetails('${order.id}')">View</button></td>
+            </tr>`;
+          }).join('')
+        }</tbody></table>`
+      : `<p class="ov-empty">${escapeHtml(emptyMessage)}</p>`;
+  }
+  const pager = el('#exceptionPager');
+  if (pager) pager.innerHTML = listPagerHtml(exceptionPage, pages, filtered.length, size, 'goToExceptionPage');
 }
-
 /*
  * Notifications page (#panel-notifications). Backed by the real
  * `notifications` table -- populated by database triggers on order and
@@ -4288,6 +4473,8 @@ const catalogSortComparators = {
   price_desc: (a, b) => Number(b.item_cost || 0) - Number(a.item_cost || 0)
 };
 
+let catalogPage = 1;
+let catalogLastKey = '';
 function renderCatalog() {
   const list = el('#catalogItemsList');
   if (!list) return;
@@ -4303,10 +4490,29 @@ function renderCatalog() {
     })
     .sort(catalogSortComparators[sort] || catalogSortComparators.name_asc);
 
-  list.innerHTML = items.length
-    ? items.map(catalogItemCardHtml).join('')
-    : '<p style="color:#6a6a6a;">No catalog items match this view.</p>';
+  const key = [search, status, sort].join('|');
+  if (key !== catalogLastKey) { catalogLastKey = key; catalogPage = 1; }
+  const size = window.innerWidth <= 768 ? listPageSize(520, 54) : listPageSize(445);
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  catalogPage = Math.min(Math.max(catalogPage, 1), pages);
+  const slice = items.slice((catalogPage - 1) * size, catalogPage * size);
+
+  list.innerHTML = slice.length
+    ? `<table class="ov-table"><thead><tr><th>Item</th><th class="ex-hide-sm">Notes</th><th>Price</th><th></th></tr></thead><tbody>${
+        slice.map(item => `
+          <tr>
+            <td><span class="cat-name">${escapeHtml(item.item_name)}<span class="cat-status"><span class="catalog-status-dot ${item.active ? 'active' : ''}"></span>${item.active ? 'Active' : 'Inactive'}</span></span></td>
+            <td class="ex-hide-sm ex-next">${escapeHtml(item.additional_notes || '')}</td>
+            <td style="font-weight:800; color:#1F8F52; white-space:nowrap;">${money(item.item_cost)}</td>
+            <td style="text-align:right;">${catalogItemKebabMenu(item)}</td>
+          </tr>`).join('')
+      }</tbody></table>`
+    : '<p class="ov-empty">No catalog items match this view.</p>';
+  const pager = el('#catalogPager');
+  if (pager) pager.innerHTML = listPagerHtml(catalogPage, pages, items.length, size, 'goToCatalogPage');
 }
+
+window.goToCatalogPage = function(page) { catalogPage = page; renderCatalog(); };
 
 window.renderCatalog = renderCatalog;
 
@@ -5963,7 +6169,7 @@ async function loadBusinessData() {
 
   const orderResult = await safeDataRequest('Business orders', supabase
     .from('orders')
-    .select('id, order_number, external_item_number, financial_model_version, customer_name, customer_phone, delivery_address, house_number, street_name, area_name, maps_link, latitude, longitude, location_resolved_address, payment_type, payment_arrangement, delivery_fee_payer, client_fee_settlement, cod_amount, package_value, estimated_fee, delivery_fee, pricing_rate_band, customer_amount_due, driver_amount_to_collect, client_amount_due, client_remittance_amount, remittance_gross_amount, remittance_deductions_amount, remittance_net_amount, remittance_paid_amount, remittance_batch_id, pickup_required, pickup_parcel_count, pickup_fee, pickup_fee_settlement, pickup_contact_name, pickup_contact_phone, pickup_business_name, pickup_street_name, pickup_area_name, pickup_maps_link, pickup_latitude, pickup_longitude, pickup_address, pickup_window, pickup_instructions, pickup_scheduled_date, pickup_scheduled_window, pickup_picked_up_at, pickup_arrived_hub_at, pickup_cancelled_at, pickup_cancellation_reason, label_print_requested, label_print_fee, parcel_status, parcel_received_at, checked_in_parcel_count, parcel_weight_lbs, parcel_condition, parcel_checkin_notes, pickup_status, payment_status, remittance_status, scheduled_delivery_date, delivery_outcome, delivery_attempt_count, last_delivery_attempt_at, delivery_outcome_notes, redelivery_requested_date, delivery_proof_confirmed_at, delivery_return_required, delivery_returned_hub_at, delivery_collection_method, delivery_collected_amount, redelivery_status, redelivery_fee, redelivery_fee_payer, redelivery_fee_settlement, redelivery_scheduled_at, redelivery_notes, return_disposition, holding_type, hold_until, return_to_client_status, return_to_client_fee, return_to_client_settlement, return_to_client_requested_at, return_to_client_completed_at, return_management_notes, zone_status, order_status, tracking_token, customer_notes, driver_notes, admin_notes, rejection_reason, payment_confirmed_at, created_at, updated_at')
+    .select('id, order_number, external_item_number, financial_model_version, customer_name, customer_phone, delivery_address, house_number, street_name, area_name, maps_link, latitude, longitude, location_resolved_address, payment_type, payment_arrangement, delivery_fee_payer, client_fee_settlement, cod_amount, package_value, estimated_fee, delivery_fee, pricing_rate_band, customer_amount_due, driver_amount_to_collect, client_amount_due, client_remittance_amount, remittance_gross_amount, remittance_deductions_amount, remittance_net_amount, remittance_paid_amount, remittance_batch_id, pickup_required, pickup_parcel_count, pickup_fee, pickup_fee_settlement, pickup_contact_name, pickup_contact_phone, pickup_business_name, pickup_street_name, pickup_area_name, pickup_maps_link, pickup_latitude, pickup_longitude, pickup_address, pickup_window, pickup_instructions, pickup_scheduled_date, pickup_scheduled_window, pickup_picked_up_at, pickup_arrived_hub_at, pickup_cancelled_at, pickup_cancellation_reason, label_print_requested, label_print_fee, parcel_status, parcel_received_at, checked_in_parcel_count, parcel_weight_lbs, parcel_condition, parcel_checkin_notes, pickup_status, payment_status, remittance_status, scheduled_delivery_date, delivery_outcome, delivery_attempt_count, last_delivery_attempt_at, delivery_outcome_notes, redelivery_requested_date, delivery_proof_confirmed_at, delivery_return_required, delivery_returned_hub_at, delivery_collection_method, delivery_collected_amount, redelivery_status, redelivery_fee, redelivery_fee_payer, redelivery_fee_settlement, redelivery_scheduled_at, redelivery_notes, redelivery_request_status, redelivery_requested_at, redelivery_request_date, redelivery_request_note, redelivery_request_fee, return_disposition, holding_type, hold_until, return_to_client_status, return_to_client_fee, return_to_client_settlement, return_to_client_requested_at, return_to_client_completed_at, return_management_notes, zone_status, order_status, tracking_token, customer_notes, driver_notes, admin_notes, rejection_reason, payment_confirmed_at, created_at, updated_at')
     .eq('business_client_id', business.id)
     .order('created_at', { ascending: false }));
   orders = orderResult.data || [];
@@ -7246,6 +7452,12 @@ function bindUi() {
       renderFailed();
     });
   });
+  el('#exceptionReason')?.addEventListener('change', event => {
+    exceptionTab = event.target.value;
+    all('.exception-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton.dataset.exceptionTab === exceptionTab));
+    renderFailed();
+  });
+  window.addEventListener('resize', () => { if (el('#panel-active.active')) { if (ordersTab === 'exceptions') renderFailed(); else renderActive(); } if (el('#panel-catalog.active')) renderCatalog(); });
   el('#exceptionSearch')?.addEventListener('input', event => {
     exceptionSearchText = event.target.value;
     renderFailed();
@@ -7260,6 +7472,7 @@ function bindUi() {
     exceptionTab = 'all';
     if (el('#exceptionSearch')) el('#exceptionSearch').value = '';
     if (el('#exceptionFilterDate')) el('#exceptionFilterDate').value = '';
+    if (el('#exceptionReason')) el('#exceptionReason').value = 'all';
     all('.exception-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton.dataset.exceptionTab === 'all'));
     renderFailed();
   });
@@ -7439,10 +7652,8 @@ function setNavBadge(panelId, count) {
 function updateNavBadges() {
   const activeCount = orders.filter(order => activeStatuses.includes(order.order_status)).length;
   const codAttentionCount = codOrders().filter(order => ['awaiting', 'disputed'].includes(codOrderStatusKey(order))).length;
-  const exceptionsCount = baseExceptionOrders().length;
   setNavBadge('active', activeCount);
   setNavBadge('cod-records', codAttentionCount);
-  setNavBadge('failed', exceptionsCount);
 }
 
 function updateNotificationBadge() {
