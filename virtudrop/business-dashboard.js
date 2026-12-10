@@ -2574,6 +2574,18 @@ window.openOrderDetails = function(orderId) {
     if (order.pickup_instructions) moreDetailsRows.push(detailItem('Pickup Instructions', escapeHtml(order.pickup_instructions), true));
   }
 
+  // Two columns: Edit Order above Cancel Order, Print Label above Generate Invoice.
+  // A column with no buttons is left out, so the other one fills the row.
+  const leftButtons = [
+    canBusinessEditOrder(order) ? `<button type="button" class="btn btn-primary" onclick="openBusinessOrderEdit('${order.id}')">Edit Order</button>` : '',
+    canBusinessCancelOrder(order) ? `<button type="button" class="btn btn-danger" onclick="cancelBusinessOrder('${order.id}')">Cancel Order</button>` : ''
+  ].join('');
+  const rightButtons = [
+    `<button type="button" class="btn btn-outline" onclick="printDeliveryLabel('${order.id}')">Print Label</button>`,
+    // Invoices are switched on for YD Harvest first.
+    isYdHarvestIdentity(business) ? `<button type="button" class="btn btn-outline" id="generateInvoiceBtn" onclick="generateInvoice('${order.id}')">Generate Invoice</button>` : ''
+  ].join('');
+
   content.innerHTML = `
     <div class="order-detail-head2">
       <div style="min-width:0;">
@@ -2604,10 +2616,9 @@ window.openOrderDetails = function(orderId) {
         <div class="order-detail-grid" style="margin-top:0.75rem;">${moreDetailsRows.join('')}</div>
       </details>
     ` : ''}
-    <div class="order-detail-actions">
-      ${canBusinessEditOrder(order) ? `<button type="button" class="btn btn-primary" onclick="openBusinessOrderEdit('${order.id}')">Edit Order</button>` : ''}
-      <button type="button" class="btn btn-outline" onclick="printDeliveryLabel('${order.id}')">Print Label</button>
-      ${canBusinessCancelOrder(order) ? `<button type="button" class="btn btn-danger" onclick="cancelBusinessOrder('${order.id}')">Cancel Order</button>` : ''}
+    <div class="order-detail-actions order-action-grid">
+      ${leftButtons ? `<div class="order-action-col">${leftButtons}</div>` : ''}
+      <div class="order-action-col">${rightButtons}</div>
     </div>
   `;
 
@@ -2976,6 +2987,54 @@ window.saveBusinessOrderEdit = async function(orderId) {
     }
   } catch (error) {
     window.vdNotify('Order Not Updated', error.message || 'Could not update this order.', 'error');
+  }
+};
+
+// Invoices (YD Harvest first): the number comes from the database, the PDF is
+// drawn in the browser from the order. The same order always gets the same number.
+window.generateInvoice = async function(orderId) {
+  const order = orders.find(item => item.id === orderId);
+  if (!order) return window.vdNotify('Invoice Not Created', 'Order not found.', 'error');
+  if (!isYdHarvestIdentity(business)) return window.vdNotify('Invoice Not Created', 'Invoices are not switched on for this business yet.', 'warning');
+
+  const button = el('#generateInvoiceBtn');
+  const buttonText = button?.textContent;
+  if (button) { button.disabled = true; button.textContent = 'Making invoice...'; }
+
+  try {
+    const { data, error } = await supabase.rpc('business_get_or_create_invoice', { p_order_id: order.id });
+    if (error) throw error;
+
+    const { buildInvoiceLines, makeInvoicePdf } = await import('./client-invoice.js?v=20261209-1');
+    const amounts = orderAmountSummary(order);
+    const paid = order.order_status === 'delivered'
+      || ['collected_by_driver', 'reconciled', 'received_by_virtudrop'].includes(order.payment_status);
+
+    const lines = buildInvoiceLines({
+      itemText: order.external_item_number || customerNotesParts(order).packageText,
+      packageValue: orderPackageAmount(order),
+      // Delivery shows as "Delivery" only when the customer is the one paying for it.
+      transport: order.delivery_fee_payer === 'client' ? 0 : orderDeliveryCost(order),
+      catalog: catalogItems.map(item => ({ name: item.item_name, cost: item.item_cost }))
+    });
+
+    const invoice = {
+      invoiceNumber: data?.invoice_number,
+      invoiceDate: new Date(data?.issued_at || Date.now()),
+      customerName: order.customer_name || '',
+      reference: order.order_number,
+      lines,
+      amountDue: paid ? 0 : amounts.customerPays
+    };
+    const doc = await makeInvoicePdf(invoice);
+    const safeName = String(order.customer_name || 'Customer').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+    doc.save(`Invoice ${invoice.invoiceNumber} - ${safeName}.pdf`);
+    window.vdNotify('Invoice Ready', `Invoice ${invoice.invoiceNumber} was saved as a PDF.`, 'success');
+  } catch (error) {
+    console.error('Invoice failed:', error);
+    window.vdNotify('Invoice Not Created', error?.message || 'The invoice could not be made. Please try again.', 'error');
+  } finally {
+    if (button) { button.disabled = false; button.textContent = buttonText; }
   }
 };
 

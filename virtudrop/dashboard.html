@@ -827,6 +827,10 @@
     /* The buttons stay in view even when a section is opened up. */
     .order-detail-modal .order-detail-actions { position: sticky; bottom: -0.9rem; margin: 0.4rem 0 -0.9rem; padding: 0.4rem 0 0.9rem; background: #ffffff; }
     body.dark-mode .order-detail-modal .order-detail-actions { background: #0f2420; }
+    /* Order card buttons: two columns, tight top and bottom so the card keeps its height. */
+    .order-detail-modal .order-action-grid { display: flex; flex-wrap: nowrap; gap: 0.3rem; margin-top: 0.3rem; }
+    .order-detail-modal .order-action-grid .order-action-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+    .order-detail-modal .order-action-grid .order-action-col .btn { width: 100%; flex: none; justify-content: center; padding: 0.12rem 0.15rem; line-height: 1.15; font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .btn-outline { background: #ffffff; color: #1F8F52; border-color: #1F8F52; }
     .btn-outline:hover { background: #F1F7F3; border-color: #176B42; color: #176B42; }
     body.dark-mode .btn-outline { background: transparent; color: #6FD39A; border-color: #1F8F52; }
@@ -3281,6 +3285,6 @@
 
 <script src="vd-modal.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script type="module" src="business-dashboard.js?v=20261207-pinned-street"></script>
+  <script type="module" src="business-dashboard.js?v=20261209-invoice"></script>
 </body>
 </html>
