@@ -1189,7 +1189,7 @@ const panelTitles = {
   'new-order': 'New Order',
   'delivery-link': 'My Delivery Link',
   catalog: 'Catalog',
-  'bulk-orders': 'Bulk Orders',
+  'bulk-orders': 'Bulk Upload',
   active: 'Orders',
   history: 'Order History',
   'cod-records': 'COD Records',
@@ -2494,7 +2494,7 @@ window.openActiveDelivery = function(orderId) {
  */
 window.goToHistoryTab = function(tab) {
   historyTab = ['all', 'delivered', 'returned', 'failed', 'cancelled'].includes(tab) ? tab : 'all';
-  all('.history-tab').forEach(button => button.classList.toggle('active', button.dataset.historyTab === historyTab));
+  if (el('#historyStatusSelect')) el('#historyStatusSelect').value = historyTab;
   renderHistory();
 };
 
@@ -3351,38 +3351,44 @@ function renderHistory() {
   setText('#historySummaryCancelled', cancelledCount);
 
   const filtered = filteredHistoryOrders();
-  const visible = filtered.slice(0, historyVisibleCount);
   const filtersActive = Boolean(historySearchText || historyFilterDateFrom || historyFilterDateTo || historyTab !== 'all');
   const emptyMessage = filtersActive ? 'No orders match your current filters.' : 'No completed or past deliveries yet.';
+
+  const historyKey = [historyTab, historySearchText, historyFilterDateFrom, historyFilterDateTo].join('|');
+  if (historyKey !== historyLastKey) { historyLastKey = historyKey; historyPage = 1; }
+  const historySize = window.innerWidth <= 768 ? listPageSize(430, 54) : listPageSize(385);
+  const historyPages = Math.max(1, Math.ceil(filtered.length / historySize));
+  historyPage = Math.min(Math.max(historyPage, 1), historyPages);
+  const visible = filtered.slice((historyPage - 1) * historySize, historyPage * historySize);
 
   const historyList = el('#historyList');
   if (historyList) {
     historyList.innerHTML = visible.length
-      ? `<table class="ov-table"><thead><tr><th>Order #</th><th>Customer</th><th class="ex-hide-sm">Amount</th><th class="ex-hide-sm">Date</th><th>Status</th><th></th></tr></thead><tbody>${
-          visible.map(order => `
+      ? `<table class="ov-table"><thead><tr><th>Order #</th><th>Customer</th><th class="ex-hide-sm">Items</th><th class="ex-hide-sm">COD (TTD)</th><th>Status</th><th class="ex-hide-sm">Delivered</th><th style="text-align:right;">Actions</th></tr></thead><tbody>${
+          visible.map(order => {
+            const qty = orderItemSummary(order).qty;
+            const deliveredOn = order.order_status === 'delivered' ? formatDate(order.delivery_proof_confirmed_at || order.updated_at) : '—';
+            return `
             <tr class="ov-click" onclick="openOrderDetails('${order.id}')">
               <td class="ov-num">${escapeHtml(order.order_number)}</td>
               <td>${escapeHtml(customerDisplayName(order))}</td>
-              <td class="ex-hide-sm">${money(orderAmountSummary(order).total)}</td>
-              <td class="ex-hide-sm">${formatDate(order.created_at)}</td>
+              <td class="ex-hide-sm">${qty} item${qty === 1 ? '' : 's'}</td>
+              <td class="ex-hide-sm">${money(collectionAmount(order))}</td>
               <td><span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(deliveryOutcomeLabel(order))}</span></td>
-              <td style="text-align:right; white-space:nowrap;"><button type="button" class="ov-view" onclick="event.stopPropagation(); openOrderDetails('${order.id}')">View</button></td>
-            </tr>`).join('')
+              <td class="ex-hide-sm">${deliveredOn}</td>
+              <td style="text-align:right;"><button type="button" class="ov-eye" aria-label="View order" onclick="event.stopPropagation(); openOrderDetails('${order.id}')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></td>
+            </tr>`;
+          }).join('')
         }</tbody></table>`
       : `<p class="ov-empty">${escapeHtml(emptyMessage)}</p>`;
   }
-  const loadMoreBtn = el('#historyLoadMore');
-  if (loadMoreBtn) {
-    const remaining = filtered.length - visible.length;
-    loadMoreBtn.style.display = remaining > 0 ? '' : 'none';
-    loadMoreBtn.textContent = remaining > 0 ? `Load More (${remaining} more)` : 'Load More';
-  }
+  const historyPager = el('#historyPager');
+  if (historyPager) historyPager.innerHTML = listPagerHtml(historyPage, historyPages, filtered.length, historySize, 'goToHistoryPage');
 }
 
-window.loadMoreHistory = function() {
-  historyVisibleCount += HISTORY_PAGE_SIZE;
-  renderHistory();
-};
+let historyPage = 1;
+let historyLastKey = '';
+window.goToHistoryPage = function(page) { historyPage = page; renderHistory(); };
 
 function allClientRemittanceRecords() {
   return remittanceRecords.filter(record => record.business_client_id === business?.id && record.status !== 'void');
@@ -5380,6 +5386,12 @@ window.renderBulkOrders = function() {
   const hasRows = bulkRows.length > 0;
   if (el('#bulkStep2Card')) el('#bulkStep2Card').style.display = hasRows ? 'block' : 'none';
   if (el('#bulkStep3Card')) el('#bulkStep3Card').style.display = hasRows ? 'block' : 'none';
+  const stepNow = !hasRows ? 1 : (counts.errors > 0 ? 3 : 4);
+  all('#bulkStepper .bulk-stepper-item').forEach(item => {
+    const n = Number(item.dataset.step);
+    item.classList.toggle('active', n === stepNow);
+    item.classList.toggle('done', n < stepNow);
+  });
   if (!hasRows) return;
 
   setText('#bulkProcessedSub', counts.total + ' row' + (counts.total === 1 ? '' : 's') + ' found' + (bulkFileName ? ' in ' + bulkFileName : '') + '. Review the results below.');
@@ -7368,27 +7380,24 @@ function bindUi() {
     renderActive();
   });
 
-  all('.history-tab').forEach(button => {
-    button.addEventListener('click', () => {
-      historyTab = button.dataset.historyTab;
-      historyVisibleCount = HISTORY_PAGE_SIZE;
-      all('.history-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton === button));
-      renderHistory();
-    });
-  });
   el('#historySearch')?.addEventListener('input', event => {
     historySearchText = event.target.value;
-    historyVisibleCount = HISTORY_PAGE_SIZE;
     renderHistory();
   });
-  el('#historyFilterDateFrom')?.addEventListener('change', event => {
-    historyFilterDateFrom = event.target.value;
-    historyVisibleCount = HISTORY_PAGE_SIZE;
+  el('#historyStatusSelect')?.addEventListener('change', event => {
+    historyTab = event.target.value;
     renderHistory();
   });
-  el('#historyFilterDateTo')?.addEventListener('change', event => {
-    historyFilterDateTo = event.target.value;
-    historyVisibleCount = HISTORY_PAGE_SIZE;
+  el('#historyDateRange')?.addEventListener('change', event => {
+    const iso = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const today = new Date();
+    const range = event.target.value;
+    historyFilterDateTo = '';
+    if (range === 'today') historyFilterDateFrom = iso(today);
+    else if (range === '7d') historyFilterDateFrom = iso(new Date(today.getTime() - 6 * 86400000));
+    else if (range === '30d') historyFilterDateFrom = iso(new Date(today.getTime() - 29 * 86400000));
+    else if (range === 'month') historyFilterDateFrom = iso(new Date(today.getFullYear(), today.getMonth(), 1));
+    else historyFilterDateFrom = '';
     renderHistory();
   });
   el('#historyFilterClear')?.addEventListener('click', () => {
@@ -7396,14 +7405,11 @@ function bindUi() {
     historySearchText = '';
     historyFilterDateFrom = '';
     historyFilterDateTo = '';
-    historyVisibleCount = HISTORY_PAGE_SIZE;
     if (el('#historySearch')) el('#historySearch').value = '';
-    if (el('#historyFilterDateFrom')) el('#historyFilterDateFrom').value = '';
-    if (el('#historyFilterDateTo')) el('#historyFilterDateTo').value = '';
-    all('.history-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton.dataset.historyTab === 'all'));
+    if (el('#historyDateRange')) el('#historyDateRange').value = '';
+    if (el('#historyStatusSelect')) el('#historyStatusSelect').value = 'all';
     renderHistory();
   });
-
   all('.cod-tab').forEach(button => {
     button.addEventListener('click', () => {
       codTab = button.dataset.codTab;
@@ -7457,7 +7463,7 @@ function bindUi() {
     all('.exception-tab').forEach(tabButton => tabButton.classList.toggle('active', tabButton.dataset.exceptionTab === exceptionTab));
     renderFailed();
   });
-  window.addEventListener('resize', () => { if (el('#panel-active.active')) { if (ordersTab === 'exceptions') renderFailed(); else renderActive(); } if (el('#panel-catalog.active')) renderCatalog(); });
+  window.addEventListener('resize', () => { if (el('#panel-active.active')) { if (ordersTab === 'exceptions') renderFailed(); else renderActive(); } if (el('#panel-catalog.active')) renderCatalog(); if (el('#panel-history.active')) renderHistory(); });
   el('#exceptionSearch')?.addEventListener('input', event => {
     exceptionSearchText = event.target.value;
     renderFailed();

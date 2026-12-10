@@ -287,7 +287,27 @@
     .cat-bulk-btn { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
     .cat-bulk-note { color: #6a6a6a; font-size: 0.76rem; }
     #panel-history > .order-cards { display: none !important; }
-    @media (max-width: 768px) { .cat-bulk-note { display: none; } }    .list-toolbar .list-search { flex: 1 1 220px; min-width: 0; padding: 0.45rem 0.8rem; }
+    @media (max-width: 768px) { .cat-bulk-note { display: none; } }    .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.8rem; margin-bottom: 0.6rem; }
+    .page-head .section-heading { margin-bottom: 0; }
+    .btn.page-head-btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.9rem; font-size: 0.85rem; border: 1.5px solid #1F8F52; color: #1F8F52; background: #fff; white-space: nowrap; }
+    #panel-history .section-heading, #panel-bulk-orders .section-heading { border-left: 6px solid #1F8F52; padding-left: 0.8rem; font-size: 1.4rem; line-height: 1.15; }
+    .hist-search-wrap { flex: 1 1 220px; min-width: 0; display: flex; }
+    .hist-search-wrap .list-search { width: 100%; }
+    .ov-eye { border: none; background: none; color: #1F8F52; cursor: pointer; padding: 0.15rem 0.4rem; display: inline-flex; }
+    .bulk-stepper { display: flex; align-items: center; background: #fff; border-radius: 14px; padding: 0.7rem 1.2rem; margin-bottom: 0.8rem; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .bulk-stepper-item { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; color: #6a6a6a; font-size: 0.8rem; font-weight: 600; text-align: center; }
+    .bulk-stepper-num { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #cfd8d5; display: flex; align-items: center; justify-content: center; font-size: 0.82rem; font-weight: 700; background: #fff; }
+    .bulk-stepper-item.active .bulk-stepper-num, .bulk-stepper-item.done .bulk-stepper-num { background: #1F8F52; border-color: #1F8F52; color: #fff; }
+    .bulk-stepper-item.active, .bulk-stepper-item.done { color: #122C2A; }
+    .bulk-stepper-line { flex: 1; height: 2px; background: #d9e3df; margin: 0 0.5rem 1.1rem; }
+    .bulk-upload-row { display: grid; grid-template-columns: 1.7fr 1fr; gap: 0.9rem; align-items: stretch; }
+    .bulk-upload-row .bulk-upload-zone { background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; padding: 1.2rem; min-height: 240px; }
+    .btn.bulk-choose-btn { display: inline-flex; align-items: center; gap: 0.4rem; background: #fff; border: 1.5px solid #1F8F52; color: #1F8F52; padding: 0.5rem 1.4rem; margin: 0.2rem 0; }
+    .bulk-requirements { background: #E8F3EC; border-radius: 14px; padding: 1rem 1.2rem; }
+    .bulk-requirements-title { font-weight: 800; color: #122C2A; margin-bottom: 0.5rem; }
+    .bulk-requirements ul { list-style: none; margin: 0 0 0.6rem; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.88rem; }
+    .bulk-requirements li::before { content: '\2713'; color: #1F8F52; font-weight: 800; margin-right: 0.5rem; }
+    @media (max-width: 768px) { .bulk-upload-row { grid-template-columns: 1fr; } .bulk-upload-row .bulk-upload-zone { min-height: 140px; padding: 0.7rem; } .bulk-upload-icon svg { width: 34px; height: 34px; } .btn.bulk-choose-btn { width: auto; align-self: center; } #panel-bulk-orders .section-sub { display: none; } .bulk-requirements { padding: 0.7rem 1rem; } .bulk-requirements ul { gap: 0.3rem; margin-bottom: 0.3rem; } .bulk-requirements-title { margin-bottom: 0.3rem; } .bulk-stepper { padding: 0.6rem 0.5rem; } .bulk-stepper-label { font-size: 0.66rem; } .bulk-stepper-line { margin: 0 0.2rem 1.1rem; } .bulk-requirements ul { font-size: 0.82rem; } .page-head-btn { padding: 0.4rem 0.6rem; font-size: 0.78rem; } }    .list-toolbar .list-search { flex: 1 1 220px; min-width: 0; padding: 0.45rem 0.8rem; }
     .list-toolbar .list-select { width: 150px; padding: 0.45rem 0.7rem; font-size: 0.85rem; }
     .list-pager { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding-top: 0.5rem; font-size: 0.82rem; color: #6a6a6a; }
     .list-pager:empty { display: none; }
@@ -2033,6 +2053,9 @@
     <button class="nav-item" data-panel="new-order">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"></rect><path d="M12 8v8"></path><path d="M8 12h8"></path></svg></span> New Order
     </button>
+    <button class="nav-item" data-panel="bulk-orders">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5"></path><path d="m7 10 5-5 5 5"></path><path d="M5 19h14"></path></svg></span> Bulk Order
+    </button>
     <button class="nav-item" data-panel="active">
       <span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3z"></path><path d="M14 10h4l3 3v3h-7z"></path><circle cx="7" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></span> Orders
       <span class="nav-badge" style="display:none;">0</span>
@@ -2441,24 +2464,43 @@
 
     <!-- BULK ORDERS -->
     <div class="panel" id="panel-bulk-orders">
-      <div class="section-heading">
-        Bulk Orders
-        <div class="section-sub">Upload multiple deliveries and create orders in minutes.</div>
+      <div class="page-head">
+        <div class="section-heading">
+          Bulk Upload
+          <div class="section-sub">Upload a CSV file to create multiple orders at once.</div>
+        </div>
+        <button type="button" class="btn btn-ghost page-head-btn" onclick="downloadBulkOrderTemplate()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"></path><path d="m7 11 5 5 5-5"></path><path d="M5 20h14"></path></svg> Download Template</button>
+      </div>
+
+      <div class="bulk-stepper" id="bulkStepper">
+        <div class="bulk-stepper-item active" data-step="1"><span class="bulk-stepper-num">1</span><span class="bulk-stepper-label">Upload File</span></div>
+        <div class="bulk-stepper-line"></div>
+        <div class="bulk-stepper-item" data-step="2"><span class="bulk-stepper-num">2</span><span class="bulk-stepper-label">Validate Data</span></div>
+        <div class="bulk-stepper-line"></div>
+        <div class="bulk-stepper-item" data-step="3"><span class="bulk-stepper-num">3</span><span class="bulk-stepper-label">Correct Issues</span></div>
+        <div class="bulk-stepper-line"></div>
+        <div class="bulk-stepper-item" data-step="4"><span class="bulk-stepper-num">4</span><span class="bulk-stepper-label">Submit Orders</span></div>
       </div>
 
       <!-- Step 1: Upload -->
-      <div class="card bulk-step-card">
-        <div class="bulk-step-head"><span class="bulk-step-num">1</span> Upload File</div>
+      <div class="bulk-upload-row">
         <div class="bulk-upload-zone" id="bulkUploadZone" onclick="openBulkOrderFileUpload()">
-          <div class="bulk-upload-icon"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#1F8F52" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"></path><path d="M14 3v5h5"></path><path d="M9 13h6"></path><path d="M9 17h6"></path></svg></div>
-          <div class="bulk-upload-title">Tap to upload your CSV file</div>
-          <div class="bulk-upload-sub">or drag and drop</div>
-          <div class="bulk-upload-format">Supported format: .csv (Max 5 MB)</div>
+          <div class="bulk-upload-icon"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#1F8F52" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5"></path><path d="m9 13 3-3 3 3"></path><path d="M12 10v9"></path></svg></div>
+          <div class="bulk-upload-title">Drag and drop your CSV file here</div>
+          <div class="bulk-upload-sub">or</div>
+          <button type="button" class="btn bulk-choose-btn" onclick="event.stopPropagation(); openBulkOrderFileUpload();"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg> Choose File</button>
+          <div class="bulk-upload-format">CSV only (max 5 MB)</div>
         </div>
-        <div class="bulk-upload-actions">
-          <button type="button" class="btn btn-ghost" style="padding:0.6rem 1rem; font-size:0.85rem;" onclick="event.stopPropagation(); downloadBulkOrderTemplate();">⬇ Download Template</button>
-          <details class="bulk-format-guide" onclick="event.stopPropagation();">
-            <summary>ⓘ View Format Guide</summary>
+        <div class="bulk-requirements">
+          <div class="bulk-requirements-title">File Requirements</div>
+          <ul>
+            <li>Use the VirtuDrop template</li>
+            <li>Include customer name and phone</li>
+            <li>Add delivery address or Google Maps link</li>
+            <li>One order per row</li>
+          </ul>
+          <details class="bulk-format-guide">
+            <summary>View format guide</summary>
             <div class="bulk-format-guide-body">
               Columns: <code>customer_name, customer_phone, street_name, area, maps_link, item_name, package_amount, payment_option, notes</code>.<br>
               customer_name, customer_phone, item_name and package_amount are required on every row, plus either street_name/area or a maps_link for the address.<br>
@@ -2468,7 +2510,6 @@
         </div>
         <input id="bulkOrderUploadInput" type="file" accept=".csv,text/csv" style="display:none;" />
       </div>
-
       <!-- Step 2: Validate -->
       <div class="card bulk-step-card" id="bulkStep2Card" style="display:none;">
         <div class="bulk-step-head"><span class="bulk-step-num">2</span> Validate Orders</div>
@@ -3044,65 +3085,13 @@
 
     <!-- ORDER HISTORY -->
     <div class="panel" id="panel-history">
-      <div class="section-heading">
-        Order History
-        <div class="section-sub">Your completed and past deliveries.</div>
+      <div class="page-head">
+        <div class="section-heading">
+          Order History
+          <div class="section-sub">View and download your past deliveries.</div>
+        </div>
+        <button type="button" class="btn btn-ghost page-head-btn" id="historyExportToggle" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"></path><path d="m7 11 5 5 5-5"></path><path d="M5 20h14"></path></svg> Export</button>
       </div>
-
-      <div class="history-summary-grid">
-        <div class="history-summary-card">
-          <div class="history-summary-label">Total Orders</div>
-          <div class="history-summary-value" id="historySummaryTotal">0</div>
-        </div>
-        <div class="history-summary-card">
-          <div class="history-summary-label">Delivered</div>
-          <div class="history-summary-value" id="historySummaryDelivered">0</div>
-        </div>
-        <div class="history-summary-card">
-          <div class="history-summary-label">Failed</div>
-          <div class="history-summary-value" id="historySummaryFailed">0</div>
-        </div>
-        <div class="history-summary-card">
-          <div class="history-summary-label">Returned</div>
-          <div class="history-summary-value" id="historySummaryReturned">0</div>
-        </div>
-        <div class="history-summary-card">
-          <div class="history-summary-label">Cancelled</div>
-          <div class="history-summary-value" id="historySummaryCancelled">0</div>
-        </div>
-      </div>
-
-      <!-- No count bubbles here -- the summary cards above already show the
-           breakdown, and (unlike these cards used to) now update live as a
-           date range or search is applied, so a second set of numbers on
-           the tabs would just be a second, potentially-different number
-           for the same thing. -->
-      <div class="history-tabs" id="historyTabs">
-        <button type="button" class="history-tab active" data-history-tab="all">All</button>
-        <button type="button" class="history-tab" data-history-tab="delivered">Delivered</button>
-        <button type="button" class="history-tab" data-history-tab="failed">Failed</button>
-        <button type="button" class="history-tab" data-history-tab="returned">Returned</button>
-        <button type="button" class="history-tab" data-history-tab="cancelled">Cancelled</button>
-      </div>
-
-      <div class="history-search-row">
-        <input class="input" type="text" id="historySearch" placeholder="Search by order #, customer name, phone or area..." />
-      </div>
-      <div class="history-filters-row">
-        <div class="history-date-field">
-          <label for="historyFilterDateFrom">From Date</label>
-          <input class="input history-filter" type="date" id="historyFilterDateFrom" />
-        </div>
-        <div class="history-date-field">
-          <label for="historyFilterDateTo">To Date</label>
-          <input class="input history-filter" type="date" id="historyFilterDateTo" />
-        </div>
-        <div class="history-filters-row-actions">
-          <button type="button" class="history-filter-clear" id="historyFilterClear">Clear filters</button>
-          <button type="button" class="history-export-toggle" id="historyExportToggle" title="Export orders" aria-label="Export orders" aria-expanded="false">⬇️</button>
-        </div>
-      </div>
-
       <div class="card" id="historyExportPanel" style="display:none;">
         <div class="card-title">Export XLSX</div>
         <div class="report-toolbar">
@@ -3132,7 +3121,28 @@
         </div>
         <div class="section-sub" id="historyBusinessReportSummary" style="margin-top:0.9rem;">Exports use the selected period and include only your business data.</div>
       </div>
-      <div class="card list-card" id="historyListCard"><div id="historyList"><p class="ov-empty">Loading order history...</p></div></div>
+      <div class="card list-card" id="historyListCard">
+        <div class="list-toolbar">
+          <div class="hist-search-wrap"><input class="input list-search" type="text" id="historySearch" placeholder="Search by order, customer or phone..." /></div>
+          <select class="input list-select" id="historyDateRange">
+            <option value="">Date Range</option>
+            <option value="today">Today</option>
+            <option value="7d">Last 7 days</option>
+            <option value="30d">Last 30 days</option>
+            <option value="month">This month</option>
+          </select>
+          <select class="input list-select" id="historyStatusSelect">
+            <option value="all">All Statuses</option>
+            <option value="delivered">Delivered</option>
+            <option value="failed">Failed</option>
+            <option value="returned">Returned</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+          <button type="button" class="history-filter-clear" id="historyFilterClear">Clear</button>
+        </div>
+        <div id="historyList"><p class="ov-empty">Loading order history...</p></div>
+        <div class="list-pager" id="historyPager"></div>
+      </div>
       <div class="card desktop-only" style="display:none !important;">
         <div class="table-wrap">
           <table>
@@ -3160,9 +3170,7 @@
           </div>
         </div>
       </div>
-      <div class="history-load-more-row">
-        <button type="button" class="btn btn-ghost" id="historyLoadMore" onclick="loadMoreHistory()" style="display:none;">Load More</button>
-      </div>
+
     </div>
 
     <!-- NOTIFICATIONS -->
@@ -3711,6 +3719,6 @@
 
 <script src="vd-modal.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script type="module" src="business-dashboard.js?v=20261210-redeliver4"></script>
+  <script type="module" src="business-dashboard.js?v=20261210-histbulk2"></script>
 </body>
 </html>
