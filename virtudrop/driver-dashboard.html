@@ -2215,10 +2215,8 @@
         : '';
       openModal(
         `Change status: ${chosen.length} selected`,
-        'Refused and cancelled parcels are recorded one at a time, because each needs its own proof or cancellation.',
+        'No Answer, Reschedule, Refused and Cancelled are recorded one at a time, because each needs its own screenshots or proof.',
         `${option('delivered', '✓ Delivered', out)}
-         ${option('no_response', '✕ Failed: No Answer', out)}
-         ${option('reschedule_requested', '↻ Failed: Reschedule Requested', out)}
          ${option('revert', '↩ Back to Out for Delivery', done)}
          ${out || done ? '' : '<div class="dv-sub">Nothing selected can be changed. Parcels must be collected first.</div>'}
          <button class="modal-menu-cancel" onclick="closeModal()">Cancel</button>`
@@ -3175,6 +3173,65 @@
       window.saveDeliveryOutcome(orderId, 'delivered', note, null, method, Number(collectAmount), true, null, null);
     };
 
+    // ── Proof of contact: call + WhatsApp screenshots, needed to close off
+    // No Answer, Reschedule Requested and Customer Cancelled. Not needed for
+    // Delivered. Saved against the order so admin can show it to the client.
+    let contactDraft = { files: {} };
+
+    function contactProofRows() {
+      contactDraft = { files: {} };
+      const row = (key, label, help) => `
+        <div style="text-align:left; margin-bottom:0.8rem;">
+          <div style="font-weight:700; margin-bottom:0.15rem;">${label}</div>
+          <div style="font-size:0.8rem; color:#666; margin-bottom:0.35rem;">${help}</div>
+          <input type="file" accept="image/*" onchange="onContactFile('${key}', this)" style="width:100%;">
+          <div id="contact-status-${key}" style="font-size:0.8rem; margin-top:0.25rem; color:#666;">No picture chosen</div>
+        </div>`;
+      return `<div style="text-align:left; font-weight:700; margin:0.2rem 0 0.5rem;">Proof you contacted the customer (required)</div>
+        ${row('call', '1. Call screenshot', 'Screenshot of your phone call log showing the call to the customer.')}
+        ${row('whatsapp', '2. WhatsApp screenshot', 'Screenshot of your WhatsApp message or call to the customer.')}`;
+    }
+
+    window.onContactFile = function(key, input) {
+      const file = input.files && input.files[0];
+      const status = document.getElementById(`contact-status-${key}`);
+      if (!file) {
+        delete contactDraft.files[key];
+        if (status) status.textContent = 'No picture chosen';
+        return;
+      }
+      contactDraft.files[key] = file;
+      if (status) status.textContent = `✅ ${file.name}`;
+    };
+
+    function contactProofReady() {
+      if (!contactDraft.files.call) { showToast('Add the call screenshot first.'); return false; }
+      if (!contactDraft.files.whatsapp) { showToast('Add the WhatsApp screenshot first.'); return false; }
+      return true;
+    }
+
+    async function uploadContactProof(orderId, outcome) {
+      const stamp = Date.now();
+      const paths = {};
+      const taken = {};
+      for (const key of ['call', 'whatsapp']) {
+        const file = contactDraft.files[key];
+        taken[key] = file.lastModified ? new Date(file.lastModified).toISOString() : null;
+        const prepared = await prepareProofImage(file);
+        const path = `${currentProfile.id}/${orderId}/${stamp}-contact-${key}.${prepared.ext}`;
+        const { error } = await supabase.storage.from(PROOF_BUCKET)
+          .upload(path, prepared.blob, { contentType: prepared.type, upsert: false });
+        if (error) throw error;
+        paths[key] = path;
+      }
+      const { error } = await supabase.rpc('driver_save_contact_proof', {
+        p_order_id: orderId, p_outcome: outcome,
+        p_call_path: paths.call, p_whatsapp_path: paths.whatsapp,
+        p_call_taken_at: taken.call, p_whatsapp_taken_at: taken.whatsapp
+      });
+      if (error) throw error;
+    }
+
     function openDeliveryException(orderId, outcome, title, defaultNote, includeDate = false) {
       const order = findOrder(orderId);
       if (!order) return showToast('Order not found. Refresh and try again.');
@@ -3184,7 +3241,7 @@
       openModal(
         title,
         `Record this outcome for ${order.order_number}. The parcel must be returned to the hub afterward.`,
-        `${dateField}<textarea id="${noteId}" style="width:100%; padding:0.75rem; border:2px solid #e0e0e0; border-radius:8px; font-family:inherit; min-height:75px; box-sizing:border-box;" placeholder="Additional details">${escapeHtml(defaultNote)}</textarea><button class="modal-btn confirm" onclick="submitDeliveryException('${orderId}', '${outcome}', '${noteId}', '${includeDate ? dateId : ''}')">Confirm Outcome</button><button class="modal-btn cancel" onclick="closeModal()">Cancel</button>`
+        `${dateField}${contactProofRows()}<textarea id="${noteId}" style="width:100%; padding:0.75rem; border:2px solid #e0e0e0; border-radius:8px; font-family:inherit; min-height:75px; box-sizing:border-box;" placeholder="Additional details">${escapeHtml(defaultNote)}</textarea><button class="modal-btn confirm" id="exceptionConfirmBtn" onclick="submitDeliveryException('${orderId}', '${outcome}', '${noteId}', '${includeDate ? dateId : ''}')">Confirm Outcome</button><button class="modal-btn cancel" onclick="closeModal()">Cancel</button>`
       );
     }
 
@@ -3220,7 +3277,7 @@
       openModal(
         'Customer Cancelled',
         `${order.order_number} will be cancelled. No payment is made for this. Bring the parcel back to the hub.`,
-        `<textarea id="cancelNoteInput" style="width:100%; padding:0.75rem; border:2px solid #e0e0e0; border-radius:8px; font-family:inherit; min-height:75px; box-sizing:border-box;" placeholder="Anything admin should know (optional)"></textarea>
+        `${contactProofRows()}<textarea id="cancelNoteInput" style="width:100%; padding:0.75rem; border:2px solid #e0e0e0; border-radius:8px; font-family:inherit; min-height:75px; box-sizing:border-box;" placeholder="Anything admin should know (optional)"></textarea>
          <button class="modal-btn danger" id="cancelConfirmBtn" onclick="confirmCustomerCancelled('${orderId}')">Confirm Cancelled</button>
          <button class="modal-btn cancel" onclick="closeModal()">Back</button>`
       );
@@ -3229,8 +3286,10 @@
     window.confirmCustomerCancelled = async function(orderId) {
       const note = document.getElementById('cancelNoteInput')?.value.trim() || '';
       const button = document.getElementById('cancelConfirmBtn');
+      if (!contactProofReady()) return;
       if (button) { button.disabled = true; button.textContent = 'Saving…'; }
       try {
+        await uploadContactProof(orderId, 'cancelled');
         const { error } = await supabase.rpc('driver_cancel_order_return_to_hub', {
           p_order_id: orderId,
           p_note: note || null
@@ -3522,10 +3581,20 @@
       openDeliveryException(orderId, 'reschedule_requested', 'Reschedule Requested', 'Customer requested another delivery date.', true);
     };
 
-    window.submitDeliveryException = function(orderId, outcome, noteId, dateId) {
+    window.submitDeliveryException = async function(orderId, outcome, noteId, dateId) {
       const note = document.getElementById(noteId)?.value.trim() || '';
       const requestedDate = dateId ? document.getElementById(dateId)?.value || null : null;
       if (outcome === 'reschedule_requested' && !requestedDate) return showToast('Enter the customer preferred date.');
+      if (!contactProofReady()) return;
+      const button = document.getElementById('exceptionConfirmBtn');
+      if (button) { button.disabled = true; button.textContent = 'Uploading…'; }
+      try {
+        await uploadContactProof(orderId, outcome);
+      } catch (error) {
+        console.error('Contact proof upload error:', error);
+        if (button) { button.disabled = false; button.textContent = 'Confirm Outcome'; }
+        return window.vdNotify('Screenshots Not Saved', error.message || 'Could not upload the screenshots. Try again.', 'error');
+      }
       window.saveDeliveryOutcome(orderId, outcome, note, requestedDate, null, 0, false, null, null);
     };
 
