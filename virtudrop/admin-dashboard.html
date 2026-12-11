@@ -13686,7 +13686,12 @@
         <div style="margin-top:0.25rem;">${body}</div>${extra || ''}</div>`;
     }
     function scanOrderLine(m) {
-      return `<strong>${escapeHtml(m.external_order_number || m.order_number)}</strong> · ${escapeHtml(m.customer_name || '')} · ${escapeHtml(m.area_name || '')} · ${escapeHtml(m.business_name || '')}`;
+      // Full address on its own line, so the street can be checked against the area.
+      const fullAddress = String(m.delivery_address || [m.house_number, m.street_name, m.area_name].filter(Boolean).join(', ') || '').trim();
+      const addressLine = fullAddress
+        ? `<div style="margin-top:0.3rem; font-size:1.05rem;"><span style="opacity:.65;">Address:</span> <strong>${escapeHtml(fullAddress)}</strong></div>`
+        : `<div style="margin-top:0.3rem;"><span style="opacity:.65;">Address:</span> <strong>none saved</strong></div>`;
+      return `<strong>${escapeHtml(m.external_order_number || m.order_number)}</strong> · ${escapeHtml(m.customer_name || '')} · Area: <strong>${escapeHtml(m.area_name || 'none')}</strong> · ${escapeHtml(m.business_name || '')}${addressLine}`;
     }
     function addScanLog(kind, text) {
       scanState.log.unshift({ kind, text, at: new Date().toISOString() });
