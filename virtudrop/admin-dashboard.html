@@ -9821,9 +9821,9 @@
       panel.querySelectorAll('.zone-card').forEach(card => card.remove());
       const pending = orders.filter(o => {
         if (isCancelledOrder(o)) return false;
-        // Orders where the client (YD Harvest) already set the delivery price and zone
+        // Orders where the client (YD Harvest) already set the delivery price
         // come straight into Zone Confirmation, before the parcel is checked in.
-        const clientPreset = Boolean(o.client_set_zone_id)
+        const clientPreset = (o.client_set_delivery_fee !== null && o.client_set_delivery_fee !== undefined)
           && (o.zone_status === 'pending' || o.order_status === 'zone_pending')
           && !['rejected'].includes(o.order_status);
         const needsFirstConfirmation =
@@ -9875,7 +9875,7 @@
                 <label class="bulk-order-check"><input class="zone-confirm-bulk-check" type="checkbox" value="${order.id}" ${zoneConfirmSelection.has(order.id) ? 'checked' : ''} onchange="toggleZoneConfirmBulk('${order.id}', this.checked)"><span class="zone-card-order">${order.order_number}</span></label>
                 <span class="badge badge-pending">Pending</span>
                 <span class="badge badge-confirmed">${rateLabel}</span>
-                ${order.client_set_zone_id ? '<span class="badge badge-confirmed">Price and zone set by client</span>' : ''}
+                ${order.client_set_delivery_fee !== null && order.client_set_delivery_fee !== undefined ? '<span class="badge badge-confirmed">Price set by client</span>' : ''}
                 ${locationStatusBadge(order)}
               </div>
               <div class="zone-card-client">${clientName(order)} &middot; Customer: ${order.customer_name || '—'} &middot; ${formatPhoneDisplay(order.customer_phone)}${order.backup_phone ? ` &middot; Backup: ${formatPhoneDisplay(order.backup_phone)}` : ''}</div>
@@ -9915,10 +9915,6 @@
             </div>
           </div>
         `);
-        if (order.client_set_zone_id) {
-          const presetSelect = panel.querySelector(`.zone-card[data-order-id="${order.id}"] select.zone-select`);
-          if (presetSelect) { presetSelect.value = order.client_set_zone_id; presetSelect.dataset.userSet = '1'; }
-        }
       });
       applyCachedZoneSuggestions();
       applyZoneConfirmFilter();

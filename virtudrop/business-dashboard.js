@@ -479,31 +479,31 @@ function applyBusinessRate(estimate, rates, sourceText) {
   };
 }
 
-// YD Harvest sets its own delivery price and zone on every order. When both are filled in,
-// the estimate is exactly what they chose, so the estimate box, the order summary and the
-// submitted order all agree. Everyone else keeps the normal automatic estimate.
-function ydPriceZone() {
+// YD Harvest sets its own delivery price on every order (VirtuDrop picks the zone later,
+// in Zone Confirmation). When a price is filled in, the estimate is exactly that price, so
+// the estimate box, the order summary and the submitted order all agree. Everyone else keeps
+// the normal automatic estimate.
+function ydDeliveryPrice() {
   if (!isYdHarvestIdentity(business)) return null;
-  const price = Number(el('#ydDeliveryPrice')?.value);
-  const zoneId = el('#ydDeliveryZone')?.value || '';
-  const zone = (zonesForOrdersFilter || []).find(item => item.id === zoneId);
-  if (!zone || el('#ydDeliveryPrice')?.value === '' || !Number.isFinite(price) || price < 0) return null;
-  return { price: Math.round(price * 100) / 100, zone };
+  const raw = el('#ydDeliveryPrice')?.value;
+  const price = Number(raw);
+  if (raw === '' || raw === undefined || !Number.isFinite(price) || price < 0) return null;
+  return Math.round(price * 100) / 100;
 }
 
 async function estimateDeliveryZone(input) {
-  const preset = ydPriceZone();
-  if (preset) {
+  const price = ydDeliveryPrice();
+  if (price !== null) {
     return {
       status: 'standard',
-      fee: preset.price,
-      zoneCode: String(preset.zone.code || '').toUpperCase(),
-      zoneName: preset.zone.name || preset.zone.code,
-      region: 'Set by you',
+      fee: price,
+      zoneCode: '',
+      zoneName: '',
+      region: '',
       matchedArea: '',
       rateBand: 'override',
-      feeLabel: `$${preset.price.toFixed(2)} TTD`,
-      message: 'Delivery price and zone set by you',
+      feeLabel: `$${price.toFixed(2)} TTD`,
+      message: 'Delivery price set by you. VirtuDrop confirms the zone.',
       label: 'Set by you',
       debug: { source: 'client_preset', hasCoordinates: true, addressFound: true, zonesLoaded: true }
     };
@@ -515,21 +515,10 @@ window.ydPriceZoneChanged = function() {
   try { window.updateBizEstimate?.(); } catch (_) { /* estimate refresh is optional */ }
 };
 
-async function setupYdPriceZone() {
+function setupYdPriceZone() {
   const block = el('#ydPriceZoneBlock');
-  if (!block) return;
-  const isYd = isYdHarvestIdentity(business);
-  block.style.display = isYd ? '' : 'none';
-  if (!isYd) return;
-  await ensureZonesForOrdersFilter();
-  const select = el('#ydDeliveryZone');
-  if (!select || select.dataset.populated === 'true' || !(zonesForOrdersFilter || []).length) return;
-  const current = select.value;
-  select.innerHTML = '<option value="">Select zone</option>' + zonesForOrdersFilter.map(zone => `<option value="${escapeHtml(zone.id)}">${escapeHtml(zone.name || zone.code)}</option>`).join('');
-  select.value = current;
-  select.dataset.populated = 'true';
+  if (block) block.style.display = isYdHarvestIdentity(business) ? '' : 'none';
 }
-
 async function estimateDeliveryZoneBase({
   businessClientId = null,
   houseNumber = '',
@@ -6964,9 +6953,9 @@ async function submitBusinessOrder(event) {
     return;
   }
 
-  const ydChoice = ydPriceZone();
-  if (isYdHarvestIdentity(business) && !ydChoice) {
-    window.vdNotify('Check This Order', 'Enter the delivery price and choose the delivery zone.', 'warning');
+  const ydChoice = ydDeliveryPrice();
+  if (isYdHarvestIdentity(business) && ydChoice === null) {
+    window.vdNotify('Check This Order', 'Enter the delivery price.', 'warning');
     el('#ydDeliveryPrice')?.focus();
     isSubmittingBusinessOrder = false;
     return;
@@ -7023,7 +7012,7 @@ async function submitBusinessOrder(event) {
     pickup_window: pickupRequired ? el('#pickupWindow')?.value.trim() : null,
     pickup_instructions: pickupRequired ? el('#pickupInstructions')?.value.trim() : null,
     customer_notes: [`Package: ${packageDescription}`, specialNotes].filter(Boolean).join('\n') || null,
-    ...(ydChoice ? { client_zone_id: ydChoice.zone.id, client_delivery_fee: ydChoice.price } : {})
+    ...(ydChoice !== null ? { client_delivery_fee: ydChoice } : {})
   };
 
   const validationError = validateOrderForm(requestData, {

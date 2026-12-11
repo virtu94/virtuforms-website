@@ -2419,14 +2419,10 @@
                   <input class="input" type="text" id="areaName" placeholder="e.g. Arima" autocomplete="off" />
                 </div>
               </div>
-              <div id="ydPriceZoneBlock" class="no-row2" style="display:none;">
+              <div id="ydPriceZoneBlock" style="display:none;">
                 <div class="form-group">
                   <label for="ydDeliveryPrice">Delivery price (TTD) <span>(required)</span></label>
                   <input class="input" type="number" id="ydDeliveryPrice" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 40.00" oninput="ydPriceZoneChanged()" />
-                </div>
-                <div class="form-group">
-                  <label for="ydDeliveryZone">Delivery zone <span>(required)</span></label>
-                  <select class="input" id="ydDeliveryZone" onchange="ydPriceZoneChanged()"><option value="">Select zone</option></select>
                 </div>
               </div>
               <div class="no-info"><span class="no-info-icon">i</span> Zone and delivery fee subject to confirmation.</div>
@@ -3734,6 +3730,6 @@
 
 <script src="vd-modal.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <script type="module" src="business-dashboard.js?v=20261210-ydprice"></script>
+  <script type="module" src="business-dashboard.js?v=20261210-ydprice2"></script>
 </body>
 </html>
