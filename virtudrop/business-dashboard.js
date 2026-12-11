@@ -1617,7 +1617,13 @@ function orderPackageAmount(order) {
 }
 
 function orderDeliveryCost(order) {
-  return Number(order?.delivery_fee ?? order?.estimated_fee ?? 0);
+  // Until the zone is confirmed, delivery_fee is 0 (not empty), so fall back to the
+  // price the business set (YD Harvest) or the estimate.
+  const confirmed = Number(order?.delivery_fee ?? 0);
+  if (confirmed > 0) return confirmed;
+  const preset = Number(order?.client_set_delivery_fee ?? 0);
+  if (preset > 0) return preset;
+  return Number(order?.estimated_fee ?? 0);
 }
 
 function orderFullAmount(order) {
