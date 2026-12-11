@@ -3386,7 +3386,7 @@ function renderActive() {
           ordersSlice.map(order => `
             <tr class="ov-click" onclick="openOrderDetails('${order.id}')">
               <td class="ov-num">${escapeHtml(order.order_number)}</td>
-              <td>${escapeHtml(customerDisplayName(order))}</td>
+              <td>${escapeHtml(customerDisplayName(order))}<div class="ex-sub">${money(orderAmountSummary(order).total)} · ${formatDate(order.created_at)}</div></td>
               <td class="ex-hide-sm">${money(orderAmountSummary(order).total)}</td>
               <td class="ex-hide-sm">${formatDate(order.created_at)}</td>
               <td><span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(deliveryOutcomeLabel(order))}</span></td>
@@ -3453,7 +3453,7 @@ function renderHistory() {
             return `
             <tr class="ov-click" onclick="openOrderDetails('${order.id}')">
               <td class="ov-num">${escapeHtml(order.order_number)}</td>
-              <td>${escapeHtml(customerDisplayName(order))}</td>
+              <td>${escapeHtml(customerDisplayName(order))}<div class="ex-sub">${qty} item${qty === 1 ? '' : 's'} · COD ${money(collectionAmount(order))}${order.order_status === 'delivered' ? ' · Delivered ' + deliveredOn : ''}</div></td>
               <td class="ex-hide-sm">${qty} item${qty === 1 ? '' : 's'}</td>
               <td class="ex-hide-sm">${money(collectionAmount(order))}</td>
               <td><span class="status-badge ${statusClass(order.order_status)}">${escapeHtml(deliveryOutcomeLabel(order))}</span></td>
@@ -3921,7 +3921,7 @@ function renderFailed() {
             return `
             <tr class="ov-click" onclick="openOrderDetails('${order.id}')">
               <td class="ov-num">${escapeHtml(order.order_number)}</td>
-              <td>${escapeHtml(customerDisplayName(order))}<div class="ex-pill-sm"><span class="ex-pill ${cat}">${escapeHtml(label)}</span></div></td>
+              <td>${escapeHtml(customerDisplayName(order))}<div class="ex-pill-sm"><span class="ex-pill ${cat}">${escapeHtml(label)}</span></div><div class="ex-sub">${formatDate(order.updated_at || order.created_at)} · ${escapeHtml(exceptionNextStepsText(order))}</div></td>
               <td class="ex-hide-sm"><span class="ex-pill ${cat}">${escapeHtml(label)}</span></td>
               <td class="ex-hide-sm">${formatDate(order.updated_at || order.created_at)}</td>
               <td class="ex-hide-sm ex-next">${escapeHtml(exceptionNextStepsText(order))}</td>
@@ -4589,7 +4589,7 @@ function renderCatalog() {
     ? `<table class="ov-table"><thead><tr><th>Item</th><th class="ex-hide-sm">Notes</th><th>Price</th><th></th></tr></thead><tbody>${
         slice.map(item => `
           <tr>
-            <td><span class="cat-name">${escapeHtml(item.item_name)}<span class="cat-status"><span class="catalog-status-dot ${item.active ? 'active' : ''}"></span>${item.active ? 'Active' : 'Inactive'}</span></span></td>
+            <td><span class="cat-name">${escapeHtml(item.item_name)}<span class="cat-status"><span class="catalog-status-dot ${item.active ? 'active' : ''}"></span>${item.active ? 'Active' : 'Inactive'}</span></span>${item.additional_notes ? `<div class="ex-sub">${escapeHtml(item.additional_notes)}</div>` : ''}</td>
             <td class="ex-hide-sm ex-next">${escapeHtml(item.additional_notes || '')}</td>
             <td style="font-weight:800; color:#1F8F52; white-space:nowrap;">${money(item.item_cost)}</td>
             <td style="text-align:right;">${catalogItemKebabMenu(item)}</td>

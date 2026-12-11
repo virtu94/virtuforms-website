@@ -23,7 +23,10 @@
     .line span:first-child { color: #6a7572; }
     .line span:last-child { font-weight: 700; text-align: right; }
     .items { display: grid; gap: 0.55rem; margin-top: 0.9rem; }
-    .item { border: 1px solid #edf3f2; background: #f8fbfa; border-radius: 8px; padding: 0.75rem; }
+    .item { border: 2px solid #dfe5e3; background: #eef1f0; border-radius: 10px; padding: 0.75rem 0.95rem; color: #5c6663; }
+    .lock-note { font-size: 0.82rem; }
+    .locked-field { margin-bottom: 0.8rem; }
+    .locked-box { width: 100%; border: 2px solid #dfe5e3; border-radius: 10px; padding: 0.8rem 0.95rem; background: #eef1f0; color: #5c6663; font-weight: 600; overflow-wrap: anywhere; cursor: not-allowed; user-select: none; }
     .item strong { display: block; color: #17211f; overflow-wrap: anywhere; }
     .item small { color: #66736f; }
     .field { display: flex; flex-direction: column; gap: 0.38rem; margin-bottom: 1rem; }
@@ -96,13 +99,26 @@
 
     <form id="deliveryLinkForm" class="hidden">
       <section class="card">
-        <div class="label">Order Summary</div>
+        <div class="label">Your Order</div>
         <div class="summary-title" id="businessName">Business</div>
-        <div class="summary-sub" id="itemName">Item/package</div>
+        <div class="summary-sub lock-note">&#128274; These details were set by the business and cannot be changed.</div>
+        <div class="field locked-field" style="margin-top:0.9rem;">
+          <label>What you ordered</label>
+          <div class="locked-box" id="itemName">Item/package</div>
+        </div>
         <div id="catalogItems" class="items"></div>
-        <div class="line"><span>Package amount</span><span id="packageAmount">TTD 0.00</span></div>
-        <div class="line"><span>Payment instruction</span><span id="paymentInstruction">-</span></div>
-        <div class="summary-sub" id="itemNotes"></div>
+        <div class="field locked-field">
+          <label>Package amount</label>
+          <div class="locked-box" id="packageAmount">TTD 0.00</div>
+        </div>
+        <div class="field locked-field">
+          <label>Payment</label>
+          <div class="locked-box" id="paymentInstruction">-</div>
+        </div>
+        <div class="field locked-field" id="itemNotesField" style="display:none;">
+          <label>Order notes</label>
+          <div class="locked-box" id="itemNotes"></div>
+        </div>
       </section>
 
       <section class="card">
@@ -289,6 +305,7 @@
       $('#packageAmount').textContent = money(draft.package_amount);
       $('#paymentInstruction').textContent = paymentLabels[draft.payment_option] || 'Payment arrangement set by the business.';
       $('#itemNotes').textContent = draft.item_notes || '';
+      $('#itemNotesField').style.display = draft.item_notes ? '' : 'none';
       const items = Array.isArray(draft.items) ? draft.items : [];
       $('#catalogItems').innerHTML = items.map(item => (
         '<div class="item"><strong>' + escapeHtml(item.item_name) + '</strong><small>' +

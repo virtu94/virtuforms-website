@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -496,6 +496,12 @@
         })
       ]);
     }
+
+    // A link made for one order (has a token) goes to the locked order page.
+    (function () {
+      const t = new URLSearchParams(window.location.search).get('token');
+      if (t) window.location.replace('delivery-link.html?token=' + encodeURIComponent(t));
+    })();
 
     function getBusinessSlug() {
       const params = new URLSearchParams(window.location.search);
