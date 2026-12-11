@@ -15223,7 +15223,11 @@
       if (order.bulk_special_type === 'refund') return 'Refund';
       {
         const kind = managedOrderSpecialKind(order);
-        if (kind && Number(order.package_value || 0) === 0) return MANAGED_SPECIAL_LABELS[kind].cell;
+        // An exchange where the customer pays something (e.g. just the delivery fee)
+        // counts like a normal order: delivery fee + what is collected, as a number.
+        const exchangeCollects = kind === 'exchange' && order.bulk_special_type !== 'exchange'
+          && Number(order.customer_amount_due || 0) > 0;
+        if (!exchangeCollects && kind && Number(order.package_value || 0) === 0) return MANAGED_SPECIAL_LABELS[kind].cell;
       }
       const packageValue = Number(order.package_value || 0);
       const fee = Number(order.estimated_fee || 0);
@@ -15280,6 +15284,8 @@
     function managedOrderOwed(order) {
       if (order.bulk_special_type) return -amount(order.estimated_fee || 0);
       // Exchange / refund / drop off with nothing collected: the delivery fee is due from the business.
+      // (An exchange where the customer pays the delivery fee is not a deduction: the invoice counts it like a normal order.)
+      if (managedOrderSpecialKind(order) === 'exchange' && order.bulk_special_type !== 'exchange' && Number(order.customer_amount_due || 0) > 0) return amount(order.package_value);
       if (managedOrderSpecialKind(order) && Number(order.package_value || 0) === 0) return -amount(order.estimated_fee || 0);
       return amount(order.package_value);
     }
@@ -15583,8 +15589,18 @@
         // "Total delivery" = each order's own delivery fee (45 on older batches, 40 from the
         // 3 Nov 2026 batch on) instead of a fixed number baked into the template.
         const feeCounts = new Map();
+        // Normal delivery fee for this invoice = the most common fee on its orders.
+        // An exchange where the customer only paid part of it (e.g. $20) is still
+        // a full delivery, so it is charged at the normal fee.
+        const feeTally = new Map();
         sorted.forEach(order => {
-          const fee = Math.round(Number(order.estimated_fee || 0) * 100) / 100;
+          const f = Math.round(Number(order.estimated_fee || 0) * 100) / 100;
+          feeTally.set(f, (feeTally.get(f) || 0) + 1);
+        });
+        const normalFee = [...feeTally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 0;
+        sorted.forEach(order => {
+          let fee = Math.round(Number(order.estimated_fee || 0) * 100) / 100;
+          if (managedOrderSpecialKind(order) && fee < normalFee) fee = normalFee;
           feeCounts.set(fee, (feeCounts.get(fee) || 0) + 1);
         });
         const fees = [...feeCounts.entries()].sort((a, b) => b[0] - a[0]);
